@@ -7,6 +7,12 @@ import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from
  * 
  * Standard: OWASP Error Handling Best Practices
  */
+// Kode default bila HttpException tidak membawa `code` (mis. ValidationPipe, exception lama).
+const KODE_STATUS: Record<number, string> = {
+  400: 'BAD_REQUEST', 401: 'UNAUTHORIZED', 403: 'FORBIDDEN', 404: 'NOT_FOUND',
+  409: 'CONFLICT', 413: 'PAYLOAD_TOO_LARGE', 429: 'RATE_LIMIT',
+};
+
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost) {
@@ -16,6 +22,8 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
     let message = 'An unexpected error occurred. Please try again later.';
+    let code: string | undefined;
+    let params: Record<string, unknown> | undefined;
 
     const isHttp =
       exception instanceof HttpException ||
@@ -27,8 +35,16 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       message = typeof exceptionResponse === 'string'
         ? exceptionResponse
         : (exceptionResponse as any)?.message || message;
-    } else if (process.env.NODE_ENV !== 'production' && exception instanceof Error) {
-      message = exception.message;
+      if (exceptionResponse && typeof exceptionResponse === 'object') {
+        code = (exceptionResponse as any).code;
+        params = (exceptionResponse as any).params;
+      }
+      code = code ?? KODE_STATUS[status];
+    } else {
+      code = 'SERVER_ERROR';
+      if (process.env.NODE_ENV !== 'production' && exception instanceof Error) {
+        message = exception.message;
+      }
     }
 
     // Log full error internally for debugging (never exposed to client)
@@ -46,6 +62,8 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     response.status(status).json({
       statusCode: status,
       message,
+      ...(code ? { code } : {}),
+      ...(params ? { params } : {}),
       ...(process.env.NODE_ENV !== 'production' && !isHttp && exception instanceof Error
         ? { error: exception.message, stack: exception.stack }
         : {}),
