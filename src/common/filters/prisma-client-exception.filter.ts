@@ -31,6 +31,7 @@ export class PrismaClientExceptionFilter implements ExceptionFilter {
           params = { fields };
           message = `Data ${fields} yang Anda masukkan sudah terdaftar (duplikat).`;
         } else {
+          code = 'DATA_DUPLIKAT_UMUM';
           message = 'A record with this data already exists.';
         }
         break;
@@ -53,7 +54,7 @@ export class PrismaClientExceptionFilter implements ExceptionFilter {
         if (exception.code.startsWith('P2')) {
           status = HttpStatus.BAD_REQUEST;
           const targetField = (exception.meta?.target as string[])?.join(', ') || (exception.meta?.cause as string);
-          code = 'DATA_TIDAK_VALID';
+          code = targetField ? 'DATA_TIDAK_VALID' : 'DATA_TIDAK_VALID_UMUM';
           if (targetField) params = { field: targetField };
           message = targetField ? `Data tidak valid pada field: ${targetField}` : 'Gagal memproses data. Mohon periksa kembali data yang dimasukkan.';
         }

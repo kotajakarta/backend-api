@@ -58,4 +58,17 @@ describe('PrismaClientExceptionFilter', () => {
     diam(() => new PrismaClientExceptionFilter().catch(prismaErr('P2025'), h));
     assert.equal(out.body.code, 'DATA_TIDAK_DITEMUKAN');
   });
+
+  it('P2002 tanpa target → DATA_DUPLIKAT_UMUM (tanpa placeholder kosong)', () => {
+    const { h, out } = host();
+    diam(() => new PrismaClientExceptionFilter().catch(prismaErr('P2002'), h));
+    assert.equal(out.body.code, 'DATA_DUPLIKAT_UMUM');
+    assert.equal(out.body.params, undefined);
+  });
+
+  it('error validasi Prisma tanpa field → DATA_TIDAK_VALID_UMUM', () => {
+    const { h, out } = host();
+    diam(() => new PrismaClientExceptionFilter().catch(prismaErr('P2000'), h));
+    assert.equal(out.body.code, 'DATA_TIDAK_VALID_UMUM');
+  });
 });
