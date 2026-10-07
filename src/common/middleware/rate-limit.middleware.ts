@@ -48,6 +48,7 @@ function fallbackLimiter(req: Request, res: Response, next: NextFunction, key: s
     return res.status(429).json({
       statusCode: 429,
       message: 'Too many requests. Please try again later.',
+      code: 'RATE_LIMIT',
       retryAfterSeconds: retryAfter,
     });
   }
@@ -102,6 +103,7 @@ function createRateLimiter(maxRequests: number, windowMs: number) {
         return res.status(429).json({
           statusCode: 429,
           message: 'Too many requests. Please try again later.',
+      code: 'RATE_LIMIT',
           retryAfterSeconds: retryAfter,
         });
       }

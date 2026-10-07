@@ -1,6 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { ForbiddenException } from '@nestjs/common';
+import { appError } from '../errors/app-error.js';
+import type { ErrorCode } from '../errors/error-codes.js';
 
 /**
  * Memeriksa apakah fitur CCTV diaktifkan secara global melalui file .env (CCTV=true/false).
@@ -17,7 +19,9 @@ export function isCctvEnabled(): boolean {
 
 export function assertCctvEnabled(customMessage?: string) {
   if (!isCctvEnabled()) {
-    throw new ForbiddenException(
+    throw appError(
+      ForbiddenException,
+      'MODUL_CCTV_NONAKTIF',
       customMessage || 'Fitur CCTV sedang dinonaktifkan oleh konfigurasi sistem (.env).'
     );
   }
@@ -38,7 +42,10 @@ export function assertModuleEnabled(
       const raw = fs.readFileSync(filePath, 'utf-8');
       const settings = JSON.parse(raw);
       if (settings && settings[moduleKey] === false) {
-        throw new ForbiddenException(
+        const kode: ErrorCode = moduleKey === 'portalWalsanEnabled' ? 'MODUL_PORTAL_WALSAN_NONAKTIF' : 'MODUL_RAPOR_NONAKTIF';
+        throw appError(
+          ForbiddenException,
+          kode,
           customMessage || `Modul ini (${moduleKey}) sedang dinonaktifkan oleh Administrator Pusat.`
         );
       }

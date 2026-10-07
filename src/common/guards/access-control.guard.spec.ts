@@ -346,3 +346,51 @@ describe('AccessControlGuard — session lookup stays small', () => {
     assert.equal(user.staffId, 's1');
   });
 });
+
+describe('AccessControlGuard — kode error untuk frontend (i18n)', () => {
+  const kode = (expected: string, params?: Record<string, unknown>) => (err: any) => {
+    const r = err?.getResponse?.();
+    assert.equal(r?.code, expected);
+    if (params) assert.deepEqual(r?.params, params);
+    return true;
+  };
+  function ctx(token: string | null, extra: Record<string, unknown> = {}): ExecutionContext {
+    const req: any = { headers: token ? { authorization: `Bearer ${token}` } : {}, method: 'GET', url: '/x', originalUrl: '/x', ...extra };
+    return {
+      switchToHttp: () => ({ getRequest: () => req }),
+      getHandler: () => function RouteHandler() {},
+      getClass: () => class RouteController {},
+    } as unknown as ExecutionContext;
+  }
+  const guard = (scope?: string, divisi?: string, userExists = true) =>
+    new AccessControlGuard(makeReflector(scope, divisi), makePrisma(userExists));
+
+  it('token tidak ada → AUTH_TOKEN_TIDAK_ADA', async () => {
+    await assert.rejects(() => guard().canActivate(ctx(null)), kode('AUTH_TOKEN_TIDAK_ADA'));
+  });
+  it('token rusak → AUTH_TOKEN_TIDAK_VALID', async () => {
+    await assert.rejects(() => guard().canActivate(ctx('bukan.token.jwt')), kode('AUTH_TOKEN_TIDAK_VALID'));
+  });
+  it('user sudah dihapus → AUTH_SESI_TIDAK_VALID', async () => {
+    await assert.rejects(() => guard(undefined, undefined, false).canActivate(ctx(signToken({ scope: 'GLOBAL' }))), kode('AUTH_SESI_TIDAK_VALID'));
+  });
+  it('divisi tidak cocok → AUTH_DIVISI_DITOLAK', async () => {
+    await assert.rejects(() => guard(undefined, 'FORMAL').canActivate(ctx(signToken({ scope: 'CABANG', divisi: 'PESANTREN' }))), kode('AUTH_DIVISI_DITOLAK'));
+  });
+  it('AUDITOR / PENGAWAS menulis → AUTH_READ_ONLY dengan akun', async () => {
+    const t1 = jwt.sign({ id: 'user-1', scope: 'AUDITOR', divisi: 'ALL' }, JWT_SECRET as string, { issuer: JWT_ISSUER, audience: JWT_AUDIENCE });
+    await assert.rejects(() => guard().canActivate(ctx(t1, { method: 'POST' })), kode('AUTH_READ_ONLY', { akun: 'AUDITOR' }));
+    const t2 = signToken({ scope: 'CABANG', divisi: 'PENGAWAS' });
+    await assert.rejects(() => guard().canActivate(ctx(t2, { method: 'POST' })), kode('AUTH_READ_ONLY', { akun: 'PENGAWAS' }));
+  });
+  it('scope kurang → AUTH_SCOPE_DIBUTUHKAN dengan scope', async () => {
+    await assert.rejects(() => guard('GLOBAL').canActivate(ctx(signToken({ scope: 'CABANG', divisi: 'ALL' }))), kode('AUTH_SCOPE_DIBUTUHKAN', { scope: 'GLOBAL' }));
+  });
+  it('GURU ke data keuangan → AUTH_GURU_KEUANGAN', async () => {
+    const t = jwt.sign({ id: 'user-1', scope: 'GURU', divisi: 'ALL' }, JWT_SECRET as string, { issuer: JWT_ISSUER, audience: JWT_AUDIENCE });
+    await assert.rejects(() => guard().canActivate(ctx(t, { url: '/api/v1/syahriyah', originalUrl: '/api/v1/syahriyah' })), kode('AUTH_GURU_KEUANGAN'));
+  });
+  it('WALI ke endpoint staf → AUTH_WALI_DITOLAK', async () => {
+    await assert.rejects(() => guard().canActivate(ctx(signToken({ scope: 'WALI' }))), kode('AUTH_WALI_DITOLAK'));
+  });
+});

@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { extractTokenFromCookieHeader } from '../utils/cookie-token.js';
 import { assertModuleEnabled } from '../utils/module-guard.js';
+import { appError } from '../errors/app-error.js';
 
 /**
  * Enterprise Access Control Guard.
@@ -51,7 +52,7 @@ export class AccessControlGuard implements CanActivate {
     }
 
     if (!token) {
-      throw new UnauthorizedException('No token provided');
+      throw appError(UnauthorizedException, 'AUTH_TOKEN_TIDAK_ADA', 'No token provided');
     }
 
     try {
@@ -77,7 +78,7 @@ export class AccessControlGuard implements CanActivate {
         }
       });
       if (!user) {
-        throw new UnauthorizedException('Session invalid');
+        throw appError(UnauthorizedException, 'AUTH_SESI_TIDAK_VALID', 'Session invalid');
       }
 
       req.user = {
@@ -92,7 +93,7 @@ export class AccessControlGuard implements CanActivate {
 
       const VALID_SCOPES = ['GLOBAL', 'WILAYAH', 'CABANG', 'WALI_KELAS', 'GURU', 'WALI', 'AUDITOR'];
       if (!VALID_SCOPES.includes(req.user.scope)) {
-        throw new ForbiddenException(`Akses ditolak: Scope pengguna (${req.user.scope}) tidak valid atau tidak dikenali oleh sistem.`);
+        throw appError(ForbiddenException, 'AUTH_SCOPE_TIDAK_VALID', `Akses ditolak: Scope pengguna (${req.user.scope}) tidak valid atau tidak dikenali oleh sistem.`, { scope: req.user.scope });
       }
 
       const requiredDivisi = this.reflector.getAllAndOverride<string>('requireDivisi', [
@@ -111,7 +112,7 @@ export class AccessControlGuard implements CanActivate {
         // PENGAWAS can bypass @RequireDivisi for read-only (GET) requests
         const isPengawasRead = payload.divisi === 'PENGAWAS' && httpMethod === 'GET';
         if (payload.divisi !== requiredDivisi && payload.divisi !== 'ALL' && !isPengawasRead) {
-          throw new ForbiddenException('Insufficient Divisi access');
+          throw appError(ForbiddenException, 'AUTH_DIVISI_DITOLAK', 'Insufficient Divisi access');
         }
       }
 
@@ -120,14 +121,14 @@ export class AccessControlGuard implements CanActivate {
       if (isReadOnlyAccount && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(httpMethod)) {
         if (!req.url.includes('/auth/logout')) {
           const label = payload.divisi === 'PENGAWAS' ? 'Akun Pengawas' : 'Role AUDITOR';
-          throw new ForbiddenException(`${label} bersifat Read-Only. Anda tidak diizinkan membuat, mengubah, atau menghapus data.`);
+          throw appError(ForbiddenException, 'AUTH_READ_ONLY', `${label} bersifat Read-Only. Anda tidak diizinkan membuat, mengubah, atau menghapus data.`, { akun: payload.divisi === 'PENGAWAS' ? 'PENGAWAS' : 'AUDITOR' });
         }
       }
 
       // WALI tokens may only ever reach routes explicitly opted into WALI via @RequireScope('WALI').
       if (payload.scope === 'WALI') {
         if (requiredScope !== 'WALI') {
-          throw new ForbiddenException('Akun wali santri tidak memiliki akses ke endpoint ini');
+          throw appError(ForbiddenException, 'AUTH_WALI_DITOLAK', 'Akun wali santri tidak memiliki akses ke endpoint ini');
         }
         assertModuleEnabled('portalWalsanEnabled', 'Modul Portal Wali Santri sedang dinonaktifkan oleh Administrator Pusat.');
       }
@@ -137,11 +138,11 @@ export class AccessControlGuard implements CanActivate {
         const url = req.originalUrl || req.url || '';
         // Block mutasi / tarik data siswa
         if (url.includes('/permintaan-tarik') || url.includes('/tarik-massal')) {
-          throw new ForbiddenException('Akses ditolak: Akun Guru/Wali Kelas tidak memiliki izin permohonan mutasi/tarik data santri');
+          throw appError(ForbiddenException, 'AUTH_GURU_MUTASI', 'Akses ditolak: Akun Guru/Wali Kelas tidak memiliki izin permohonan mutasi/tarik data santri');
         }
         // Block data keuangan syahriyah & pembayaran
         if (url.includes('/syahriyah') || url.includes('/pembayaran')) {
-          throw new ForbiddenException('Akses ditolak: Data keuangan dan syahriyah dilindungi dan tidak dapat diakses oleh akun Guru/Wali Kelas');
+          throw appError(ForbiddenException, 'AUTH_GURU_KEUANGAN', 'Akses ditolak: Data keuangan dan syahriyah dilindungi dan tidak dapat diakses oleh akun Guru/Wali Kelas');
         }
         // Block pengaturan master sistem & sync (kecuali GET pengumuman, akademik, & modules publik)
         const isAllowedPengaturanRead = httpMethod === 'GET' && (
@@ -150,11 +151,11 @@ export class AccessControlGuard implements CanActivate {
           url.includes('/pengaturan/modules')
         );
         if (!isAllowedPengaturanRead && (url.includes('/pengaturan') || url.includes('/sync') || url.includes('/admin/users'))) {
-          throw new ForbiddenException('Akses ditolak: Akun Guru/Wali Kelas tidak memiliki izin ke menu konfigurasi sistem');
+          throw appError(ForbiddenException, 'AUTH_GURU_PENGATURAN', 'Akses ditolak: Akun Guru/Wali Kelas tidak memiliki izin ke menu konfigurasi sistem');
         }
         // Block mutasi staff kepegawaian (POST/PUT/DELETE /staff)
         if (url.includes('/staff') && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(httpMethod)) {
-          throw new ForbiddenException('Akses ditolak: Pengelolaan data staf hanya dapat dilakukan oleh Admin/Operator Cabang');
+          throw appError(ForbiddenException, 'AUTH_GURU_STAFF', 'Akses ditolak: Pengelolaan data staf hanya dapat dilakukan oleh Admin/Operator Cabang');
         }
       }
 
@@ -162,17 +163,17 @@ export class AccessControlGuard implements CanActivate {
         // PENGAWAS inherits same scope access as AUDITOR for read operations
         const effectiveScope = payload.divisi === 'PENGAWAS' ? 'AUDITOR' : payload.scope;
         if (requiredScope === 'WALI') {
-          if (payload.scope !== 'WALI') throw new ForbiddenException('Endpoint khusus portal wali santri');
+          if (payload.scope !== 'WALI') throw appError(ForbiddenException, 'AUTH_KHUSUS_WALI', 'Endpoint khusus portal wali santri');
         } else if (requiredScope === 'GLOBAL') {
-          if (effectiveScope !== 'GLOBAL' && effectiveScope !== 'AUDITOR') throw new ForbiddenException('Requires GLOBAL scope');
+          if (effectiveScope !== 'GLOBAL' && effectiveScope !== 'AUDITOR') throw appError(ForbiddenException, 'AUTH_SCOPE_DIBUTUHKAN', 'Requires GLOBAL scope', { scope: 'GLOBAL' });
         } else if (requiredScope === 'WILAYAH') {
-          if (effectiveScope !== 'GLOBAL' && effectiveScope !== 'WILAYAH' && effectiveScope !== 'AUDITOR') throw new ForbiddenException('Requires WILAYAH scope');
+          if (effectiveScope !== 'GLOBAL' && effectiveScope !== 'WILAYAH' && effectiveScope !== 'AUDITOR') throw appError(ForbiddenException, 'AUTH_SCOPE_DIBUTUHKAN', 'Requires WILAYAH scope', { scope: 'WILAYAH' });
         } else if (requiredScope === 'CABANG') {
-          if (!['GLOBAL', 'WILAYAH', 'CABANG', 'AUDITOR'].includes(effectiveScope)) throw new ForbiddenException('Requires CABANG scope');
+          if (!['GLOBAL', 'WILAYAH', 'CABANG', 'AUDITOR'].includes(effectiveScope)) throw appError(ForbiddenException, 'AUTH_SCOPE_DIBUTUHKAN', 'Requires CABANG scope', { scope: 'CABANG' });
         } else if (requiredScope === 'WALI_KELAS') {
-          if (!['GLOBAL', 'WILAYAH', 'CABANG', 'WALI_KELAS', 'AUDITOR'].includes(effectiveScope)) throw new ForbiddenException('Requires WALI_KELAS scope');
+          if (!['GLOBAL', 'WILAYAH', 'CABANG', 'WALI_KELAS', 'AUDITOR'].includes(effectiveScope)) throw appError(ForbiddenException, 'AUTH_SCOPE_DIBUTUHKAN', 'Requires WALI_KELAS scope', { scope: 'WALI_KELAS' });
         } else if (requiredScope === 'GURU') {
-          if (!['GLOBAL', 'WILAYAH', 'CABANG', 'WALI_KELAS', 'GURU', 'AUDITOR'].includes(effectiveScope)) throw new ForbiddenException('Requires GURU scope');
+          if (!['GLOBAL', 'WILAYAH', 'CABANG', 'WALI_KELAS', 'GURU', 'AUDITOR'].includes(effectiveScope)) throw appError(ForbiddenException, 'AUTH_SCOPE_DIBUTUHKAN', 'Requires GURU scope', { scope: 'GURU' });
         }
       }
 
@@ -188,7 +189,7 @@ export class AccessControlGuard implements CanActivate {
       }));
 
       if (error instanceof ForbiddenException || error instanceof UnauthorizedException) throw error;
-      throw new UnauthorizedException('Invalid or expired token');
+      throw appError(UnauthorizedException, 'AUTH_TOKEN_TIDAK_VALID', 'Invalid or expired token');
     }
   }
 }
