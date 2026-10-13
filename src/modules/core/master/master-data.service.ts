@@ -1837,6 +1837,10 @@ export class MasterDataService implements OnModuleInit {
     const cabang = await this.prisma.cabang.findUnique({ where: { id: cabangId } });
     if (!cabang) throw new NotFoundException('Cabang tidak ditemukan');
 
+    if (user?.scope === 'WILAYAH' && user.wilayahId && cabang.wilayahId !== user.wilayahId) {
+      throw new ForbiddenException('Akses ditolak: cabang di luar wilayah binaan Anda.');
+    }
+
     const tahunAjaran = data.tahunAjaran || '2026/2027';
 
     const updatedTarget = await this.prisma.targetKuotaCabang.upsert({

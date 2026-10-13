@@ -118,6 +118,90 @@ export class PembelajaranRekapService {
     return 'Berisiko';
   }
 
+  // Helper: Build Weeks Info dynamically (monthly mode adapts to 4 or 5 Saturdays)
+  public buildWeeksInfo(startDate: Date, endDate: Date, mode: RekapMode | string) {
+    const monthShortNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+    // In monthly mode, weeks correspond to the actual Saturdays in that month (4 or 5 weeks).
+    if (mode === 'monthly') {
+      const saturdays: Date[] = [];
+      const curSat = new Date(startDate);
+      curSat.setHours(0, 0, 0, 0);
+      const endSat = new Date(endDate);
+      endSat.setHours(23, 59, 59, 999);
+      while (curSat <= endSat) {
+        if (curSat.getDay() === 6) {
+          saturdays.push(new Date(curSat));
+        }
+        curSat.setDate(curSat.getDate() + 1);
+      }
+
+      if (saturdays.length > 0) {
+        return saturdays.map((satDay, sIdx) => {
+          let wStart: Date;
+          let wEnd: Date;
+
+          if (sIdx === 0) {
+            wStart = new Date(startDate);
+          } else {
+            const prevSat = saturdays[sIdx - 1];
+            wStart = new Date(prevSat.getFullYear(), prevSat.getMonth(), prevSat.getDate() + 1, 0, 0, 0, 0);
+          }
+
+          if (sIdx === saturdays.length - 1) {
+            wEnd = new Date(endDate);
+          } else {
+            wEnd = new Date(satDay.getFullYear(), satDay.getMonth(), satDay.getDate(), 23, 59, 59, 999);
+          }
+
+          const monthShort = monthShortNames[satDay.getMonth()] || '';
+          const dayLabel = `Sabtu, ${String(satDay.getDate()).padStart(2, '0')} ${monthShort}`;
+
+          return {
+            weekNumber: sIdx + 1,
+            dateLabel: dayLabel,
+            saturdayDate: satDay.toISOString().split('T')[0],
+            startDateIso: wStart.toISOString(),
+            endDateIso: wEnd.toISOString(),
+            dateRange: `${wStart.getDate()}-${wEnd.getDate()} ${monthShort}`
+          };
+        });
+      }
+    }
+
+    const totalDays = Math.max(1, Math.ceil((endDate.getTime() - startDate.getTime()) / (24 * 60 * 60 * 1000)));
+    const weekCount = Math.max(1, Math.ceil(totalDays / 7));
+
+    return Array.from({ length: weekCount }, (_, weekIdx) => {
+      const wStart = new Date(startDate.getTime() + weekIdx * 7 * 24 * 60 * 60 * 1000);
+      const wEnd = new Date(Math.min(endDate.getTime(), wStart.getTime() + 6 * 24 * 60 * 60 * 1000));
+
+      let satDay: Date | null = null;
+      const curr = new Date(wStart);
+      while (curr <= wEnd) {
+        if (curr.getDay() === 6) {
+          satDay = new Date(curr);
+          break;
+        }
+        curr.setDate(curr.getDate() + 1);
+      }
+
+      const monthShort = monthShortNames[wStart.getMonth()] || '';
+      const dayLabel = satDay
+        ? `Sabtu, ${String(satDay.getDate()).padStart(2, '0')} ${monthShortNames[satDay.getMonth()]}`
+        : `${wStart.getDate()}-${wEnd.getDate()} ${monthShort}`;
+
+      return {
+        weekNumber: weekIdx + 1,
+        dateLabel: dayLabel,
+        saturdayDate: satDay ? satDay.toISOString().split('T')[0] : null,
+        startDateIso: wStart.toISOString(),
+        endDateIso: wEnd.toISOString(),
+        dateRange: `${wStart.getDate()}-${wEnd.getDate()} ${monthShort}`
+      };
+    });
+  }
+
   // Resolve start and end dates for a period
   public resolvePeriodDates(
     mode: 'weekly' | 'monthly' | 'semester' | 'yearly',
@@ -306,38 +390,7 @@ export class PembelajaranRekapService {
     );
 
     // 3. Build Weeks Info
-    const monthShortNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-    const totalDays = Math.max(1, Math.ceil((endDate.getTime() - startDate.getTime()) / (24 * 60 * 60 * 1000)));
-    const weekCount = Math.max(1, Math.ceil(totalDays / 7));
-
-    const weeksInfo = Array.from({ length: weekCount }, (_, weekIdx) => {
-      const wStart = new Date(startDate.getTime() + weekIdx * 7 * 24 * 60 * 60 * 1000);
-      const wEnd = new Date(Math.min(endDate.getTime(), wStart.getTime() + 6 * 24 * 60 * 60 * 1000));
-
-      let satDay: Date | null = null;
-      const curr = new Date(wStart);
-      while (curr <= wEnd) {
-        if (curr.getDay() === 6) {
-          satDay = new Date(curr);
-          break;
-        }
-        curr.setDate(curr.getDate() + 1);
-      }
-
-      const monthShort = monthShortNames[wStart.getMonth()] || '';
-      const dayLabel = satDay
-        ? `Sabtu, ${String(satDay.getDate()).padStart(2, '0')} ${monthShortNames[satDay.getMonth()]}`
-        : `${wStart.getDate()}-${wEnd.getDate()} ${monthShort}`;
-
-      return {
-        weekNumber: weekIdx + 1,
-        dateLabel: dayLabel,
-        saturdayDate: satDay ? satDay.toISOString().split('T')[0] : null,
-        startDateIso: wStart.toISOString(),
-        endDateIso: wEnd.toISOString(),
-        dateRange: `${wStart.getDate()}-${wEnd.getDate()} ${monthShort}`
-      };
-    });
+    const weeksInfo = this.buildWeeksInfo(startDate, endDate, mode);
 
     // 4. Build aggregations for:
     // a) KELAS
@@ -616,8 +669,10 @@ export class PembelajaranRekapService {
 
     const kelasIdsByCabang = new Map<string, string[]>();
     const cabangNameById = new Map<string, string | undefined>();
+    const cabangIdByKelas = new Map<string, string>();
     for (const k of rawKelasList) {
       if (!k.cabangId) continue;
+      cabangIdByKelas.set(k.id, k.cabangId);
       const arr = kelasIdsByCabang.get(k.cabangId);
       if (arr) arr.push(k.id); else kelasIdsByCabang.set(k.cabangId, [k.id]);
       if (!cabangNameById.has(k.cabangId)) cabangNameById.set(k.cabangId, k.cabang?.name);
@@ -625,17 +680,22 @@ export class PembelajaranRekapService {
 
     // Per-cabang holiday status for one week: identical for every WILAYAH/GLOBAL
     // unit that contains the cabang, so compute once and share.
+    // Libur berlaku per cabang (semua kelas ikut libur): cabang dianggap libur pada
+    // pekan itu bila ada penandaan LIBUR dan tidak ada satu pun mapel terlaksana.
+    // Cabang libur dikeluarkan dari target, supaya tidak tampil 0% seperti cabang
+    // yang belum mengisi kontrol silabus.
     const cabangHolidayCache = new Map<string, any>();
     const cabangHolidayFor = (cId: string, w: number) => {
       const cacheKey = `${cId}__${w}`;
       if (cabangHolidayCache.has(cacheKey)) return cabangHolidayCache.get(cacheKey);
       const cKelasIds = kelasIdsByCabang.get(cId) || [];
       const cKelasCount = cKelasIds.length;
-      const cTarget = cKelasCount * 5;
       const cPel = rowsInWeek(pelByKelasWeek, cKelasIds, w);
       const cCompleted = cPel.filter(p => p.status === 'COMPLETED').length;
       const cLibur = cPel.filter(p => p.status === 'LIBUR');
       const cLiburCount = cLibur.length;
+      const isLibur = cLiburCount > 0 && cCompleted === 0;
+      const cTarget = isLibur ? 0 : cKelasCount * 5;
       const cReasons = Array.from(new Set(cLibur.map(p => p.catatan?.trim()).filter((c): c is string => !!c)));
 
       const cAbs = rowsInWeek(absByKelasWeek, cKelasIds, w);
@@ -652,6 +712,7 @@ export class PembelajaranRekapService {
       const result = {
         cabangId: cId,
         cabangName: cName,
+        isLibur,
         holidayType: cHolType,
         holidayReasons: cReasons,
         mapelCompleted: cCompleted,
@@ -675,9 +736,7 @@ export class PembelajaranRekapService {
       const jumlahCabang = acc.cabangSet.size;
       const jumlahKelas = acc.kelasSet.size;
       const jumlahSiswa = acc.jumlahSiswa;
-      const mapelTarget = jumlahKelas * targetDenominator;
       const mapelTerlaksana = acc.silabusCompleted;
-      const persenMapel = mapelTarget > 0 ? Math.min(100, Math.round((mapelTerlaksana / mapelTarget) * 100)) : 0;
 
       const totalHadir = acc.absensiMap.hadir;
       const totalAbsensi = acc.absensiMap.hadir + acc.absensiMap.sakit + acc.absensiMap.izin + acc.absensiMap.alpa;
@@ -700,7 +759,18 @@ export class PembelajaranRekapService {
 
         const wPelAll = rowsInWeek(pelByKelasWeek, acc.kelasSet, wIdx);
         const wMapelCompleted = wPelAll.filter(p => p.status === 'COMPLETED').length;
-        const wMapelTarget = jumlahKelas * 5;
+
+        let kelasLibur = 0;
+        for (const kId of acc.kelasSet) {
+          const cId = cabangIdByKelas.get(kId);
+          if (cId && cabangHolidayFor(cId, wIdx).isLibur) kelasLibur++;
+        }
+        let cabangLibur = 0;
+        for (const cId of acc.cabangSet) {
+          if (kelasIdsByCabang.has(cId) && cabangHolidayFor(cId, wIdx).isLibur) cabangLibur++;
+        }
+
+        const wMapelTarget = (jumlahKelas - kelasLibur) * 5;
         const wPersenMapel = isFuture || wMapelTarget === 0 ? 0 : Math.min(100, Math.round((wMapelCompleted / wMapelTarget) * 100));
 
         const wPelLibur = wPelAll.filter(p => p.status === 'LIBUR');
@@ -710,8 +780,8 @@ export class PembelajaranRekapService {
         ));
 
         let holidayType: 'FULL_DAY' | 'PARTIAL' | 'NONE' = 'NONE';
-        if (wMapelLibur > 0) {
-          holidayType = (wMapelCompleted === 0) ? 'FULL_DAY' : 'PARTIAL';
+        if (kelasLibur > 0) {
+          holidayType = kelasLibur >= jumlahKelas ? 'FULL_DAY' : 'PARTIAL';
         }
 
         const wAbsAll = rowsInWeek(absByKelasWeek, acc.kelasSet, wIdx);
@@ -740,6 +810,8 @@ export class PembelajaranRekapService {
           holidayType,
           holidayReasons,
           mapelLibur: wMapelLibur,
+          kelasLibur,
+          cabangLibur,
           cabangHolidays,
           // Details live once in weeksJson.details; readers rebuild this week's
           // slice from the range (see expandWeeksJson).
@@ -747,6 +819,16 @@ export class PembelajaranRekapService {
           detailsTo: new Date(wEnd).toISOString()
         };
       });
+
+      // Target periode: setiap pekan libur mengurangi jatah mapel kelas di cabang itu.
+      // Mode tahunan memakai target tetap (bukan per pekan), jadi tidak dikurangi.
+      const perWeekTarget = mode !== 'yearly' && totalSabtu > 0 ? targetDenominator / totalSabtu : 0;
+      const liburKelasWeeks = weeks.reduce(
+        (sum, w, wIdx) => sum + (weeksInfo[wIdx]?.saturdayDate ? w.kelasLibur : 0),
+        0
+      );
+      const mapelTarget = Math.max(0, jumlahKelas * targetDenominator - liburKelasWeeks * perWeekTarget);
+      const persenMapel = mapelTarget > 0 ? Math.min(100, Math.round((mapelTerlaksana / mapelTarget) * 100)) : 0;
 
       const weeksJsonData = {
         weeks,

@@ -13,7 +13,7 @@
     "jumlahKelas": 5,
     "jumlahSiswa": 10,
     "mapelTerlaksana": 6,
-    "mapelTarget": 125,
+    "mapelTarget": 110,
     "persenMapel": 5,
     "totalHadir": 7,
     "totalAbsensi": 12,
@@ -33,10 +33,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 2,
@@ -49,6 +52,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -61,6 +65,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -147,15 +152,18 @@
           "hadir": 1,
           "totalAbsensi": 2,
           "persenKehadiran": 50,
-          "holidayType": "PARTIAL",
+          "holidayType": "NONE",
           "holidayReasons": [
             "Libur HUT RI"
           ],
           "mapelLibur": 1,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "PARTIAL",
               "holidayReasons": [
                 "Libur HUT RI"
@@ -170,6 +178,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -182,6 +191,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -242,8 +252,8 @@
           "dateLabel": "Sabtu, 16 Agu",
           "isFuture": false,
           "mapelCompleted": 1,
-          "mapelTarget": 25,
-          "persenMapel": 4,
+          "mapelTarget": 15,
+          "persenMapel": 7,
           "hadir": 1,
           "totalAbsensi": 2,
           "persenKehadiran": 50,
@@ -252,17 +262,20 @@
             "Libur HUT RI"
           ],
           "mapelLibur": 1,
+          "kelasLibur": 2,
+          "cabangLibur": 1,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": true,
               "holidayType": "FULL_DAY",
               "holidayReasons": [
                 "Libur HUT RI"
               ],
               "mapelCompleted": 0,
               "mapelLibur": 1,
-              "mapelTarget": 10,
+              "mapelTarget": 0,
               "persenMapel": 0,
               "persenKehadiran": 0,
               "totalKelas": 2
@@ -270,6 +283,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 1,
@@ -282,6 +296,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -342,20 +357,23 @@
           "dateLabel": "Sabtu, 23 Agu",
           "isFuture": false,
           "mapelCompleted": 0,
-          "mapelTarget": 25,
+          "mapelTarget": 20,
           "persenMapel": 0,
           "hadir": 2,
           "totalAbsensi": 2,
           "persenKehadiran": 100,
-          "holidayType": "FULL_DAY",
+          "holidayType": "PARTIAL",
           "holidayReasons": [
             "Rapat"
           ],
           "mapelLibur": 1,
+          "kelasLibur": 1,
+          "cabangLibur": 1,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -368,13 +386,14 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": true,
               "holidayType": "FULL_DAY",
               "holidayReasons": [
                 "Rapat"
               ],
               "mapelCompleted": 0,
               "mapelLibur": 1,
-              "mapelTarget": 5,
+              "mapelTarget": 0,
               "persenMapel": 0,
               "persenKehadiran": 0,
               "totalKelas": 1
@@ -382,6 +401,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -450,10 +470,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -466,6 +489,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -478,6 +502,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 1,
@@ -741,8 +766,8 @@
     "jumlahKelas": 3,
     "jumlahSiswa": 9,
     "mapelTerlaksana": 4,
-    "mapelTarget": 75,
-    "persenMapel": 5,
+    "mapelTarget": 60,
+    "persenMapel": 7,
     "totalHadir": 7,
     "totalAbsensi": 11,
     "persenKehadiran": 64,
@@ -761,10 +786,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 2,
@@ -777,6 +805,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -842,15 +871,18 @@
           "hadir": 1,
           "totalAbsensi": 2,
           "persenKehadiran": 50,
-          "holidayType": "PARTIAL",
+          "holidayType": "NONE",
           "holidayReasons": [
             "Libur HUT RI"
           ],
           "mapelLibur": 1,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "PARTIAL",
               "holidayReasons": [
                 "Libur HUT RI"
@@ -865,6 +897,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -925,8 +958,8 @@
           "dateLabel": "Sabtu, 16 Agu",
           "isFuture": false,
           "mapelCompleted": 1,
-          "mapelTarget": 15,
-          "persenMapel": 7,
+          "mapelTarget": 5,
+          "persenMapel": 20,
           "hadir": 1,
           "totalAbsensi": 2,
           "persenKehadiran": 50,
@@ -935,17 +968,20 @@
             "Libur HUT RI"
           ],
           "mapelLibur": 1,
+          "kelasLibur": 2,
+          "cabangLibur": 1,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": true,
               "holidayType": "FULL_DAY",
               "holidayReasons": [
                 "Libur HUT RI"
               ],
               "mapelCompleted": 0,
               "mapelLibur": 1,
-              "mapelTarget": 10,
+              "mapelTarget": 0,
               "persenMapel": 0,
               "persenKehadiran": 0,
               "totalKelas": 2
@@ -953,6 +989,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 1,
@@ -1013,20 +1050,23 @@
           "dateLabel": "Sabtu, 23 Agu",
           "isFuture": false,
           "mapelCompleted": 0,
-          "mapelTarget": 15,
+          "mapelTarget": 10,
           "persenMapel": 0,
           "hadir": 2,
           "totalAbsensi": 2,
           "persenKehadiran": 100,
-          "holidayType": "FULL_DAY",
+          "holidayType": "PARTIAL",
           "holidayReasons": [
             "Rapat"
           ],
           "mapelLibur": 1,
+          "kelasLibur": 1,
+          "cabangLibur": 1,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -1039,13 +1079,14 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": true,
               "holidayType": "FULL_DAY",
               "holidayReasons": [
                 "Rapat"
               ],
               "mapelCompleted": 0,
               "mapelLibur": 1,
-              "mapelTarget": 5,
+              "mapelTarget": 0,
               "persenMapel": 0,
               "persenKehadiran": 0,
               "totalKelas": 1
@@ -1109,10 +1150,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -1125,6 +1169,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -1344,10 +1389,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -1373,10 +1421,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -1402,10 +1453,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -1431,10 +1485,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -1460,10 +1517,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 1,
@@ -1538,8 +1598,8 @@
     "jumlahKelas": 2,
     "jumlahSiswa": 5,
     "mapelTerlaksana": 3,
-    "mapelTarget": 50,
-    "persenMapel": 6,
+    "mapelTarget": 40,
+    "persenMapel": 8,
     "totalHadir": 6,
     "totalAbsensi": 9,
     "persenKehadiran": 67,
@@ -1558,6 +1618,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -1614,11 +1676,13 @@
           "hadir": 1,
           "totalAbsensi": 2,
           "persenKehadiran": 50,
-          "holidayType": "PARTIAL",
+          "holidayType": "NONE",
           "holidayReasons": [
             "Libur HUT RI"
           ],
           "mapelLibur": 1,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -1670,7 +1734,7 @@
           "dateLabel": "Sabtu, 16 Agu",
           "isFuture": false,
           "mapelCompleted": 0,
-          "mapelTarget": 10,
+          "mapelTarget": 0,
           "persenMapel": 0,
           "hadir": 0,
           "totalAbsensi": 0,
@@ -1680,6 +1744,8 @@
             "Libur HUT RI"
           ],
           "mapelLibur": 1,
+          "kelasLibur": 2,
+          "cabangLibur": 1,
           "cabangHolidays": [],
           "details": [
             {
@@ -1718,6 +1784,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -1756,6 +1824,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         }
@@ -1904,8 +1974,8 @@
     "jumlahKelas": 1,
     "jumlahSiswa": 4,
     "mapelTerlaksana": 1,
-    "mapelTarget": 25,
-    "persenMapel": 4,
+    "mapelTarget": 20,
+    "persenMapel": 5,
     "totalHadir": 1,
     "totalAbsensi": 2,
     "persenKehadiran": 50,
@@ -1924,6 +1994,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -1940,6 +2012,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -1956,6 +2030,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -1986,7 +2062,7 @@
           "dateLabel": "Sabtu, 23 Agu",
           "isFuture": false,
           "mapelCompleted": 0,
-          "mapelTarget": 5,
+          "mapelTarget": 0,
           "persenMapel": 0,
           "hadir": 0,
           "totalAbsensi": 0,
@@ -1996,6 +2072,8 @@
             "Rapat"
           ],
           "mapelLibur": 1,
+          "kelasLibur": 1,
+          "cabangLibur": 1,
           "cabangHolidays": [],
           "details": [
             {
@@ -2034,6 +2112,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         }
@@ -2118,6 +2198,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -2134,6 +2216,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -2150,6 +2234,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -2166,6 +2252,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -2182,6 +2270,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -2247,8 +2337,8 @@
     "jumlahKelas": 1,
     "jumlahSiswa": 3,
     "mapelTerlaksana": 2,
-    "mapelTarget": 25,
-    "persenMapel": 8,
+    "mapelTarget": 20,
+    "persenMapel": 10,
     "totalHadir": 3,
     "totalAbsensi": 5,
     "persenKehadiran": 60,
@@ -2267,6 +2357,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -2323,11 +2415,13 @@
           "hadir": 0,
           "totalAbsensi": 0,
           "persenKehadiran": 0,
-          "holidayType": "FULL_DAY",
+          "holidayType": "NONE",
           "holidayReasons": [
             "Libur HUT RI"
           ],
           "mapelLibur": 1,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -2358,14 +2452,16 @@
           "dateLabel": "Sabtu, 16 Agu",
           "isFuture": false,
           "mapelCompleted": 0,
-          "mapelTarget": 5,
+          "mapelTarget": 0,
           "persenMapel": 0,
           "hadir": 0,
           "totalAbsensi": 0,
           "persenKehadiran": 0,
-          "holidayType": "NONE",
+          "holidayType": "FULL_DAY",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 1,
+          "cabangLibur": 1,
           "cabangHolidays": [],
           "details": []
         },
@@ -2382,6 +2478,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -2398,6 +2496,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         }
@@ -2483,8 +2583,8 @@
     "jumlahKelas": 1,
     "jumlahSiswa": 2,
     "mapelTerlaksana": 1,
-    "mapelTarget": 25,
-    "persenMapel": 4,
+    "mapelTarget": 20,
+    "persenMapel": 5,
     "totalHadir": 3,
     "totalAbsensi": 4,
     "persenKehadiran": 75,
@@ -2503,6 +2603,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -2519,6 +2621,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -2549,7 +2653,7 @@
           "dateLabel": "Sabtu, 16 Agu",
           "isFuture": false,
           "mapelCompleted": 0,
-          "mapelTarget": 5,
+          "mapelTarget": 0,
           "persenMapel": 0,
           "hadir": 0,
           "totalAbsensi": 0,
@@ -2559,6 +2663,8 @@
             "Libur HUT RI"
           ],
           "mapelLibur": 1,
+          "kelasLibur": 1,
+          "cabangLibur": 1,
           "cabangHolidays": [],
           "details": [
             {
@@ -2597,6 +2703,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -2635,6 +2743,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         }
@@ -2720,8 +2830,8 @@
     "jumlahKelas": 1,
     "jumlahSiswa": 4,
     "mapelTerlaksana": 1,
-    "mapelTarget": 25,
-    "persenMapel": 4,
+    "mapelTarget": 20,
+    "persenMapel": 5,
     "totalHadir": 1,
     "totalAbsensi": 2,
     "persenKehadiran": 50,
@@ -2740,6 +2850,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -2756,6 +2868,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -2772,6 +2886,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -2802,7 +2918,7 @@
           "dateLabel": "Sabtu, 23 Agu",
           "isFuture": false,
           "mapelCompleted": 0,
-          "mapelTarget": 5,
+          "mapelTarget": 0,
           "persenMapel": 0,
           "hadir": 0,
           "totalAbsensi": 0,
@@ -2812,6 +2928,8 @@
             "Rapat"
           ],
           "mapelLibur": 1,
+          "kelasLibur": 1,
+          "cabangLibur": 1,
           "cabangHolidays": [],
           "details": [
             {
@@ -2850,6 +2968,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         }
@@ -2934,6 +3054,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -2950,6 +3072,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -2966,6 +3090,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -2982,6 +3108,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -2998,6 +3126,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -3083,6 +3213,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -3121,6 +3253,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -3137,6 +3271,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -3153,6 +3289,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -3169,6 +3307,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         }
@@ -3232,6 +3372,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -3270,6 +3412,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -3286,6 +3430,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -3302,6 +3448,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -3318,6 +3466,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         }
@@ -3381,6 +3531,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -3419,6 +3571,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -3435,6 +3589,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -3451,6 +3607,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -3467,6 +3625,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         }
@@ -3510,8 +3670,8 @@
     "jumlahKelas": 5,
     "jumlahSiswa": 10,
     "mapelTerlaksana": 1,
-    "mapelTarget": 25,
-    "persenMapel": 4,
+    "mapelTarget": 15,
+    "persenMapel": 7,
     "totalHadir": 1,
     "totalAbsensi": 2,
     "persenKehadiran": 50,
@@ -3522,8 +3682,8 @@
           "dateLabel": "Sabtu, 16 Agu",
           "isFuture": false,
           "mapelCompleted": 1,
-          "mapelTarget": 25,
-          "persenMapel": 4,
+          "mapelTarget": 15,
+          "persenMapel": 7,
           "hadir": 1,
           "totalAbsensi": 2,
           "persenKehadiran": 50,
@@ -3532,17 +3692,20 @@
             "Libur HUT RI"
           ],
           "mapelLibur": 1,
+          "kelasLibur": 2,
+          "cabangLibur": 1,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": true,
               "holidayType": "FULL_DAY",
               "holidayReasons": [
                 "Libur HUT RI"
               ],
               "mapelCompleted": 0,
               "mapelLibur": 1,
-              "mapelTarget": 10,
+              "mapelTarget": 0,
               "persenMapel": 0,
               "persenKehadiran": 0,
               "totalKelas": 2
@@ -3550,6 +3713,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 1,
@@ -3562,6 +3726,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -3678,8 +3843,8 @@
     "jumlahKelas": 3,
     "jumlahSiswa": 9,
     "mapelTerlaksana": 1,
-    "mapelTarget": 15,
-    "persenMapel": 7,
+    "mapelTarget": 5,
+    "persenMapel": 20,
     "totalHadir": 1,
     "totalAbsensi": 2,
     "persenKehadiran": 50,
@@ -3690,8 +3855,8 @@
           "dateLabel": "Sabtu, 16 Agu",
           "isFuture": false,
           "mapelCompleted": 1,
-          "mapelTarget": 15,
-          "persenMapel": 7,
+          "mapelTarget": 5,
+          "persenMapel": 20,
           "hadir": 1,
           "totalAbsensi": 2,
           "persenKehadiran": 50,
@@ -3700,17 +3865,20 @@
             "Libur HUT RI"
           ],
           "mapelLibur": 1,
+          "kelasLibur": 2,
+          "cabangLibur": 1,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": true,
               "holidayType": "FULL_DAY",
               "holidayReasons": [
                 "Libur HUT RI"
               ],
               "mapelCompleted": 0,
               "mapelLibur": 1,
-              "mapelTarget": 10,
+              "mapelTarget": 0,
               "persenMapel": 0,
               "persenKehadiran": 0,
               "totalKelas": 2
@@ -3718,6 +3886,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 1,
@@ -3854,10 +4023,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -3888,7 +4060,7 @@
     "jumlahKelas": 2,
     "jumlahSiswa": 5,
     "mapelTerlaksana": 0,
-    "mapelTarget": 10,
+    "mapelTarget": 0,
     "persenMapel": 0,
     "totalHadir": 0,
     "totalAbsensi": 0,
@@ -3900,7 +4072,7 @@
           "dateLabel": "Sabtu, 16 Agu",
           "isFuture": false,
           "mapelCompleted": 0,
-          "mapelTarget": 10,
+          "mapelTarget": 0,
           "persenMapel": 0,
           "hadir": 0,
           "totalAbsensi": 0,
@@ -3910,6 +4082,8 @@
             "Libur HUT RI"
           ],
           "mapelLibur": 1,
+          "kelasLibur": 2,
+          "cabangLibur": 1,
           "cabangHolidays": [],
           "details": [
             {
@@ -3995,6 +4169,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -4080,6 +4256,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         }
@@ -4101,7 +4279,7 @@
     "jumlahKelas": 1,
     "jumlahSiswa": 3,
     "mapelTerlaksana": 0,
-    "mapelTarget": 5,
+    "mapelTarget": 0,
     "persenMapel": 0,
     "totalHadir": 0,
     "totalAbsensi": 0,
@@ -4113,14 +4291,16 @@
           "dateLabel": "Sabtu, 16 Agu",
           "isFuture": false,
           "mapelCompleted": 0,
-          "mapelTarget": 5,
+          "mapelTarget": 0,
           "persenMapel": 0,
           "hadir": 0,
           "totalAbsensi": 0,
           "persenKehadiran": 0,
-          "holidayType": "NONE",
+          "holidayType": "FULL_DAY",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 1,
+          "cabangLibur": 1,
           "cabangHolidays": [],
           "details": []
         }
@@ -4142,7 +4322,7 @@
     "jumlahKelas": 1,
     "jumlahSiswa": 2,
     "mapelTerlaksana": 0,
-    "mapelTarget": 5,
+    "mapelTarget": 0,
     "persenMapel": 0,
     "totalHadir": 0,
     "totalAbsensi": 0,
@@ -4154,7 +4334,7 @@
           "dateLabel": "Sabtu, 16 Agu",
           "isFuture": false,
           "mapelCompleted": 0,
-          "mapelTarget": 5,
+          "mapelTarget": 0,
           "persenMapel": 0,
           "hadir": 0,
           "totalAbsensi": 0,
@@ -4164,6 +4344,8 @@
             "Libur HUT RI"
           ],
           "mapelLibur": 1,
+          "kelasLibur": 1,
+          "cabangLibur": 1,
           "cabangHolidays": [],
           "details": [
             {
@@ -4249,6 +4431,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -4334,6 +4518,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         }
@@ -4375,6 +4561,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         }
@@ -4416,6 +4604,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         }
@@ -4457,6 +4647,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         }
@@ -4478,7 +4670,7 @@
     "jumlahKelas": 5,
     "jumlahSiswa": 10,
     "mapelTerlaksana": 8,
-    "mapelTarget": 780,
+    "mapelTarget": 762,
     "persenMapel": 1,
     "totalHadir": 9,
     "totalAbsensi": 14,
@@ -4498,10 +4690,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -4514,6 +4709,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -4526,6 +4722,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -4551,10 +4748,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -4567,6 +4767,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -4579,6 +4780,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -4604,10 +4806,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -4620,6 +4825,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -4632,6 +4838,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -4657,10 +4864,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -4673,6 +4883,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -4685,6 +4896,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -4710,10 +4922,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 2,
@@ -4726,6 +4941,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -4738,6 +4954,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -4824,15 +5041,18 @@
           "hadir": 1,
           "totalAbsensi": 2,
           "persenKehadiran": 50,
-          "holidayType": "PARTIAL",
+          "holidayType": "NONE",
           "holidayReasons": [
             "Libur HUT RI"
           ],
           "mapelLibur": 1,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "PARTIAL",
               "holidayReasons": [
                 "Libur HUT RI"
@@ -4847,6 +5067,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -4859,6 +5080,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -4919,8 +5141,8 @@
           "dateLabel": "Sabtu, 16 Agu",
           "isFuture": false,
           "mapelCompleted": 1,
-          "mapelTarget": 25,
-          "persenMapel": 4,
+          "mapelTarget": 15,
+          "persenMapel": 7,
           "hadir": 1,
           "totalAbsensi": 2,
           "persenKehadiran": 50,
@@ -4929,17 +5151,20 @@
             "Libur HUT RI"
           ],
           "mapelLibur": 1,
+          "kelasLibur": 2,
+          "cabangLibur": 1,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": true,
               "holidayType": "FULL_DAY",
               "holidayReasons": [
                 "Libur HUT RI"
               ],
               "mapelCompleted": 0,
               "mapelLibur": 1,
-              "mapelTarget": 10,
+              "mapelTarget": 0,
               "persenMapel": 0,
               "persenKehadiran": 0,
               "totalKelas": 2
@@ -4947,6 +5172,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 1,
@@ -4959,6 +5185,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5019,20 +5246,23 @@
           "dateLabel": "Sabtu, 23 Agu",
           "isFuture": false,
           "mapelCompleted": 0,
-          "mapelTarget": 25,
+          "mapelTarget": 20,
           "persenMapel": 0,
           "hadir": 2,
           "totalAbsensi": 2,
           "persenKehadiran": 100,
-          "holidayType": "FULL_DAY",
+          "holidayType": "PARTIAL",
           "holidayReasons": [
             "Rapat"
           ],
           "mapelLibur": 1,
+          "kelasLibur": 1,
+          "cabangLibur": 1,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5045,13 +5275,14 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": true,
               "holidayType": "FULL_DAY",
               "holidayReasons": [
                 "Rapat"
               ],
               "mapelCompleted": 0,
               "mapelLibur": 1,
-              "mapelTarget": 5,
+              "mapelTarget": 0,
               "persenMapel": 0,
               "persenKehadiran": 0,
               "totalKelas": 1
@@ -5059,6 +5290,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5127,10 +5359,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5143,6 +5378,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5155,6 +5391,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 1,
@@ -5202,10 +5439,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5218,6 +5458,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5230,6 +5471,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 1,
@@ -5277,10 +5519,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5293,6 +5538,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5305,6 +5551,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5330,10 +5577,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5346,6 +5596,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5358,6 +5609,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5383,10 +5635,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5399,6 +5654,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5411,6 +5667,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5436,10 +5693,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 1,
@@ -5452,6 +5712,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5464,6 +5725,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5511,10 +5773,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5527,6 +5792,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5539,6 +5805,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5564,10 +5831,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5580,6 +5850,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5592,6 +5863,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5617,10 +5889,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5633,6 +5908,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5645,6 +5921,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5670,10 +5947,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5686,6 +5966,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5698,6 +5979,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5723,10 +6005,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5739,6 +6024,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5751,6 +6037,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5776,10 +6063,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5792,6 +6082,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5804,6 +6095,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5829,10 +6121,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5845,6 +6140,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5857,6 +6153,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5882,10 +6179,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5898,6 +6198,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5910,6 +6211,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5935,10 +6237,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5951,6 +6256,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5963,6 +6269,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -5988,10 +6295,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -6004,6 +6314,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -6016,6 +6327,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -6041,10 +6353,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -6057,6 +6372,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -6069,6 +6385,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -6094,10 +6411,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -6110,6 +6430,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -6122,6 +6443,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -6147,10 +6469,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -6163,6 +6488,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -6175,6 +6501,7 @@
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -6458,7 +6785,7 @@
     "jumlahKelas": 3,
     "jumlahSiswa": 9,
     "mapelTerlaksana": 5,
-    "mapelTarget": 468,
+    "mapelTarget": 450,
     "persenMapel": 1,
     "totalHadir": 8,
     "totalAbsensi": 12,
@@ -6478,10 +6805,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -6494,6 +6824,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -6519,10 +6850,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -6535,6 +6869,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -6560,10 +6895,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -6576,6 +6914,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -6601,10 +6940,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -6617,6 +6959,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -6642,10 +6985,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 2,
@@ -6658,6 +7004,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -6723,15 +7070,18 @@
           "hadir": 1,
           "totalAbsensi": 2,
           "persenKehadiran": 50,
-          "holidayType": "PARTIAL",
+          "holidayType": "NONE",
           "holidayReasons": [
             "Libur HUT RI"
           ],
           "mapelLibur": 1,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "PARTIAL",
               "holidayReasons": [
                 "Libur HUT RI"
@@ -6746,6 +7096,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -6806,8 +7157,8 @@
           "dateLabel": "Sabtu, 16 Agu",
           "isFuture": false,
           "mapelCompleted": 1,
-          "mapelTarget": 15,
-          "persenMapel": 7,
+          "mapelTarget": 5,
+          "persenMapel": 20,
           "hadir": 1,
           "totalAbsensi": 2,
           "persenKehadiran": 50,
@@ -6816,17 +7167,20 @@
             "Libur HUT RI"
           ],
           "mapelLibur": 1,
+          "kelasLibur": 2,
+          "cabangLibur": 1,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": true,
               "holidayType": "FULL_DAY",
               "holidayReasons": [
                 "Libur HUT RI"
               ],
               "mapelCompleted": 0,
               "mapelLibur": 1,
-              "mapelTarget": 10,
+              "mapelTarget": 0,
               "persenMapel": 0,
               "persenKehadiran": 0,
               "totalKelas": 2
@@ -6834,6 +7188,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 1,
@@ -6894,20 +7249,23 @@
           "dateLabel": "Sabtu, 23 Agu",
           "isFuture": false,
           "mapelCompleted": 0,
-          "mapelTarget": 15,
+          "mapelTarget": 10,
           "persenMapel": 0,
           "hadir": 2,
           "totalAbsensi": 2,
           "persenKehadiran": 100,
-          "holidayType": "FULL_DAY",
+          "holidayType": "PARTIAL",
           "holidayReasons": [
             "Rapat"
           ],
           "mapelLibur": 1,
+          "kelasLibur": 1,
+          "cabangLibur": 1,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -6920,13 +7278,14 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": true,
               "holidayType": "FULL_DAY",
               "holidayReasons": [
                 "Rapat"
               ],
               "mapelCompleted": 0,
               "mapelLibur": 1,
-              "mapelTarget": 5,
+              "mapelTarget": 0,
               "persenMapel": 0,
               "persenKehadiran": 0,
               "totalKelas": 1
@@ -6990,10 +7349,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7006,6 +7368,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7031,10 +7394,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7047,6 +7413,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7072,10 +7439,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7088,6 +7458,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7113,10 +7484,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7129,6 +7503,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7154,10 +7529,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7170,6 +7548,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7195,10 +7574,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 1,
@@ -7211,6 +7593,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7258,10 +7641,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7274,6 +7660,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7299,10 +7686,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7315,6 +7705,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7340,10 +7731,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7356,6 +7750,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7381,10 +7776,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7397,6 +7795,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7422,10 +7821,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7438,6 +7840,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7463,10 +7866,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7479,6 +7885,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7504,10 +7911,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7520,6 +7930,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7545,10 +7956,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7561,6 +7975,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7586,10 +8001,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7602,6 +8020,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7627,10 +8046,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7643,6 +8065,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7668,10 +8091,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7684,6 +8110,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7709,10 +8136,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7725,6 +8155,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7750,10 +8181,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c1",
               "cabangName": "Cabang A",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -7766,6 +8200,7 @@
             {
               "cabangId": "c2",
               "cabangName": "Cabang B",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -8006,10 +8441,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -8035,10 +8473,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -8064,10 +8505,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -8093,10 +8537,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -8122,10 +8569,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -8151,10 +8601,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -8180,10 +8633,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -8209,10 +8665,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -8238,10 +8697,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 1,
@@ -8289,10 +8751,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 1,
@@ -8340,10 +8805,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -8369,10 +8837,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -8398,10 +8869,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -8427,10 +8901,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -8456,10 +8933,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -8485,10 +8965,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -8514,10 +8997,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -8543,10 +9029,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -8572,10 +9061,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -8601,10 +9093,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -8630,10 +9125,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -8659,10 +9157,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -8688,10 +9189,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -8717,10 +9221,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -8746,10 +9253,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -8775,10 +9285,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -8804,10 +9317,13 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [
             {
               "cabangId": "c3",
               "cabangName": "Cabang C",
+              "isLibur": false,
               "holidayType": "NONE",
               "holidayReasons": [],
               "mapelCompleted": 0,
@@ -8881,7 +9397,7 @@
     "jumlahKelas": 2,
     "jumlahSiswa": 5,
     "mapelTerlaksana": 4,
-    "mapelTarget": 312,
+    "mapelTarget": 300,
     "persenMapel": 1,
     "totalHadir": 7,
     "totalAbsensi": 10,
@@ -8901,6 +9417,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -8917,6 +9435,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -8933,6 +9453,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -8949,6 +9471,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -8965,6 +9489,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -9021,11 +9547,13 @@
           "hadir": 1,
           "totalAbsensi": 2,
           "persenKehadiran": 50,
-          "holidayType": "PARTIAL",
+          "holidayType": "NONE",
           "holidayReasons": [
             "Libur HUT RI"
           ],
           "mapelLibur": 1,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -9077,7 +9605,7 @@
           "dateLabel": "Sabtu, 16 Agu",
           "isFuture": false,
           "mapelCompleted": 0,
-          "mapelTarget": 10,
+          "mapelTarget": 0,
           "persenMapel": 0,
           "hadir": 0,
           "totalAbsensi": 0,
@@ -9087,6 +9615,8 @@
             "Libur HUT RI"
           ],
           "mapelLibur": 1,
+          "kelasLibur": 2,
+          "cabangLibur": 1,
           "cabangHolidays": [],
           "details": [
             {
@@ -9125,6 +9655,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -9163,6 +9695,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9179,6 +9713,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9195,6 +9731,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9211,6 +9749,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9227,6 +9767,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9243,6 +9785,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -9281,6 +9825,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9297,6 +9843,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9313,6 +9861,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9329,6 +9879,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9345,6 +9897,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9361,6 +9915,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9377,6 +9933,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9393,6 +9951,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9409,6 +9969,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9425,6 +9987,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9441,6 +10005,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9457,6 +10023,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9473,6 +10041,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         }
@@ -9642,7 +10212,7 @@
     "jumlahKelas": 1,
     "jumlahSiswa": 4,
     "mapelTerlaksana": 1,
-    "mapelTarget": 156,
+    "mapelTarget": 150,
     "persenMapel": 1,
     "totalHadir": 1,
     "totalAbsensi": 2,
@@ -9662,6 +10232,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9678,6 +10250,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9694,6 +10268,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9710,6 +10286,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9726,6 +10304,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9742,6 +10322,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9758,6 +10340,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -9788,7 +10372,7 @@
           "dateLabel": "Sabtu, 23 Agu",
           "isFuture": false,
           "mapelCompleted": 0,
-          "mapelTarget": 5,
+          "mapelTarget": 0,
           "persenMapel": 0,
           "hadir": 0,
           "totalAbsensi": 0,
@@ -9798,6 +10382,8 @@
             "Rapat"
           ],
           "mapelLibur": 1,
+          "kelasLibur": 1,
+          "cabangLibur": 1,
           "cabangHolidays": [],
           "details": [
             {
@@ -9836,6 +10422,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9852,6 +10440,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9868,6 +10458,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9884,6 +10476,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9900,6 +10494,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9916,6 +10512,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9932,6 +10530,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9948,6 +10548,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9964,6 +10566,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9980,6 +10584,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -9996,6 +10602,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10012,6 +10620,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10028,6 +10638,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10044,6 +10656,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10060,6 +10674,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10076,6 +10692,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10092,6 +10710,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10108,6 +10728,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10124,6 +10746,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         }
@@ -10208,6 +10832,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10224,6 +10850,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10240,6 +10868,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10256,6 +10886,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10272,6 +10904,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10288,6 +10922,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10304,6 +10940,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10320,6 +10958,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10336,6 +10976,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -10374,6 +11016,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -10412,6 +11056,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10428,6 +11074,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10444,6 +11092,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10460,6 +11110,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10476,6 +11128,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10492,6 +11146,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10508,6 +11164,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10524,6 +11182,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10540,6 +11200,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10556,6 +11218,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10572,6 +11236,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10588,6 +11254,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10604,6 +11272,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10620,6 +11290,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10636,6 +11308,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10652,6 +11326,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10668,6 +11344,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         }
@@ -10732,7 +11410,7 @@
     "jumlahKelas": 1,
     "jumlahSiswa": 3,
     "mapelTerlaksana": 3,
-    "mapelTarget": 156,
+    "mapelTarget": 150,
     "persenMapel": 2,
     "totalHadir": 4,
     "totalAbsensi": 6,
@@ -10752,6 +11430,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10768,6 +11448,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10784,6 +11466,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10800,6 +11484,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10816,6 +11502,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -10872,11 +11560,13 @@
           "hadir": 0,
           "totalAbsensi": 0,
           "persenKehadiran": 0,
-          "holidayType": "FULL_DAY",
+          "holidayType": "NONE",
           "holidayReasons": [
             "Libur HUT RI"
           ],
           "mapelLibur": 1,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -10907,14 +11597,16 @@
           "dateLabel": "Sabtu, 16 Agu",
           "isFuture": false,
           "mapelCompleted": 0,
-          "mapelTarget": 5,
+          "mapelTarget": 0,
           "persenMapel": 0,
           "hadir": 0,
           "totalAbsensi": 0,
           "persenKehadiran": 0,
-          "holidayType": "NONE",
+          "holidayType": "FULL_DAY",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 1,
+          "cabangLibur": 1,
           "cabangHolidays": [],
           "details": []
         },
@@ -10931,6 +11623,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10947,6 +11641,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10963,6 +11659,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10979,6 +11677,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -10995,6 +11695,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11011,6 +11713,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11027,6 +11731,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -11065,6 +11771,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11081,6 +11789,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11097,6 +11807,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11113,6 +11825,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11129,6 +11843,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11145,6 +11861,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11161,6 +11879,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11177,6 +11897,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11193,6 +11915,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11209,6 +11933,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11225,6 +11951,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11241,6 +11969,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11257,6 +11987,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         }
@@ -11363,7 +12095,7 @@
     "jumlahKelas": 1,
     "jumlahSiswa": 2,
     "mapelTerlaksana": 1,
-    "mapelTarget": 156,
+    "mapelTarget": 150,
     "persenMapel": 1,
     "totalHadir": 3,
     "totalAbsensi": 4,
@@ -11383,6 +12115,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11399,6 +12133,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11415,6 +12151,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11431,6 +12169,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11447,6 +12187,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11463,6 +12205,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -11493,7 +12237,7 @@
           "dateLabel": "Sabtu, 16 Agu",
           "isFuture": false,
           "mapelCompleted": 0,
-          "mapelTarget": 5,
+          "mapelTarget": 0,
           "persenMapel": 0,
           "hadir": 0,
           "totalAbsensi": 0,
@@ -11503,6 +12247,8 @@
             "Libur HUT RI"
           ],
           "mapelLibur": 1,
+          "kelasLibur": 1,
+          "cabangLibur": 1,
           "cabangHolidays": [],
           "details": [
             {
@@ -11541,6 +12287,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -11579,6 +12327,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11595,6 +12345,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11611,6 +12363,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11627,6 +12381,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11643,6 +12399,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11659,6 +12417,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11675,6 +12435,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11691,6 +12453,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11707,6 +12471,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11723,6 +12489,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11739,6 +12507,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11755,6 +12525,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11771,6 +12543,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11787,6 +12561,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11803,6 +12579,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11819,6 +12597,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11835,6 +12615,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11851,6 +12633,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11867,6 +12651,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         }
@@ -11952,7 +12738,7 @@
     "jumlahKelas": 1,
     "jumlahSiswa": 4,
     "mapelTerlaksana": 1,
-    "mapelTarget": 156,
+    "mapelTarget": 150,
     "persenMapel": 1,
     "totalHadir": 1,
     "totalAbsensi": 2,
@@ -11972,6 +12758,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -11988,6 +12776,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12004,6 +12794,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12020,6 +12812,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12036,6 +12830,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12052,6 +12848,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12068,6 +12866,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -12098,7 +12898,7 @@
           "dateLabel": "Sabtu, 23 Agu",
           "isFuture": false,
           "mapelCompleted": 0,
-          "mapelTarget": 5,
+          "mapelTarget": 0,
           "persenMapel": 0,
           "hadir": 0,
           "totalAbsensi": 0,
@@ -12108,6 +12908,8 @@
             "Rapat"
           ],
           "mapelLibur": 1,
+          "kelasLibur": 1,
+          "cabangLibur": 1,
           "cabangHolidays": [],
           "details": [
             {
@@ -12146,6 +12948,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12162,6 +12966,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12178,6 +12984,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12194,6 +13002,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12210,6 +13020,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12226,6 +13038,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12242,6 +13056,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12258,6 +13074,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12274,6 +13092,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12290,6 +13110,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12306,6 +13128,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12322,6 +13146,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12338,6 +13164,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12354,6 +13182,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12370,6 +13200,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12386,6 +13218,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12402,6 +13236,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12418,6 +13254,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12434,6 +13272,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         }
@@ -12518,6 +13358,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12534,6 +13376,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12550,6 +13394,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12566,6 +13412,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12582,6 +13430,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12598,6 +13448,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12614,6 +13466,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12630,6 +13484,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12646,6 +13502,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -12684,6 +13542,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -12722,6 +13582,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12738,6 +13600,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12754,6 +13618,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12770,6 +13636,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12786,6 +13654,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12802,6 +13672,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12818,6 +13690,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12834,6 +13708,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12850,6 +13726,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12866,6 +13744,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12882,6 +13762,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12898,6 +13780,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12914,6 +13798,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12930,6 +13816,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12946,6 +13834,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12962,6 +13852,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -12978,6 +13870,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         }
@@ -13062,6 +13956,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13078,6 +13974,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13094,6 +13992,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13110,6 +14010,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13126,6 +14028,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -13164,6 +14068,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13180,6 +14086,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13196,6 +14104,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13212,6 +14122,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13228,6 +14140,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13244,6 +14158,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13260,6 +14176,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13276,6 +14194,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13292,6 +14212,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13308,6 +14230,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13324,6 +14248,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13340,6 +14266,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13356,6 +14284,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13372,6 +14302,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13388,6 +14320,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13404,6 +14338,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13420,6 +14356,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13436,6 +14374,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13452,6 +14392,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13468,6 +14410,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13484,6 +14428,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13500,6 +14446,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         }
@@ -13563,6 +14511,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13579,6 +14529,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13595,6 +14547,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13611,6 +14565,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13627,6 +14583,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -13665,6 +14623,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13681,6 +14641,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13697,6 +14659,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13713,6 +14677,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13729,6 +14695,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13745,6 +14713,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13761,6 +14731,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13777,6 +14749,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13793,6 +14767,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13809,6 +14785,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13825,6 +14803,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13841,6 +14821,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13857,6 +14839,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13873,6 +14857,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13889,6 +14875,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13905,6 +14893,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13921,6 +14911,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13937,6 +14929,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13953,6 +14947,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13969,6 +14965,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -13985,6 +14983,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -14001,6 +15001,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         }
@@ -14064,6 +15066,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -14080,6 +15084,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -14096,6 +15102,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -14112,6 +15120,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -14128,6 +15138,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": [
             {
@@ -14166,6 +15178,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -14182,6 +15196,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -14198,6 +15214,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -14214,6 +15232,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -14230,6 +15250,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -14246,6 +15268,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -14262,6 +15286,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -14278,6 +15304,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -14294,6 +15322,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -14310,6 +15340,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -14326,6 +15358,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -14342,6 +15376,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -14358,6 +15394,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -14374,6 +15412,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -14390,6 +15430,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -14406,6 +15448,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -14422,6 +15466,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -14438,6 +15484,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -14454,6 +15502,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -14470,6 +15520,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -14486,6 +15538,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         },
@@ -14502,6 +15556,8 @@
           "holidayType": "NONE",
           "holidayReasons": [],
           "mapelLibur": 0,
+          "kelasLibur": 0,
+          "cabangLibur": 0,
           "cabangHolidays": [],
           "details": []
         }

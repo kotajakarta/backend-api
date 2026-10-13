@@ -7,22 +7,25 @@ export class SearchService {
 
   async searchAll(query: string, user: any) {
     if (!query || query.length < 2) return [];
+    if (user.scope === 'GURU') return [];
 
     const scopeFilter = user.scope === 'GLOBAL' ? {} : user.scope === 'WILAYAH' ? { wilayahId: user.wilayahId } : { cabangId: user.cabangId };
     const q = query.toLowerCase();
 
     const [students, staffs, cabangs] = await Promise.all([
-      // Search students
-      this.prisma.student.findMany({
-        where: {
-          ...scopeFilter,
-          biodata: {
-            fullName: { contains: q, mode: 'insensitive' }
-          }
-        },
-        include: { biodata: true },
-        take: 5
-      }),
+      // Search students (skip for GURU)
+      user.scope === 'GURU'
+        ? Promise.resolve([])
+        : this.prisma.student.findMany({
+            where: {
+              ...scopeFilter,
+              biodata: {
+                fullName: { contains: q, mode: 'insensitive' }
+              }
+            },
+            include: { biodata: true },
+            take: 5
+          }),
       
       // Search staff
       this.prisma.staff.findMany({

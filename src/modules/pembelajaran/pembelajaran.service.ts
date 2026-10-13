@@ -1411,38 +1411,7 @@ export class PembelajaranService {
     }) : [];
 
     // Weeks Info construction for table headers across startDate -> endDate
-    const monthShortNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-    const totalDays = Math.max(1, Math.ceil((endDate.getTime() - startDate.getTime()) / (24 * 60 * 60 * 1000)));
-    const weekCount = Math.max(1, Math.ceil(totalDays / 7));
-
-    const weeksInfo = Array.from({ length: weekCount }, (_, weekIdx) => {
-      const wStart = new Date(startDate.getTime() + weekIdx * 7 * 24 * 60 * 60 * 1000);
-      const wEnd = new Date(Math.min(endDate.getTime(), wStart.getTime() + 6 * 24 * 60 * 60 * 1000));
-
-      let satDay: Date | null = null;
-      const curr = new Date(wStart);
-      while (curr <= wEnd) {
-        if (curr.getDay() === 6) {
-          satDay = new Date(curr);
-          break;
-        }
-        curr.setDate(curr.getDate() + 1);
-      }
-
-      const monthShort = monthShortNames[wStart.getMonth()] || '';
-      const dayLabel = satDay
-        ? `Sabtu, ${String(satDay.getDate()).padStart(2, '0')} ${monthShortNames[satDay.getMonth()]}`
-        : `${wStart.getDate()}-${wEnd.getDate()} ${monthShort}`;
-
-      return {
-        weekNumber: weekIdx + 1,
-        dateLabel: dayLabel,
-        saturdayDate: satDay ? satDay.toISOString().split('T')[0] : null,
-        startDateIso: wStart.toISOString(),
-        endDateIso: wEnd.toISOString(),
-        dateRange: `${wStart.getDate()}-${wEnd.getDate()} ${monthShort}`
-      };
-    });
+    const weeksInfo = this.pembelajaranRekapService.buildWeeksInfo(startDate, endDate, mode as any);
 
     // ===== Unit breakdown =====
     type KelasT = (typeof kelasList)[number];

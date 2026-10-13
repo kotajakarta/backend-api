@@ -176,7 +176,7 @@ export class MasterDataController {
 
   @Put('cabang/:id/target-kuota')
   @UseGuards(AccessControlGuard)
-  @RequireScope('GLOBAL')
+  @RequireScope('WILAYAH')
   updateTargetKuota(@Request() req: any) {
     return this.masterDataService.updateTargetKuota(req.params.id, req.body, req.user);
   }

@@ -87,6 +87,53 @@ describe('PembelajaranRekapService.syncPeriod', () => {
   });
 });
 
+describe('PembelajaranRekapService.syncPeriod — cabang libur', () => {
+  // Fixture, Agustus 2025 (Sabtu 2/9/16/23/30 → minggu 1..5):
+  //  - c1 (k1, k2): 9 Agu ada LIBUR + COMPLETED (tetap masuk), 16 Agu hanya LIBUR → libur.
+  //  - c2 (k3): 23 Agu hanya LIBUR → libur.
+  async function monthlyRows() {
+    const { prisma, upserts } = makeRekapPrisma();
+    const service = new PembelajaranRekapService(prisma);
+    await service.syncPeriod('2025/2026', 'Ganjil', 'monthly', '2025-08');
+    const rows = upserts.map(u => u.create);
+    return (level: string, id: string) => rows.find(r => r.unitLevel === level && r.unitId === id);
+  }
+
+  it('drops a libur cabang from that week\'s target and marks every one of its kelas libur', async () => {
+    const row = await monthlyRows();
+    const c1 = row('CABANG', 'c1').weeksJson.weeks;
+    assert.equal(c1[2].holidayType, 'FULL_DAY');
+    assert.equal(c1[2].mapelTarget, 0);
+    assert.equal(c1[2].kelasLibur, 2);
+    // A week that still had a lesson done is not a cabang holiday.
+    assert.equal(c1[1].holidayType, 'NONE');
+    assert.equal(c1[1].mapelTarget, 10);
+
+    // k1 has no LIBUR row of its own on 16 Agu, but its cabang is libur.
+    const k1 = row('KELAS', 'k1').weeksJson.weeks;
+    assert.equal(k1[2].holidayType, 'FULL_DAY');
+    assert.equal(k1[2].mapelTarget, 0);
+  });
+
+  it('counts libur cabang in a wilayah week and keeps the others in the target', async () => {
+    const row = await monthlyRows();
+    const w1 = row('WILAYAH', 'w1').weeksJson.weeks;
+    assert.equal(w1[2].holidayType, 'PARTIAL');
+    assert.equal(w1[2].cabangLibur, 1);
+    assert.equal(w1[2].mapelTarget, 5); // only k3 (c2) remains
+    assert.equal(w1[0].holidayType, 'NONE');
+    assert.equal(w1[0].mapelTarget, 15);
+  });
+
+  it('removes libur weeks from the period target', async () => {
+    const row = await monthlyRows();
+    // 5 Sabtu × 5 mapel per kelas, minus one libur week per kelas of the cabang.
+    assert.equal(row('CABANG', 'c1').mapelTarget, 2 * 25 - 2 * 5);
+    assert.equal(row('CABANG', 'c2').mapelTarget, 25 - 5);
+    assert.equal(row('WILAYAH', 'w1').mapelTarget, 3 * 25 - 2 * 5 - 5);
+  });
+});
+
 describe('PembelajaranRekapService.requestSync', () => {
   const syncOptions = { debounceMs: 20, maxWaitMs: 500, retryMs: 10, lockTtlMs: 5000 };
 

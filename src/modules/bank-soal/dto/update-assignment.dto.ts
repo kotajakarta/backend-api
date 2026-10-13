@@ -26,6 +26,11 @@ export class UpdateAssignmentDto {
 
   @IsOptional()
   @IsInt()
+  @Min(0)
+  targetExamMcqCount?: number;
+
+  @IsOptional()
+  @IsInt()
   timeLimit?: number;
 
   @IsOptional()

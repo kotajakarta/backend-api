@@ -410,16 +410,7 @@ export class FormalService {
         };
       }
     } else if (user.scope === 'GURU') {
-      whereClause.cabangId = user.cabangId || '__UNAUTHORIZED__';
-      if (user.staffId) {
-        whereClause.siswaFormal = {
-          kelas: {
-            guruMapelKelas: {
-              some: { staffId: user.staffId }
-            }
-          }
-        };
-      }
+      throw new ForbiddenException('Akses ditolak: Akun guru tidak memiliki izin mengakses data santri formal.');
     } else {
       throw new ForbiddenException('Akses ditolak: Scope pengguna tidak memiliki izin akses santri formal');
     }
@@ -698,6 +689,9 @@ export class FormalService {
 
   async checkStudentScope(studentId: string, user: any) {
     if (!user || user.scope === 'GLOBAL') return;
+    if (user.scope === 'GURU') {
+      throw new ForbiddenException('Akses ditolak: Akun guru tidak memiliki izin mengakses atau mengubah data santri.');
+    }
     const student = await this.prisma.student.findUnique({ where: { id: studentId } });
     if (!student) {
       throw new NotFoundException('Siswa tidak ditemukan');
@@ -707,7 +701,7 @@ export class FormalService {
         throw new ForbiddenException('Anda tidak memiliki akses untuk mengedit aktivitas belajar siswa di luar wilayah Anda');
       }
     }
-    if (['CABANG', 'WALI_KELAS', 'GURU'].includes(user.scope)) {
+    if (['CABANG', 'WALI_KELAS'].includes(user.scope)) {
       if (student.cabangId !== user.cabangId) {
         throw new ForbiddenException('Anda tidak memiliki akses untuk mengedit aktivitas belajar siswa di luar cabang Anda');
       }

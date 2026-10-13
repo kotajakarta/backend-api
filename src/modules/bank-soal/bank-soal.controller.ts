@@ -11,7 +11,10 @@ import {
   Req,
   UseGuards,
   Inject,
+  UseInterceptors,
+  UploadedFile,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { AccessControlGuard } from '../../common/guards/access-control.guard.js';
 import { AllowCookieAuth } from '../../common/decorators/access-control.decorator.js';
@@ -57,6 +60,12 @@ export class BankSoalController {
     return this.bankService.getFilterOptions(req.user);
   }
 
+  @Post('upload-image')
+  @UseInterceptors(FileInterceptor('image', { limits: { fileSize: 10 * 1024 * 1024 } }))
+  async uploadQuestionImage(@Req() req: any, @UploadedFile() file: any) {
+    return this.bankService.uploadQuestionImage(file, req.user);
+  }
+
   // ================= PROYEK & PENUGASAN (STATIC ROUTES FIRST) =================
 
   @Get('projects/list')
@@ -65,8 +74,8 @@ export class BankSoalController {
   }
 
   @Get('projects/:id')
-  async getProjectDetail(@Param('id') id: string) {
-    return this.bankService.getProjectDetail(id);
+  async getProjectDetail(@Req() req: any, @Param('id') id: string) {
+    return this.bankService.getProjectDetail(id, req.user);
   }
 
   @Post('projects')

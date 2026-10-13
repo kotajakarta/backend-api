@@ -41,6 +41,10 @@ export class CreateQuestionItemDto {
   weight?: number;
 
   @IsOptional()
+  @IsBoolean()
+  isExam?: boolean;
+
+  @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => QuestionOptionDto)
