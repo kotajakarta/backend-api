@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, Inject, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { Injectable, BadRequestException, Inject, ForbiddenException, NotFoundException, ConflictException } from '@nestjs/common';
 import { StatusPool } from '@prisma/client';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
 import { AuditLogService } from '../../audit-log/audit-log.service.js';
@@ -29,6 +29,8 @@ const JENIS_TO_FIELD: Record<DokumenJenis, string> = {
   surat_domisili:   'suratDomisiliUrl',
   lainnya:          'dokumenLainUrl',
 };
+
+type JenisDaftarUlang = 'LAMA' | 'BARU';
 
 @Injectable()
 export class StudentService {
@@ -130,6 +132,9 @@ export class StudentService {
   }
 
   async createStudent(user: any, data: any) {
+    if (user && user.scope === 'GURU') {
+      throw new ForbiddenException('Akses ditolak: Akun guru tidak memiliki izin menambah data santri.');
+    }
     data = sanitizeTurkishDeep(data);
     await this.validateIdentityNumbers(data);
 
@@ -249,6 +254,9 @@ export class StudentService {
   }
 
   async importStudents(user: any, data: any[]) {
+    if (user && user.scope === 'GURU') {
+      throw new ForbiddenException('Akses ditolak: Akun guru tidak memiliki izin mengimpor data santri.');
+    }
     // NOTE: sengaja TIDAK dibungkus $transaction (dulu di-chunk 250 baris per
     // transaksi dengan timeout 300 detik — tanda transaksinya sudah pernah
     // kelamaan). Setiap baris Excel adalah record siswa independen, jadi tidak
@@ -527,6 +535,9 @@ export class StudentService {
   }
 
   async updateStudent(id: string, data: any, user?: any) {
+    if (user && user.scope === 'GURU') {
+      throw new ForbiddenException('Akses ditolak: Akun guru tidak memiliki izin mengubah data santri.');
+    }
     data = sanitizeTurkishDeep(data);
     await this.validateIdentityNumbers(data, id);
     const { 
@@ -803,6 +814,9 @@ export class StudentService {
   }
 
   async deleteStudent(id: string, user?: any) {
+    if (user && user.scope === 'GURU') {
+      throw new ForbiddenException('Akses ditolak: Akun guru tidak memiliki izin menghapus data santri.');
+    }
     return this.prisma.$transaction(async (tx) => {
       const student = await tx.student.findUnique({ where: { id } });
       if (!student) throw new BadRequestException('Student not found');
@@ -851,16 +865,7 @@ export class StudentService {
         };
       }
     } else if (scope === 'GURU') {
-      whereClause.cabangId = cabangId || '__UNAUTHORIZED__';
-      if (user.staffId) {
-        whereClause.siswaFormal = {
-          kelas: {
-            guruMapelKelas: {
-              some: { staffId: user.staffId }
-            }
-          }
-        };
-      }
+      throw new ForbiddenException('Akses ditolak: Akun guru tidak memiliki izin mengakses data santri.');
     } else {
       throw new ForbiddenException('Akses ditolak: Scope tidak dikenali atau tidak memiliki izin akses data santri');
     }
@@ -947,6 +952,9 @@ export class StudentService {
   }
 
   async getStudentById(id: string, user?: any) {
+    if (user && user.scope === 'GURU') {
+      throw new ForbiddenException('Akses ditolak: Akun guru tidak memiliki izin mengakses data santri.');
+    }
     const student = await this.prisma.student.findUnique({
       where: { id },
       include: {
@@ -1078,6 +1086,9 @@ export class StudentService {
   }
 
   async exportStudentDetail(user: any) {
+    if (user && user.scope === 'GURU') {
+      throw new ForbiddenException('Akses ditolak: Akun guru tidak memiliki izin mengekspor data santri.');
+    }
     const { scope, wilayahId, cabangId } = user;
     
     let whereClause: any = {
@@ -1238,6 +1249,9 @@ export class StudentService {
   }
 
   async tarikSiswa(studentId: string, cabangId: string, user?: any) {
+    if (user?.scope === 'GURU') {
+      throw new ForbiddenException('Akses ditolak: Akun guru tidak memiliki izin mengelola status santri.');
+    }
     if (user?.scope === 'CABANG' && user?.cabangId && user.cabangId !== cabangId) {
       throw new ForbiddenException('Akses ditolak: Anda hanya dapat menarik santri ke cabang Anda sendiri.');
     }
@@ -1310,6 +1324,9 @@ export class StudentService {
   }
 
   async getPermintaanTarik(user: any) {
+    if (user?.scope === 'GURU') {
+      throw new ForbiddenException('Akses ditolak: Akun guru tidak memiliki izin mengakses data mutasi santri.');
+    }
     const { scope, cabangId } = user;
     
     let whereClause: any = {};
@@ -1473,6 +1490,9 @@ export class StudentService {
   }
 
   async tarikMassalSiswa(studentIds: string[], cabangId: string, user?: any) {
+    if (user?.scope === 'GURU') {
+      throw new ForbiddenException('Akses ditolak: Akun guru tidak memiliki izin mengelola status santri.');
+    }
     if (user?.scope === 'CABANG' && user?.cabangId && user.cabangId !== cabangId) {
       throw new ForbiddenException('Akses ditolak: Anda hanya dapat menarik santri ke cabang Anda sendiri.');
     }
@@ -1569,6 +1589,9 @@ export class StudentService {
     });
   }
   async lepasSiswa(studentId: string, dto: { statusAkhir: StatusPool; catatan?: string }, user: any) {
+    if (user?.scope === 'GURU') {
+      throw new ForbiddenException('Akses ditolak: Akun guru tidak memiliki izin mengelola status santri.');
+    }
     if (!studentId || typeof studentId !== 'string' || studentId.trim().length === 0) {
       throw new BadRequestException('ID Siswa wajib diisi');
     }
@@ -1651,6 +1674,9 @@ export class StudentService {
   }
 
   async lepasMassalSiswa(studentIds: string[], dto: { statusAkhir: StatusPool; catatan?: string }, user: any) {
+    if (user?.scope === 'GURU') {
+      throw new ForbiddenException('Akses ditolak: Akun guru tidak memiliki izin mengelola status santri.');
+    }
     if (!studentIds || !Array.isArray(studentIds) || studentIds.length === 0) {
       throw new BadRequestException('Siswa tidak terpilih');
     }
@@ -1747,9 +1773,9 @@ export class StudentService {
     return { count: students.length };
   }
 
-  async verifyDaftarUlang({ nik, kodeDaftarUlang }: { nik: string, kodeDaftarUlang: string }) {
+  private async assertKodeDaftarUlang(kodeDaftarUlang: unknown) {
     const setting = await this.prisma.pengaturanAkademik.findFirst();
-    const cleanKode = kodeDaftarUlang?.trim()?.toUpperCase();
+    const cleanKode = typeof kodeDaftarUlang === 'string' ? kodeDaftarUlang.trim().toUpperCase() : '';
     const activeKode = setting?.kodeDaftarUlang?.trim()?.toUpperCase();
 
     if (!setting || !activeKode) {
@@ -1758,20 +1784,60 @@ export class StudentService {
     if (activeKode !== cleanKode) {
       throw new BadRequestException('Kode daftar ulang salah atau tidak valid');
     }
+    return setting;
+  }
 
-    if (!nik || !nik.trim()) {
+  private parseJenisDaftarUlang(jenis: unknown): JenisDaftarUlang {
+    if (jenis === 'LAMA' || jenis === 'BARU') return jenis;
+    throw new BadRequestException({
+      message: 'Jenis pendaftar tidak valid. Silakan muat ulang halaman.',
+      code: 'DAFTAR_ULANG_JENIS_INVALID',
+    });
+  }
+
+  // Jalur Siswa Baru: NIK yang sudah dipakai biodata mana pun ditolak tanpa
+  // menyebut pemiliknya (beda dengan validateIdentityNumbers yang memuat nama).
+  private async assertNikBelumTerdaftar(nik: unknown) {
+    const cleanNik = typeof nik === 'string' ? nik.trim() : '';
+    if (!cleanNik) return;
+    const existing = await this.prisma.biodata.findFirst({ where: { nik: cleanNik }, select: { id: true } });
+    if (existing) {
+      throw new ConflictException({
+        message: 'NIK sudah terdaftar. Silakan daftar ulang melalui jalur Siswa Lama.',
+        code: 'DAFTAR_ULANG_NIK_TERDAFTAR',
+      });
+    }
+  }
+
+  private daftarUlangTidakDitemukan() {
+    return new NotFoundException({
+      message: 'Data santri tidak ditemukan. Hubungi admin cabang Anda.',
+      code: 'DAFTAR_ULANG_TIDAK_DITEMUKAN',
+    });
+  }
+
+  async verifyDaftarUlang({ jenis, nik, kodeDaftarUlang }: { jenis: unknown; nik: unknown; kodeDaftarUlang: unknown }) {
+    await this.assertKodeDaftarUlang(kodeDaftarUlang);
+    const jalur = this.parseJenisDaftarUlang(jenis);
+
+    const searchVal = typeof nik === 'string' ? nik.trim() : '';
+    if (!searchVal) {
+      throw new BadRequestException('Identitas wajib diisi.');
+    }
+
+    if (jalur === 'BARU') {
+      await this.assertNikBelumTerdaftar(searchVal);
       return { exists: false };
     }
 
-    const searchVal = nik.trim();
     let biodata = await this.prisma.biodata.findFirst({
       where: { nik: searchVal }
     });
-    
+
     // Fallback search by NISN or NIS Lokal if NIK not found
     if (!biodata) {
       biodata = await this.prisma.biodata.findFirst({
-        where: { 
+        where: {
           OR: [
             { nisn: searchVal },
             { nisLokal: searchVal }
@@ -1781,7 +1847,7 @@ export class StudentService {
     }
 
     if (!biodata) {
-      return { exists: false };
+      throw this.daftarUlangTidakDitemukan();
     }
 
     const student = await this.prisma.student.findFirst({
@@ -1799,7 +1865,7 @@ export class StudentService {
     });
 
     if (!student) {
-      return { exists: false };
+      throw this.daftarUlangTidakDitemukan();
     }
 
     return { exists: true, student };
@@ -1837,6 +1903,9 @@ export class StudentService {
   }
 
   async getDaftarUlangList(user: any) {
+    if (user?.scope === 'GURU') {
+      throw new ForbiddenException('Akses ditolak: Akun guru tidak memiliki izin mengakses data daftar ulang santri.');
+    }
     const { scope, wilayahId, cabangId } = user;
     const whereClause: any = { daftarUlangAt: { not: null } };
 
@@ -1882,6 +1951,9 @@ export class StudentService {
   // ─── Upload Dokumen Siswa (membutuhkan auth) ───────────────────────────────
 
   async uploadDokumenSiswa(studentId: string, jenis: DokumenJenis, file: Express.Multer.File, user?: any) {
+    if (user && user.scope === 'GURU') {
+      throw new ForbiddenException('Akses ditolak: Akun guru tidak memiliki izin mengunggah dokumen santri.');
+    }
     const student = await this.prisma.student.findUnique({
       where: { id: studentId },
       include: { biodata: true }
@@ -2110,6 +2182,9 @@ export class StudentService {
     jenisDaimi?: string;
     tingkat?: string;
   }) {
+    if (user && user.scope === 'GURU') {
+      throw new ForbiddenException('Akses ditolak: Akun guru tidak memiliki izin mengakses data santri residu.');
+    }
     let whereClause: any = {
       statusPool: StatusPool.AKTIF_CABANG,
       isActive: true

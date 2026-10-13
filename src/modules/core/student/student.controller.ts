@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Query, Res, UseGuards, Request, Inject, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, Query, Res, UseGuards, Request, Inject, UseInterceptors, UploadedFile, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { StudentService, DOKUMEN_JENIS, DokumenJenis } from './student.service.js';
 import { AccessControlGuard } from '../../../common/guards/access-control.guard.js';
@@ -171,7 +171,7 @@ export class StudentController {
   // --- PUBLIC ENDPOINTS ---
 
   @Post('daftar-ulang/verify')
-  verifyDaftarUlang(@Body() data: { nik: string, kodeDaftarUlang: string }) {
+  verifyDaftarUlang(@Body() data: { jenis: 'LAMA' | 'BARU', nik: string, kodeDaftarUlang: string }) {
     return this.studentService.verifyDaftarUlang(data);
   }
 
@@ -217,9 +217,13 @@ export class StudentController {
   @UseGuards(AccessControlGuard)
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }))
   uploadDokumenSiswaTemp(
+    @Request() req: any,
     @Param('jenis') jenis: string,
     @UploadedFile() file: Express.Multer.File
   ) {
+    if (req.user?.scope === 'GURU') {
+      throw new ForbiddenException('Akses ditolak: Akun guru tidak memiliki izin mengunggah dokumen santri.');
+    }
     if (!DOKUMEN_JENIS.includes(jenis as DokumenJenis)) {
       throw new BadRequestException(`Jenis dokumen tidak valid. Pilihan: ${DOKUMEN_JENIS.join(', ')}`);
     }
