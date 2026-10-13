@@ -125,3 +125,82 @@ describe('StudentService.verifyDaftarUlang', () => {
     );
   });
 });
+
+describe('StudentService.submitDaftarUlang', () => {
+  const FORM = { nik: '3201010101019999', fullName: 'Budi Baru' };
+
+  it('token salah dan jenis invalid ditolak', async () => {
+    const { svc } = buat(SANTRI);
+    await assert.rejects(svc.submitDaftarUlang({ ...FORM, jenis: 'BARU', kodeDaftarUlang: 'SALAH' }), /Kode daftar ulang salah/);
+    await assert.rejects(
+      svc.submitDaftarUlang({ ...FORM, kodeDaftarUlang: KODE }),
+      denganKode(400, 'DAFTAR_ULANG_JENIS_INVALID'),
+    );
+  });
+
+  it('LAMA tanpa studentId → DAFTAR_ULANG_STUDENT_WAJIB', async () => {
+    const { svc, calls } = buat(SANTRI);
+    await assert.rejects(
+      svc.submitDaftarUlang({ ...FORM, jenis: 'LAMA', kodeDaftarUlang: KODE }),
+      denganKode(400, 'DAFTAR_ULANG_STUDENT_WAJIB'),
+    );
+    assert.equal(calls.update.length, 0);
+  });
+
+  it('LAMA dengan studentId tidak ada → 404', async () => {
+    const { svc, calls } = buat(SANTRI);
+    await assert.rejects(
+      svc.submitDaftarUlang({ ...FORM, jenis: 'LAMA', studentId: 'stu-hantu', kodeDaftarUlang: KODE }),
+      denganKode(404, 'DAFTAR_ULANG_TIDAK_DITEMUKAN'),
+    );
+    assert.equal(calls.update.length, 0);
+  });
+
+  it('LAMA valid → updateStudent dengan PEMBARUAN, tanpa jenis/studentId/kode', async () => {
+    const { svc, calls } = buat(SANTRI);
+    await svc.submitDaftarUlang({ nik: '3201010101010001', fullName: 'Ahmad Lama', jenis: 'LAMA', studentId: 'stu-1', kodeDaftarUlang: KODE });
+    assert.equal(calls.update.length, 1);
+    const { id, data, user } = calls.update[0];
+    assert.equal(id, 'stu-1');
+    assert.equal(user, null);
+    assert.equal(data.daftarUlangJenis, 'PEMBARUAN');
+    assert.equal(data.daftarUlangTahunAjaran, '2026/2027');
+    assert.equal(data.daftarUlangSemester, 'Ganjil');
+    assert.ok(data.daftarUlangAt instanceof Date);
+    assert.equal('jenis' in data, false);
+    assert.equal('studentId' in data, false);
+    assert.equal('kodeDaftarUlang' in data, false);
+  });
+
+  it('BARU dengan studentId → DAFTAR_ULANG_STUDENT_TIDAK_BOLEH', async () => {
+    const { svc, calls } = buat(SANTRI);
+    await assert.rejects(
+      svc.submitDaftarUlang({ ...FORM, jenis: 'BARU', studentId: 'stu-1', kodeDaftarUlang: KODE }),
+      denganKode(400, 'DAFTAR_ULANG_STUDENT_TIDAK_BOLEH'),
+    );
+    assert.equal(calls.create.length, 0);
+  });
+
+  it('BARU dengan NIK sudah ada (termasuk berspasi) → 409, createStudent tidak dipanggil', async () => {
+    const { svc, calls } = buat(SANTRI);
+    for (const nik of ['3201010101010001', ' 3201010101010001 ']) {
+      await assert.rejects(
+        svc.submitDaftarUlang({ ...FORM, nik, jenis: 'BARU', kodeDaftarUlang: KODE }),
+        denganKode(409, 'DAFTAR_ULANG_NIK_TERDAFTAR'),
+      );
+    }
+    assert.equal(calls.create.length, 0);
+  });
+
+  it('BARU valid → createStudent dengan BARU, tanpa jenis', async () => {
+    const { svc, calls } = buat(SANTRI);
+    await svc.submitDaftarUlang({ ...FORM, jenis: 'BARU', kodeDaftarUlang: KODE });
+    assert.equal(calls.create.length, 1);
+    const { user, data } = calls.create[0];
+    assert.equal(user, null);
+    assert.equal(data.daftarUlangJenis, 'BARU');
+    assert.equal(data.fullName, 'Budi Baru');
+    assert.equal('jenis' in data, false);
+    assert.equal('studentId' in data, false);
+  });
+});

@@ -1872,34 +1872,41 @@ export class StudentService {
   }
 
   async submitDaftarUlang(data: any) {
-    const { kodeDaftarUlang, studentId, ...studentData } = data;
+    const { kodeDaftarUlang, studentId, jenis, ...studentData } = data;
 
-    const setting = await this.prisma.pengaturanAkademik.findFirst();
-    const cleanKode = kodeDaftarUlang?.trim()?.toUpperCase();
-    const activeKode = setting?.kodeDaftarUlang?.trim()?.toUpperCase();
-
-    if (!setting || !activeKode) {
-      throw new BadRequestException('Layanan daftar ulang belum diaktifkan oleh administrator (Kode token belum diatur).');
-    }
-    if (activeKode !== cleanKode) {
-      throw new BadRequestException('Kode daftar ulang salah atau tidak valid');
-    }
+    const setting = await this.assertKodeDaftarUlang(kodeDaftarUlang);
+    const jalur = this.parseJenisDaftarUlang(jenis);
 
     // Tandai submission ini supaya muncul di menu Santri > Daftar Ulang.
     const daftarUlangStamp = {
       daftarUlangAt: new Date(),
-      daftarUlangJenis: studentId ? 'PEMBARUAN' : 'BARU',
+      daftarUlangJenis: jalur === 'LAMA' ? 'PEMBARUAN' : 'BARU',
       daftarUlangTahunAjaran: setting.tahunAjaran,
       daftarUlangSemester: setting.semesterAktif
     };
 
-    if (studentId) {
-      // Re-registration of existing student
+    if (jalur === 'LAMA') {
+      if (!studentId) {
+        throw new BadRequestException({
+          message: 'Data santri lama belum diverifikasi. Silakan ulangi verifikasi.',
+          code: 'DAFTAR_ULANG_STUDENT_WAJIB',
+        });
+      }
+      const existing = await this.prisma.student.findUnique({ where: { id: studentId }, select: { id: true } });
+      if (!existing) {
+        throw this.daftarUlangTidakDitemukan();
+      }
       return this.updateStudent(studentId, { ...studentData, ...daftarUlangStamp }, null);
-    } else {
-      // New student registration
-      return this.createStudent(null, { ...studentData, ...daftarUlangStamp });
     }
+
+    if (studentId) {
+      throw new BadRequestException({
+        message: 'Pendaftaran siswa baru tidak boleh menyertakan data santri lama.',
+        code: 'DAFTAR_ULANG_STUDENT_TIDAK_BOLEH',
+      });
+    }
+    await this.assertNikBelumTerdaftar(studentData.nik);
+    return this.createStudent(null, { ...studentData, ...daftarUlangStamp });
   }
 
   async getDaftarUlangList(user: any) {
