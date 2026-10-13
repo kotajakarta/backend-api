@@ -27,7 +27,6 @@ const buat = (seed: Seed = {}) => {
     biodata: {
       findFirst: async ({ where }: any) =>
         biodata.find((b) => (where.OR ? where.OR.some((c: any) => cocok(b, c)) : cocok(b, where))) ?? null,
-      findMany: async ({ where, take }: any) => biodata.filter((b) => cocok(b, where)).slice(0, take ?? biodata.length),
     },
     student: {
       findFirst: async ({ where }: any) => students.find((s) => s.biodataId === where.biodataId) ?? null,
@@ -81,43 +80,23 @@ describe('StudentService.verifyDaftarUlang', () => {
     await assert.rejects(svc.verifyDaftarUlang({ jenis: 'BARU', nik: '   ', kodeDaftarUlang: KODE } as any), /Identitas wajib diisi/);
   });
 
-  it('LAMA ditemukan via NIK, NISN, dan NIS Lokal (dengan trim)', async () => {
+  it('LAMA ditemukan via NIK (dengan trim)', async () => {
     const { svc } = buat(SANTRI);
-    for (const identitas of ['3201010101010001', '0012345678', ' NL-77 ']) {
+    for (const identitas of ['3201010101010001', ' 3201010101010001 ']) {
       const res: any = await svc.verifyDaftarUlang({ jenis: 'LAMA', nik: identitas, kodeDaftarUlang: KODE } as any);
       assert.equal(res.exists, true);
       assert.equal(res.student.id, 'stu-1');
     }
   });
 
-  it('LAMA via NIS Lokal yang dipakai >1 santri → 409 DAFTAR_ULANG_IDENTITAS_GANDA', async () => {
-    const { svc } = buat({
-      biodata: [
-        { id: 'bio-a', nik: '3201010101010002', nisn: '0011111111', nisLokal: '2024001', fullName: 'Santri Cabang A' },
-        { id: 'bio-b', nik: '3201010101010003', nisn: '0022222222', nisLokal: '2024001', fullName: 'Santri Cabang B' },
-      ],
-      students: [{ id: 'stu-a', biodataId: 'bio-a' }, { id: 'stu-b', biodataId: 'bio-b' }],
-    });
-    await assert.rejects(
-      svc.verifyDaftarUlang({ jenis: 'LAMA', nik: '2024001', kodeDaftarUlang: KODE } as any),
-      (e: any) => {
-        denganKode(409, 'DAFTAR_ULANG_IDENTITAS_GANDA')(e);
-        assert.doesNotMatch(JSON.stringify(e.getResponse()), /Santri Cabang/);
-        return true;
-      },
-    );
-  });
-
-  it('LAMA: NISN didahulukan atas NIS Lokal santri lain', async () => {
-    const { svc } = buat({
-      biodata: [
-        { id: 'bio-a', nik: '3201010101010002', nisn: '0011111111', nisLokal: '0099999999', fullName: 'A' },
-        { id: 'bio-b', nik: '3201010101010003', nisn: '0099999999', nisLokal: 'NL-B', fullName: 'B' },
-      ],
-      students: [{ id: 'stu-a', biodataId: 'bio-a' }, { id: 'stu-b', biodataId: 'bio-b' }],
-    });
-    const res: any = await svc.verifyDaftarUlang({ jenis: 'LAMA', nik: '0099999999', kodeDaftarUlang: KODE } as any);
-    assert.equal(res.student.id, 'stu-b');
+  it('LAMA via NISN atau NIS Lokal tidak dicari → 404', async () => {
+    const { svc } = buat(SANTRI);
+    for (const identitas of ['0012345678', 'NL-77']) {
+      await assert.rejects(
+        svc.verifyDaftarUlang({ jenis: 'LAMA', nik: identitas, kodeDaftarUlang: KODE } as any),
+        denganKode(404, 'DAFTAR_ULANG_TIDAK_DITEMUKAN'),
+      );
+    }
   });
 
   it('LAMA tidak ditemukan → 404 DAFTAR_ULANG_TIDAK_DITEMUKAN', async () => {

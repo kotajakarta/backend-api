@@ -1830,26 +1830,10 @@ export class StudentService {
       return { exists: false };
     }
 
-    let biodata = await this.prisma.biodata.findFirst({
+    // Verifikasi hanya lewat NIK (unik di biodata).
+    const biodata = await this.prisma.biodata.findFirst({
       where: { nik: searchVal }
     });
-
-    // Fallback search by NISN, then NIS Lokal, if NIK not found
-    if (!biodata) {
-      biodata = await this.prisma.biodata.findFirst({ where: { nisn: searchVal } });
-    }
-    // NIS Lokal tidak unik (bisa sama antar cabang): hasil ganda ditolak supaya
-    // pendaftar tidak memuat lalu menimpa data santri lain.
-    if (!biodata) {
-      const byNisLokal = await this.prisma.biodata.findMany({ where: { nisLokal: searchVal }, take: 2 });
-      if (byNisLokal.length > 1) {
-        throw new ConflictException({
-          message: 'NIS Lokal ini dipakai lebih dari satu santri. Gunakan NIK atau NISN, atau hubungi admin cabang Anda.',
-          code: 'DAFTAR_ULANG_IDENTITAS_GANDA',
-        });
-      }
-      biodata = byNisLokal[0] ?? null;
-    }
 
     if (!biodata) {
       throw this.daftarUlangTidakDitemukan();
