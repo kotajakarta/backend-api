@@ -183,7 +183,7 @@ export class EmisController {
    * Scoped: Jika user adalah role CABANG, otomatis hanya menampilkan santri cabangnya.
    */
   @Get('latest')
-  @RequireScope('CABANG')
+  @RequireScope('WALI_KELAS')
   async getLatestReconcile(
     @Req() req: any,
     @Query('cabangId') queryCabangId?: string,
@@ -192,7 +192,7 @@ export class EmisController {
     let effectiveCabangId = queryCabangId;
     let effectiveWilayahId = queryWilayahId;
 
-    if (req.user?.scope === 'CABANG') {
+    if (req.user?.scope === 'CABANG' || req.user?.scope === 'WALI_KELAS') {
       effectiveCabangId = req.user.cabangId;
       effectiveWilayahId = undefined;
     } else if (req.user?.scope === 'WILAYAH') {
