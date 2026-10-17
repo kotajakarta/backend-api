@@ -12,12 +12,12 @@ export class CreateUserDto {
   password!: string;
 
   @IsEnum(UserScope)
-  @IsNotEmpty()
-  scope!: UserScope;
+  @IsOptional()
+  scope?: UserScope;
 
   @IsEnum(UserDivisi)
-  @IsNotEmpty()
-  divisi!: UserDivisi;
+  @IsOptional()
+  divisi?: UserDivisi;
 
   @IsString()
   @IsOptional()
@@ -43,4 +43,13 @@ export class CreateUserDto {
   @IsString()
   @IsOptional()
   hubungan?: string;
+
+  @IsString()
+  @IsOptional()
+  roleId?: string;
+
+  @IsArray()
+  @IsOptional()
+  @IsString({ each: true })
+  programScopeIds?: string[];
 }

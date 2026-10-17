@@ -42,4 +42,13 @@ export class UpdateUserDto {
   @IsString()
   @IsOptional()
   hubungan?: string;
+
+  @IsString()
+  @IsOptional()
+  roleId?: string;
+
+  @IsArray()
+  @IsOptional()
+  @IsString({ each: true })
+  programScopeIds?: string[];
 }

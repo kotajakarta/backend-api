@@ -74,6 +74,16 @@ export class AdminService {
         twoFactorEnabled: true,
         wilayah: true,
         cabang: true,
+        assignments: {
+          include: {
+            role: true,
+            scopes: {
+              include: {
+                programScope: true
+              }
+            }
+          }
+        },
         waliSantri: {
           select: {
             id: true,
@@ -95,23 +105,53 @@ export class AdminService {
 
   async createUser(data: any) {
     const hashedPassword = await bcrypt.hash(data.password, 10);
-    // WALI accounts don't participate in the wilayah/cabang org hierarchy — their access
-    // boundary is student-linkage (WaliSantri rows), not divisi/wilayah/cabang. divisi is
-    // schema-required (non-null) but functionally unused for WALI since the guard skips
-    // the divisi check for WALI tokens (see AccessControlGuard). Never trust client input
-    // for these fields when scope is WALI.
-    const isWali = data.scope === 'WALI';
 
     return this.prisma.$transaction(async (tx) => {
+      let resolvedRole: any = null;
+      if (data.roleId) {
+        resolvedRole = await tx.role.findUnique({ where: { id: data.roleId } });
+      }
+
+      // Determine resulting scope
+      let resolvedScope = data.scope;
+      if (!resolvedScope && resolvedRole) {
+        if (resolvedRole.code === 'WALI') resolvedScope = 'WALI';
+        else if (resolvedRole.code === 'AUDITOR') resolvedScope = 'AUDITOR';
+        else if (resolvedRole.level <= 1) resolvedScope = 'GLOBAL';
+        else if (resolvedRole.level === 2) resolvedScope = 'WILAYAH';
+        else resolvedScope = 'CABANG';
+      }
+      if (!resolvedScope) resolvedScope = 'GLOBAL';
+
+      let resolvedDivisi = data.divisi;
+      if (!resolvedDivisi) {
+        resolvedDivisi = 'ALL';
+      }
+
+      const isWali = resolvedScope === 'WALI' || resolvedRole?.code === 'WALI';
+
+      let wilayahId = isWali ? null : (data.wilayahId || null);
+      let cabangId = isWali ? null : (data.cabangId || null);
+
+      if (resolvedRole && resolvedRole.level <= 1) {
+        wilayahId = null;
+        cabangId = null;
+      } else if (cabangId && !wilayahId) {
+        const cabang = await tx.cabang.findUnique({ where: { id: cabangId }, select: { wilayahId: true } });
+        if (cabang?.wilayahId) {
+          wilayahId = cabang.wilayahId;
+        }
+      }
+
       const user = await tx.user.create({
         data: {
           username: data.username,
           password: hashedPassword,
-          scope: data.scope,
-          divisi: isWali ? 'ALL' : data.divisi,
+          scope: resolvedScope,
+          divisi: isWali ? 'ALL' : resolvedDivisi,
           operatorName: data.operatorName || null,
-          wilayahId: isWali ? null : (data.wilayahId || null),
-          cabangId: isWali ? null : (data.cabangId || null),
+          wilayahId,
+          cabangId,
           staffId: data.staffId || null,
         }
       });
@@ -120,10 +160,31 @@ export class AdminService {
         const studentIds: string[] = data.studentIds || [];
         if (studentIds.length > 0) {
           await tx.waliSantri.createMany({
-            data: studentIds.map((studentId) => ({
+            data: studentIds.map((studentId: string) => ({
               userId: user.id,
               studentId,
               hubungan: data.hubungan || null
+            }))
+          });
+        }
+      }
+
+      if (data.roleId) {
+        const assignment = await tx.userAssignment.create({
+          data: {
+            userId: user.id,
+            roleId: data.roleId,
+            wilayahId,
+            cabangId,
+            isDefault: true,
+          }
+        });
+
+        if (Array.isArray(data.programScopeIds) && data.programScopeIds.length > 0) {
+          await tx.assignmentProgramScope.createMany({
+            data: data.programScopeIds.map((psId: string) => ({
+              assignmentId: assignment.id,
+              programScopeId: psId,
             }))
           });
         }
@@ -134,26 +195,52 @@ export class AdminService {
   }
 
   async updateUser(id: string, data: any) {
-    // Hash outside the transaction (same as before) — bcrypt is CPU-bound work that
+    // Hash outside the transaction — bcrypt is CPU-bound work that
     // shouldn't hold a DB transaction/connection open.
     const hashedPassword = data.password ? await bcrypt.hash(data.password, 10) : undefined;
 
     return this.prisma.$transaction(async (tx) => {
       const existingUser = await tx.user.findUnique({ where: { id } });
 
+      let resolvedRole: any = null;
+      if (data.roleId) {
+        resolvedRole = await tx.role.findUnique({ where: { id: data.roleId } });
+      }
+
       // "Resulting" scope: whatever scope the user will have AFTER this update —
       // the posted scope if provided, otherwise the user's current scope.
-      const resultingScope = data.scope !== undefined ? data.scope : existingUser?.scope;
-      const isWali = resultingScope === 'WALI';
+      let resultingScope = data.scope !== undefined ? data.scope : existingUser?.scope;
+      if (data.roleId && data.scope === undefined && resolvedRole) {
+        if (resolvedRole.code === 'WALI') resultingScope = 'WALI';
+        else if (resolvedRole.code === 'AUDITOR') resultingScope = 'AUDITOR';
+        else if (resolvedRole.level <= 1) resultingScope = 'GLOBAL';
+        else if (resolvedRole.level === 2) resultingScope = 'WILAYAH';
+        else resultingScope = 'CABANG';
+      }
+
+      const isWali = resultingScope === 'WALI' || resolvedRole?.code === 'WALI';
       const wasWali = existingUser?.scope === 'WALI';
+
+      let resultingWilayahId = data.wilayahId !== undefined ? (data.wilayahId || null) : (existingUser?.wilayahId || null);
+      let resultingCabangId = data.cabangId !== undefined ? (data.cabangId || null) : (existingUser?.cabangId || null);
+
+      if (resolvedRole && resolvedRole.level <= 1) {
+        resultingWilayahId = null;
+        resultingCabangId = null;
+      } else if (resultingCabangId && !resultingWilayahId) {
+        const cabang = await tx.cabang.findUnique({ where: { id: resultingCabangId }, select: { wilayahId: true } });
+        if (cabang?.wilayahId) {
+          resultingWilayahId = cabang.wilayahId;
+        }
+      }
 
       const updateData: any = {
         username: data.username,
-        scope: data.scope,
-        divisi: isWali ? 'ALL' : data.divisi,
-        operatorName: data.operatorName || null,
-        wilayahId: isWali ? null : (data.wilayahId || null),
-        cabangId: isWali ? null : (data.cabangId || null),
+        scope: resultingScope,
+        divisi: isWali ? 'ALL' : (data.divisi !== undefined ? data.divisi : existingUser?.divisi),
+        operatorName: data.operatorName !== undefined ? (data.operatorName || null) : undefined,
+        wilayahId: isWali ? null : resultingWilayahId,
+        cabangId: isWali ? null : resultingCabangId,
         staffId: data.staffId !== undefined ? data.staffId : undefined,
       };
 
@@ -171,7 +258,7 @@ export class AdminService {
         // user's current links and reconcile. Omitted (undefined) studentIds is handled
         // by simply not entering this branch, leaving existing links untouched.
         const currentLinks = await tx.waliSantri.findMany({ where: { userId: id } });
-        const currentStudentIds = currentLinks.map((link) => link.studentId);
+        const currentStudentIds = currentLinks.map((link: any) => link.studentId);
         const newStudentIds: string[] = data.studentIds;
 
         const toAdd = newStudentIds.filter((studentId) => !currentStudentIds.includes(studentId));
@@ -192,6 +279,48 @@ export class AdminService {
         // Scope changed away from WALI — a non-WALI account shouldn't retain student
         // links, so clean up regardless of whether studentIds was provided.
         await tx.waliSantri.deleteMany({ where: { userId: id } });
+      }
+
+      // Synchronize UserAssignment if roleId provided
+      if (data.roleId) {
+        const existingAssignments = await tx.userAssignment.findMany({ where: { userId: id } });
+        const defaultAssignment = existingAssignments.find((a: any) => a.isDefault) || existingAssignments[0];
+
+        let assignmentId: string;
+        if (defaultAssignment) {
+          assignmentId = defaultAssignment.id;
+          await tx.userAssignment.update({
+            where: { id: defaultAssignment.id },
+            data: {
+              roleId: data.roleId,
+              wilayahId: isWali ? null : resultingWilayahId,
+              cabangId: isWali ? null : resultingCabangId,
+            }
+          });
+        } else {
+          const newAssignment = await tx.userAssignment.create({
+            data: {
+              userId: id,
+              roleId: data.roleId,
+              wilayahId: isWali ? null : resultingWilayahId,
+              cabangId: isWali ? null : resultingCabangId,
+              isDefault: true,
+            }
+          });
+          assignmentId = newAssignment.id;
+        }
+
+        if (data.programScopeIds !== undefined) {
+          await tx.assignmentProgramScope.deleteMany({ where: { assignmentId } });
+          if (Array.isArray(data.programScopeIds) && data.programScopeIds.length > 0) {
+            await tx.assignmentProgramScope.createMany({
+              data: data.programScopeIds.map((psId: string) => ({
+                assignmentId,
+                programScopeId: psId,
+              }))
+            });
+          }
+        }
       }
 
       return updatedUser;

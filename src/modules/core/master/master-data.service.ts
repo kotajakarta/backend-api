@@ -1134,6 +1134,8 @@ export class MasterDataService implements OnModuleInit {
         alamatKelName: true,
         alamatJalan: true,
         alamatNegara: true,
+        countryId: true,
+        country: true,
         urlGoogleMaps: true,
         statusTanah: true,
         statusBangunan: true,

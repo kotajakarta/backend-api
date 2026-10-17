@@ -31,6 +31,25 @@ function makePrisma(overrides: any = {}) {
       deleteMany: async (args: any) => ({ count: 0 }),
       findMany: async () => [],
       ...overrides.waliSantri
+    },
+    role: {
+      findUnique: async () => null,
+      ...overrides.role
+    },
+    userAssignment: {
+      create: async (args: any) => ({ id: 'asgn-new-1', ...args.data }),
+      update: async (args: any) => ({ id: args.where.id, ...args.data }),
+      findMany: async () => [],
+      ...overrides.userAssignment
+    },
+    assignmentProgramScope: {
+      createMany: async (args: any) => ({ count: args.data.length }),
+      deleteMany: async (args: any) => ({ count: 0 }),
+      ...overrides.assignmentProgramScope
+    },
+    cabang: {
+      findUnique: async () => null,
+      ...overrides.cabang
     }
   };
 
@@ -462,5 +481,134 @@ describe('AdminService — getUsers never exposes credentials', () => {
     assert.equal(capturedArgs.select.password, undefined);
     assert.equal(capturedArgs.select.twoFactorSecret, undefined);
     assert.equal(capturedArgs.select.twoFactorBackupCodes, undefined);
+    assert.equal(capturedArgs.select.assignments !== undefined, true, 'select must include assignments');
   });
 });
+
+describe('AdminService — Enterprise Role & Assignment handling', () => {
+  it('createUser with roleId resolves scope/territory and creates UserAssignment with scopes', async () => {
+    let capturedUserCreate: any = null;
+    let capturedAssignmentCreate: any = null;
+    let capturedScopeCreateMany: any = null;
+
+    const prisma = makePrisma({
+      role: {
+        findUnique: async (args: any) => {
+          if (args.where.id === 'role-cabang-1') {
+            return { id: 'role-cabang-1', code: 'PENGELOLA_CABANG', level: 3, name: 'Pengelola Cabang' };
+          }
+          return null;
+        }
+      },
+      cabang: {
+        findUnique: async (args: any) => ({ id: args.where.id, wilayahId: 'wilayah-auto-1' })
+      },
+      user: {
+        create: async (args: any) => {
+          capturedUserCreate = args;
+          return { id: 'user-new-ent', ...args.data };
+        }
+      },
+      userAssignment: {
+        create: async (args: any) => {
+          capturedAssignmentCreate = args;
+          return { id: 'asgn-new-ent', ...args.data };
+        }
+      },
+      assignmentProgramScope: {
+        createMany: async (args: any) => {
+          capturedScopeCreateMany = args;
+          return { count: args.data.length };
+        }
+      }
+    });
+
+    const service = new AdminService(prisma);
+    const result = await service.createUser({
+      username: 'usercabang1',
+      password: 'password123',
+      roleId: 'role-cabang-1',
+      cabangId: 'cabang-10',
+      programScopeIds: ['scope-1', 'scope-2']
+    });
+
+    assert.equal(result.id, 'user-new-ent');
+    assert.equal(capturedUserCreate.data.scope, 'CABANG');
+    assert.equal(capturedUserCreate.data.cabangId, 'cabang-10');
+    assert.equal(capturedUserCreate.data.wilayahId, 'wilayah-auto-1'); // auto-resolved from cabang
+
+    assert.ok(capturedAssignmentCreate);
+    assert.equal(capturedAssignmentCreate.data.userId, 'user-new-ent');
+    assert.equal(capturedAssignmentCreate.data.roleId, 'role-cabang-1');
+    assert.equal(capturedAssignmentCreate.data.isDefault, true);
+
+    assert.ok(capturedScopeCreateMany);
+    assert.equal(capturedScopeCreateMany.data.length, 2);
+    assert.deepEqual(capturedScopeCreateMany.data, [
+      { assignmentId: 'asgn-new-ent', programScopeId: 'scope-1' },
+      { assignmentId: 'asgn-new-ent', programScopeId: 'scope-2' }
+    ]);
+  });
+
+  it('updateUser with roleId updates or creates assignment and diffs program scopes', async () => {
+    let capturedAssignmentUpdate: any = null;
+    let capturedScopeDeleteMany = false;
+    let capturedScopeCreateMany: any = null;
+
+    const prisma = makePrisma({
+      user: {
+        findUnique: async () => ({
+          id: 'user-existing-1',
+          username: 'user1',
+          scope: 'GLOBAL',
+          divisi: 'ALL',
+          wilayahId: null,
+          cabangId: null
+        }),
+        update: async (args: any) => ({ id: args.where.id, ...args.data })
+      },
+      role: {
+        findUnique: async () => ({ id: 'role-wilayah-1', code: 'ADMIN_WILAYAH', level: 2, name: 'Admin Wilayah' })
+      },
+      userAssignment: {
+        findMany: async () => [
+          { id: 'asgn-exist-1', userId: 'user-existing-1', roleId: 'old-role', isDefault: true }
+        ],
+        update: async (args: any) => {
+          capturedAssignmentUpdate = args;
+          return { id: args.where.id, ...args.data };
+        }
+      },
+      assignmentProgramScope: {
+        deleteMany: async () => {
+          capturedScopeDeleteMany = true;
+          return { count: 1 };
+        },
+        createMany: async (args: any) => {
+          capturedScopeCreateMany = args;
+          return { count: args.data.length };
+        }
+      }
+    });
+
+    const service = new AdminService(prisma);
+    await service.updateUser('user-existing-1', {
+      username: 'user1-updated',
+      roleId: 'role-wilayah-1',
+      wilayahId: 'wilayah-2',
+      programScopeIds: ['scope-new-1']
+    });
+
+    assert.ok(capturedAssignmentUpdate);
+    assert.equal(capturedAssignmentUpdate.where.id, 'asgn-exist-1');
+    assert.equal(capturedAssignmentUpdate.data.roleId, 'role-wilayah-1');
+    assert.equal(capturedAssignmentUpdate.data.wilayahId, 'wilayah-2');
+
+    assert.equal(capturedScopeDeleteMany, true);
+    assert.ok(capturedScopeCreateMany);
+    assert.deepEqual(capturedScopeCreateMany.data, [
+      { assignmentId: 'asgn-exist-1', programScopeId: 'scope-new-1' }
+    ]);
+  });
+});
+
