@@ -1,0 +1,497 @@
+import { Injectable, Inject, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
+import { PrismaService } from '../../common/prisma/prisma.service.js';
+
+@Injectable()
+export class EnterpriseAdminService {
+  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+
+  // ==========================================
+  // 1. ROLES & HIERARCHY
+  // ==========================================
+  async getRoles() {
+    const roles = await this.prisma.role.findMany({
+      include: {
+        parent: { select: { id: true, code: true, name: true, level: true } },
+        children: { select: { id: true, code: true, name: true, level: true } },
+        _count: { select: { assignments: true, permissions: true } },
+      },
+      orderBy: [{ level: 'asc' }, { name: 'asc' }],
+    });
+
+    // Build hierarchical tree structure
+    const roleMap = new Map<string, any>();
+    roles.forEach((r) => roleMap.set(r.id, { ...r, childrenTree: [] }));
+
+    const tree: any[] = [];
+    roles.forEach((r) => {
+      if (r.parentId && roleMap.has(r.parentId)) {
+        roleMap.get(r.parentId).childrenTree.push(roleMap.get(r.id));
+      } else {
+        tree.push(roleMap.get(r.id));
+      }
+    });
+
+    return {
+      flat: roles,
+      tree,
+    };
+  }
+
+  async createRole(data: {
+    code: string;
+    name: string;
+    description?: string;
+    level: number;
+    parentId?: string | null;
+  }) {
+    const code = data.code.trim().toUpperCase().replace(/[^A-Z0-9_]/g, '_');
+    const existing = await this.prisma.role.findUnique({ where: { code } });
+    if (existing) {
+      throw new ConflictException(`Role dengan kode "${code}" sudah terdaftar.`);
+    }
+
+    if (data.parentId) {
+      const parent = await this.prisma.role.findUnique({ where: { id: data.parentId } });
+      if (!parent) throw new NotFoundException('Parent role tidak ditemukan.');
+    }
+
+    const role = await this.prisma.role.create({
+      data: {
+        code,
+        name: data.name.trim(),
+        description: data.description?.trim() || null,
+        level: data.level,
+        parentId: data.parentId || null,
+        isSystem: false,
+      },
+    });
+
+    // Auto-initialize default permissions for all modules (default false)
+    const allModules = await this.prisma.systemModule.findMany();
+    if (allModules.length > 0) {
+      await this.prisma.rolePermission.createMany({
+        data: allModules.map((m) => ({
+          roleId: role.id,
+          moduleId: m.id,
+          canCreate: false,
+          canRead: false,
+          canUpdate: false,
+          canDelete: false,
+          canExport: false,
+          canManageFiles: false,
+        })),
+        skipDuplicates: true,
+      });
+    }
+
+    return role;
+  }
+
+  async updateRole(id: string, data: {
+    name?: string;
+    description?: string;
+    level?: number;
+    parentId?: string | null;
+  }) {
+    const role = await this.prisma.role.findUnique({ where: { id } });
+    if (!role) throw new NotFoundException('Role tidak ditemukan.');
+
+    // Prevent circular reference: parentId cannot be itself
+    if (data.parentId === id) {
+      throw new BadRequestException('Sebuah role tidak dapat menjadi induk bagi dirinya sendiri.');
+    }
+
+    if (data.parentId) {
+      // Check if candidate parent is a descendant of this role
+      let currentParentId: string | null = data.parentId;
+      const visited = new Set<string>([id]);
+      while (currentParentId) {
+        if (visited.has(currentParentId)) {
+          throw new BadRequestException('Terjadi siklus (circular reference) dalam hirarki role.');
+        }
+        visited.add(currentParentId);
+        const p: { parentId: string | null } | null = await this.prisma.role.findUnique({
+          where: { id: currentParentId },
+          select: { parentId: true },
+        });
+        currentParentId = p ? p.parentId : null;
+      }
+    }
+
+    return this.prisma.role.update({
+      where: { id },
+      data: {
+        ...(data.name ? { name: data.name.trim() } : {}),
+        ...(data.description !== undefined ? { description: data.description?.trim() || null } : {}),
+        ...(data.level !== undefined ? { level: data.level } : {}),
+        ...(data.parentId !== undefined ? { parentId: data.parentId || null } : {}),
+      },
+    });
+  }
+
+  async deleteRole(id: string) {
+    const role = await this.prisma.role.findUnique({
+      where: { id },
+      include: {
+        _count: { select: { assignments: true, children: true } },
+      },
+    });
+
+    if (!role) throw new NotFoundException('Role tidak ditemukan.');
+    if (role.isSystem) {
+      throw new BadRequestException('Role sistem bawaan tidak dapat dihapus.');
+    }
+    if (role._count.children > 0) {
+      throw new BadRequestException('Role tidak dapat dihapus karena masih memiliki sub-role (anak). Ubah induknya terlebih dahulu.');
+    }
+    if (role._count.assignments > 0) {
+      throw new BadRequestException(`Role tidak dapat dihapus karena masih terikat pada ${role._count.assignments} penugasan pengguna.`);
+    }
+
+    return this.prisma.role.delete({ where: { id } });
+  }
+
+  // ==========================================
+  // 2. PROGRAM SCOPES
+  // ==========================================
+  async getScopes() {
+    return this.prisma.programScope.findMany({
+      include: {
+        _count: { select: { assignments: true } },
+      },
+      orderBy: [{ isGlobal: 'desc' }, { code: 'asc' }],
+    });
+  }
+
+  async createScope(data: {
+    code: string;
+    name: string;
+    description?: string;
+    isGlobal?: boolean;
+  }) {
+    const code = data.code.trim().toUpperCase().replace(/[^A-Z0-9_]/g, '_');
+    const existing = await this.prisma.programScope.findUnique({ where: { code } });
+    if (existing) {
+      throw new ConflictException(`Scope dengan kode "${code}" sudah ada.`);
+    }
+
+    return this.prisma.programScope.create({
+      data: {
+        code,
+        name: data.name.trim(),
+        description: data.description?.trim() || null,
+        isGlobal: !!data.isGlobal,
+        isActive: true,
+      },
+    });
+  }
+
+  async updateScope(id: string, data: {
+    name?: string;
+    description?: string;
+    isGlobal?: boolean;
+    isActive?: boolean;
+  }) {
+    const scope = await this.prisma.programScope.findUnique({ where: { id } });
+    if (!scope) throw new NotFoundException('Scope tidak ditemukan.');
+
+    if (scope.code === 'ALL' && data.isGlobal === false) {
+      throw new BadRequestException('Scope "ALL" wajib berstatus Global.');
+    }
+
+    return this.prisma.programScope.update({
+      where: { id },
+      data: {
+        ...(data.name ? { name: data.name.trim() } : {}),
+        ...(data.description !== undefined ? { description: data.description?.trim() || null } : {}),
+        ...(data.isGlobal !== undefined ? { isGlobal: data.isGlobal } : {}),
+        ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+      },
+    });
+  }
+
+  async deleteScope(id: string) {
+    const scope = await this.prisma.programScope.findUnique({
+      where: { id },
+      include: { _count: { select: { assignments: true } } },
+    });
+
+    if (!scope) throw new NotFoundException('Scope tidak ditemukan.');
+    if (scope.code === 'ALL') {
+      throw new BadRequestException('Scope utama "ALL" tidak dapat dihapus.');
+    }
+    if (scope._count.assignments > 0) {
+      throw new BadRequestException(`Scope ini masih digunakan pada ${scope._count.assignments} penugasan pengguna.`);
+    }
+
+    return this.prisma.programScope.delete({ where: { id } });
+  }
+
+  // ==========================================
+  // 3. SYSTEM MODULES & PERMISSIONS
+  // ==========================================
+  async getModules() {
+    return this.prisma.systemModule.findMany({
+      orderBy: [{ group: 'asc' }, { name: 'asc' }],
+    });
+  }
+
+  async getRolePermissions(roleId: string) {
+    const role = await this.prisma.role.findUnique({ where: { id: roleId } });
+    if (!role) throw new NotFoundException('Role tidak ditemukan.');
+
+    const modules = await this.prisma.systemModule.findMany({
+      orderBy: [{ group: 'asc' }, { name: 'asc' }],
+    });
+
+    const permissions = await this.prisma.rolePermission.findMany({
+      where: { roleId },
+    });
+
+    const permMap = new Map<string, any>();
+    permissions.forEach((p) => permMap.set(p.moduleId, p));
+
+    const result = modules.map((m) => {
+      const p = permMap.get(m.id);
+      return {
+        moduleId: m.id,
+        moduleCode: m.code,
+        moduleName: m.name,
+        moduleGroup: m.group,
+        canCreate: p?.canCreate ?? false,
+        canRead: p?.canRead ?? false,
+        canUpdate: p?.canUpdate ?? false,
+        canDelete: p?.canDelete ?? false,
+        canExport: p?.canExport ?? false,
+        canManageFiles: p?.canManageFiles ?? false,
+      };
+    });
+
+    return {
+      role,
+      permissions: result,
+    };
+  }
+
+  async updateRolePermissions(
+    roleId: string,
+    permissions: Array<{
+      moduleId: string;
+      canCreate: boolean;
+      canRead: boolean;
+      canUpdate: boolean;
+      canDelete: boolean;
+      canExport: boolean;
+      canManageFiles: boolean;
+    }>,
+  ) {
+    const role = await this.prisma.role.findUnique({ where: { id: roleId } });
+    if (!role) throw new NotFoundException('Role tidak ditemukan.');
+
+    await this.prisma.$transaction(async (tx) => {
+      for (const item of permissions) {
+        await tx.rolePermission.upsert({
+          where: { roleId_moduleId: { roleId, moduleId: item.moduleId } },
+          update: {
+            canCreate: item.canCreate,
+            canRead: item.canRead,
+            canUpdate: item.canUpdate,
+            canDelete: item.canDelete,
+            canExport: item.canExport,
+            canManageFiles: item.canManageFiles,
+          },
+          create: {
+            roleId,
+            moduleId: item.moduleId,
+            canCreate: item.canCreate,
+            canRead: item.canRead,
+            canUpdate: item.canUpdate,
+            canDelete: item.canDelete,
+            canExport: item.canExport,
+            canManageFiles: item.canManageFiles,
+          },
+        });
+      }
+    });
+
+    return { message: 'Hak akses berhasil diperbarui', count: permissions.length };
+  }
+
+  // ==========================================
+  // 4. USER ASSIGNMENTS
+  // ==========================================
+  async getUserAssignments(userId: string) {
+    return this.prisma.userAssignment.findMany({
+      where: { userId },
+      include: {
+        role: true,
+        wilayah: true,
+        cabang: true,
+        scopes: {
+          include: { programScope: true },
+        },
+      },
+      orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
+    });
+  }
+
+  async createUserAssignment(userId: string, data: {
+    roleId: string;
+    wilayahId?: string | null;
+    cabangId?: string | null;
+    programScopeIds: string[];
+    isDefault?: boolean;
+  }) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException('User tidak ditemukan.');
+
+    const role = await this.prisma.role.findUnique({ where: { id: data.roleId } });
+    if (!role) throw new NotFoundException('Role tidak ditemukan.');
+
+    // Adjust wilayah/cabang according to role level
+    let wilayahId = data.wilayahId || null;
+    let cabangId = data.cabangId || null;
+
+    if (role.level === 1) {
+      // Pusat level doesn't bind to wilayah or cabang
+      wilayahId = null;
+      cabangId = null;
+    } else if (role.level === 2) {
+      // Wilayah level doesn't bind to specific cabang
+      cabangId = null;
+    } else if (role.level >= 3 && cabangId && !wilayahId) {
+      // Auto-resolve wilayah from cabang
+      const c = await this.prisma.cabang.findUnique({ where: { id: cabangId } });
+      if (c?.wilayahId) wilayahId = c.wilayahId;
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      // Check for duplicate assignment
+      const existing = await tx.userAssignment.findFirst({
+        where: {
+          userId,
+          roleId: data.roleId,
+          wilayahId,
+          cabangId,
+        },
+      });
+
+      if (existing) {
+        throw new ConflictException('Penugasan dengan kombinasi Role dan Teritorial ini sudah ada untuk user tersebut.');
+      }
+
+      const totalAssignments = await tx.userAssignment.count({ where: { userId } });
+      const shouldBeDefault = data.isDefault || totalAssignments === 0;
+
+      if (shouldBeDefault) {
+        await tx.userAssignment.updateMany({
+          where: { userId },
+          data: { isDefault: false },
+        });
+      }
+
+      const assignment = await tx.userAssignment.create({
+        data: {
+          userId,
+          roleId: data.roleId,
+          wilayahId,
+          cabangId,
+          isDefault: shouldBeDefault,
+        },
+      });
+
+      // Link program scopes
+      if (data.programScopeIds && data.programScopeIds.length > 0) {
+        await tx.assignmentProgramScope.createMany({
+          data: data.programScopeIds.map((psId) => ({
+            assignmentId: assignment.id,
+            programScopeId: psId,
+          })),
+        });
+      }
+
+      return assignment;
+    });
+  }
+
+  async updateUserAssignment(assignmentId: string, data: {
+    roleId?: string;
+    wilayahId?: string | null;
+    cabangId?: string | null;
+    programScopeIds?: string[];
+    isDefault?: boolean;
+  }) {
+    const assignment = await this.prisma.userAssignment.findUnique({
+      where: { id: assignmentId },
+    });
+    if (!assignment) throw new NotFoundException('Penugasan tidak ditemukan.');
+
+    return this.prisma.$transaction(async (tx) => {
+      if (data.isDefault) {
+        await tx.userAssignment.updateMany({
+          where: { userId: assignment.userId },
+          data: { isDefault: false },
+        });
+      }
+
+      const updated = await tx.userAssignment.update({
+        where: { id: assignmentId },
+        data: {
+          ...(data.roleId ? { roleId: data.roleId } : {}),
+          ...(data.wilayahId !== undefined ? { wilayahId: data.wilayahId || null } : {}),
+          ...(data.cabangId !== undefined ? { cabangId: data.cabangId || null } : {}),
+          ...(data.isDefault !== undefined ? { isDefault: data.isDefault } : {}),
+        },
+      });
+
+      if (data.programScopeIds !== undefined) {
+        await tx.assignmentProgramScope.deleteMany({
+          where: { assignmentId },
+        });
+        if (data.programScopeIds.length > 0) {
+          await tx.assignmentProgramScope.createMany({
+            data: data.programScopeIds.map((psId) => ({
+              assignmentId,
+              programScopeId: psId,
+            })),
+          });
+        }
+      }
+
+      return updated;
+    });
+  }
+
+  async deleteUserAssignment(assignmentId: string) {
+    const assignment = await this.prisma.userAssignment.findUnique({
+      where: { id: assignmentId },
+    });
+    if (!assignment) throw new NotFoundException('Penugasan tidak ditemukan.');
+
+    const total = await this.prisma.userAssignment.count({
+      where: { userId: assignment.userId },
+    });
+
+    if (total <= 1) {
+      throw new BadRequestException('User harus memiliki setidaknya satu penugasan aktif.');
+    }
+
+    await this.prisma.userAssignment.delete({ where: { id: assignmentId } });
+
+    // If deleted was default, make another one default
+    if (assignment.isDefault) {
+      const remaining = await this.prisma.userAssignment.findFirst({
+        where: { userId: assignment.userId },
+        orderBy: { createdAt: 'desc' },
+      });
+      if (remaining) {
+        await this.prisma.userAssignment.update({
+          where: { id: remaining.id },
+          data: { isDefault: true },
+        });
+      }
+    }
+
+    return { message: 'Penugasan berhasil dihapus' };
+  }
+}
