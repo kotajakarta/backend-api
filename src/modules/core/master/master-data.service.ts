@@ -1414,6 +1414,7 @@ export class MasterDataService implements OnModuleInit {
         alamatKelName: data.alamatKelName || null,
         alamatJalan: data.alamatJalan || null,
         alamatNegara: data.alamatNegara || null,
+        countryId: data.countryId || null,
         urlGoogleMaps: data.urlGoogleMaps || null,
         statusTanah: data.statusTanah || null,
         statusBangunan: data.statusBangunan || null
@@ -1455,7 +1456,8 @@ export class MasterDataService implements OnModuleInit {
         alamatKelId: data.alamatKelId || null,
         alamatKelName: data.alamatKelName || null,
         alamatJalan: data.alamatJalan || null,
-        alamatNegara: data.alamatNegara || null,
+        alamatNegara: data.alamatNegara !== undefined ? (data.alamatNegara || null) : undefined,
+        countryId: data.countryId !== undefined ? (data.countryId || null) : undefined,
         urlGoogleMaps: data.urlGoogleMaps || null,
         statusTanah: data.statusTanah || null,
         statusBangunan: data.statusBangunan || null
@@ -1606,6 +1608,7 @@ export class MasterDataService implements OnModuleInit {
     if (user) await this.checkCabangAccess(id, user);
     const cabang = await this.prisma.cabang.findUnique({
       where: { id },
+      include: { country: true },
       omit: CABANG_PHOTOS_OPT_IN
     });
     if (!cabang) throw new Error('Cabang tidak ditemukan');
