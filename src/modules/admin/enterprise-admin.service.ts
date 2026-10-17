@@ -587,6 +587,57 @@ export class EnterpriseAdminService {
     });
   }
 
+  async getCountryDetail(idOrCode: string) {
+    const country = await this.prisma.country.findFirst({
+      where: {
+        OR: [
+          { id: idOrCode },
+          { code: idOrCode.trim().toUpperCase() },
+        ],
+      },
+      include: {
+        cabangs: {
+          select: {
+            id: true,
+            name: true,
+            kode: true,
+            isActive: true,
+            wilayahId: true,
+            wilayah: {
+              select: {
+                id: true,
+                name: true,
+              },
+            },
+            _count: {
+              select: {
+                students: true,
+                staff: true,
+              },
+            },
+          },
+          orderBy: { name: 'asc' },
+        },
+        scopeAffinity: {
+          include: {
+            scope: true,
+          },
+        },
+        fieldConfigs: {
+          where: { isActive: true },
+          orderBy: { sortOrder: 'asc' },
+        },
+        _count: { select: { cabangs: true, fieldConfigs: true } },
+      },
+    });
+
+    if (!country) {
+      throw new NotFoundException(`Negara dengan kode atau ID '${idOrCode}' tidak ditemukan.`);
+    }
+
+    return country;
+  }
+
   async upsertCountry(data: {
     code: string;
     name: string;

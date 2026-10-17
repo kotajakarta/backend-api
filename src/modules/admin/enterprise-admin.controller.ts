@@ -176,6 +176,11 @@ export class EnterpriseAdminController {
     return this.enterpriseService.getCountries();
   }
 
+  @Get('countries/:code/detail')
+  getCountryDetail(@Param('code') code: string) {
+    return this.enterpriseService.getCountryDetail(code);
+  }
+
   @Post('countries')
   upsertCountry(
     @Body()
