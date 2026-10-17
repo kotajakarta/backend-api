@@ -58,7 +58,9 @@ model Cabang {
   fotoRuangTidur            String?               @map("foto_ruang_tidur")
   fotoRuangMakan            String?               @map("foto_ruang_makan")
   fotoKamarMandi            String?               @map("foto_kamar_mandi")
+  countryId                 String?               @map("country_id")
   wilayah                   Wilayah?              @relation(fields: [wilayahId], references: [id])
+  country                   Country?              @relation(fields: [countryId], references: [id])
   permintaanTarikRequesting PermintaanTarikData[] @relation("RequestingCabang")
   permintaanTarikTarget     PermintaanTarikData[] @relation("TargetCabang")
   riwayatPendidikan         RiwayatPendidikan[]
@@ -210,6 +212,7 @@ model Biodata {
   alamatKelName         String?   @map("alamat_kel_name")
   alamatProvId          String?   @map("alamat_prov_id")
   alamatProvName        String?   @map("alamat_prov_name")
+  countrySpecificData   Json?     @default("{}") @map("country_specific_data")
   student               Student?
 
   @@map("biodata")
@@ -306,6 +309,7 @@ model Staff {
   kelasWali          Kelas[]              @relation("KelasWali")
   panitia            Panitia[]
   kehadiranGuru      KehadiranGuru[]
+  countrySpecificData Json?               @default("{}") @map("country_specific_data")
   user               User?
 
   @@index([cabangId, statusPool])
@@ -547,7 +551,8 @@ model ProgramScope {
   createdAt   DateTime                 @default(now()) @map("created_at")
   updatedAt   DateTime                 @updatedAt @map("updated_at")
 
-  assignments AssignmentProgramScope[]
+  assignments      AssignmentProgramScope[]
+  allowedCountries ProgramScopeCountry[]
 
   @@map("program_scopes")
   @@schema("core")
@@ -621,5 +626,82 @@ model RolePermission {
   @@map("role_permissions")
   @@schema("core")
 }
+
+enum FormTargetType {
+  STUDENT
+  STAFF
+
+  @@schema("core")
+}
+
+enum FormInputType {
+  TEXT
+  NUMBER
+  DATE
+  SELECT
+  FILE_UPLOAD
+  TEXTAREA
+
+  @@schema("core")
+}
+
+model Country {
+  id             String                @id @default(uuid())
+  code           String                @unique @map("code")
+  name           String                @map("name")
+  phoneCode      String?               @map("phone_code")
+  currency       String?               @map("currency")
+  currencySymbol String?               @map("currency_symbol")
+  timezone       String?               @map("timezone")
+  isActive       Boolean               @default(true) @map("is_active")
+  createdAt      DateTime              @default(now()) @map("created_at")
+  updatedAt      DateTime              @updatedAt @map("updated_at")
+
+  cabangs        Cabang[]
+  fieldConfigs   CountryFieldConfig[]
+  scopeAffinity  ProgramScopeCountry[]
+
+  @@map("countries")
+  @@schema("core")
+}
+
+model ProgramScopeCountry {
+  id        String       @id @default(uuid())
+  scopeId   String       @map("scope_id")
+  countryId String       @map("country_id")
+
+  scope     ProgramScope @relation(fields: [scopeId], references: [id], onDelete: Cascade)
+  country   Country      @relation(fields: [countryId], references: [id], onDelete: Cascade)
+
+  @@unique([scopeId, countryId])
+  @@map("program_scope_countries")
+  @@schema("core")
+}
+
+model CountryFieldConfig {
+  id             String         @id @default(uuid())
+  countryId      String         @map("country_id")
+  targetType     FormTargetType @map("target_type")
+  fieldKey       String         @map("field_key")
+  label          String         @map("label")
+  description    String?        @map("description")
+  inputType      FormInputType  @default(TEXT) @map("input_type")
+  options        String[]       @default([]) @map("options")
+  placeholder    String?        @map("placeholder")
+  isRequired     Boolean        @default(false) @map("is_required")
+  validationRule Json?          @map("validation_rule")
+  sortOrder      Int            @default(0) @map("sort_order")
+  isActive       Boolean        @default(true) @map("is_active")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  country        Country        @relation(fields: [countryId], references: [id], onDelete: Cascade)
+
+  @@unique([countryId, targetType, fieldKey])
+  @@index([countryId, targetType, isActive])
+  @@map("country_field_configs")
+  @@schema("core")
+}
+
 
 
