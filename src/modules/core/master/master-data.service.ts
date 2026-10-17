@@ -313,7 +313,7 @@ export class MasterDataService implements OnModuleInit {
           select: { id: true, name: true }
         },
         cabang: {
-          select: { id: true, name: true, wilayahId: true }
+          select: { id: true, name: true, wilayahId: true, countryId: true, country: true }
         },
         grupDaimi: {
           select: { id: true, name: true }
@@ -853,7 +853,8 @@ export class MasterDataService implements OnModuleInit {
         phone: data.phone || null,
         statusPool: statusPool,
         mapelUmum: data.mapelUmum || [],
-        waliKelas: data.waliKelas || null
+        waliKelas: data.waliKelas || null,
+        countrySpecificData: (data as any).countrySpecificData || {}
       }
       })
     });
@@ -934,7 +935,8 @@ export class MasterDataService implements OnModuleInit {
         phone: data.phone || null,
         statusPool: statusPool,
         mapelUmum: data.mapelUmum || [],
-        waliKelas: data.waliKelas || null
+        waliKelas: data.waliKelas || null,
+        ...((data as any).countrySpecificData !== undefined ? { countrySpecificData: (data as any).countrySpecificData } : {})
       }
       })
     });

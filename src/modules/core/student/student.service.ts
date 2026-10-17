@@ -147,7 +147,8 @@ export class StudentService {
       kontakDaruratNama, kontakDaruratTelp, kontakDaruratHubungan,
       wilayahId, cabangId, tanggalMasuk,
       jenisSiswa, grupDaimi, statusHafidz,
-      alamatProvId, alamatProvName, alamatKabId, alamatKabName, alamatKecId, alamatKecName, alamatKelId, alamatKelName, alamatJalan
+      alamatProvId, alamatProvName, alamatKabId, alamatKabName, alamatKecId, alamatKecName, alamatKelId, alamatKelName, alamatJalan,
+      countrySpecificData
     } = data;
 
     // Cabang/wilayah tujuan tidak boleh dipercaya mentah dari client - turunkan dari scope
@@ -191,7 +192,8 @@ export class StudentService {
           pekerjaanIbu, pendidikanIbu, penghasilanIbu,
           address, phone,
           kontakDaruratNama, kontakDaruratTelp, kontakDaruratHubungan,
-          alamatProvId, alamatProvName, alamatKabId, alamatKabName, alamatKecId, alamatKecName, alamatKelId, alamatKelName, alamatJalan
+          alamatProvId, alamatProvName, alamatKabId, alamatKabName, alamatKecId, alamatKecName, alamatKelId, alamatKelName, alamatJalan,
+          countrySpecificData: countrySpecificData || {}
         }
       });
 
@@ -548,7 +550,8 @@ export class StudentService {
       address, phone, 
       kontakDaruratNama, kontakDaruratTelp, kontakDaruratHubungan,
       wilayahId, cabangId, isActive, tanggalMasuk,
-      alamatProvId, alamatProvName, alamatKabId, alamatKabName, alamatKecId, alamatKecName, alamatKelId, alamatKelName, alamatJalan
+      alamatProvId, alamatProvName, alamatKabId, alamatKabName, alamatKecId, alamatKecName, alamatKelId, alamatKelName, alamatJalan,
+      countrySpecificData
     } = data;
 
     const student = await this.prisma.student.findUnique({ where: { id }, include: { biodata: true } });
@@ -624,7 +627,8 @@ export class StudentService {
           alamatKecName: alamatKecName !== undefined ? alamatKecName : student.biodata.alamatKecName,
           alamatKelId: alamatKelId !== undefined ? alamatKelId : student.biodata.alamatKelId,
           alamatKelName: alamatKelName !== undefined ? alamatKelName : student.biodata.alamatKelName,
-          alamatJalan: alamatJalan !== undefined ? alamatJalan : student.biodata.alamatJalan
+          alamatJalan: alamatJalan !== undefined ? alamatJalan : student.biodata.alamatJalan,
+          countrySpecificData: countrySpecificData !== undefined ? countrySpecificData : student.biodata.countrySpecificData,
         }
       });
 
@@ -970,6 +974,8 @@ export class StudentService {
             id: true,
             name: true,
             wilayahId: true,
+            countryId: true,
+            country: true,
           }
         },
         riwayatPendidikan: {
