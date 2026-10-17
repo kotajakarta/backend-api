@@ -16,6 +16,7 @@ model Wilayah {
   lembagaMuadalah    LembagaMuadalah[]
   pemesananBukuCabang  PemesananBukuCabang[]
   pemesananBukuWilayah PemesananBukuWilayah[]
+  userAssignments      UserAssignment[]
 
   @@map("wilayah")
   @@schema("core")
@@ -78,6 +79,7 @@ model Cabang {
   rekeningPembayaran        RekeningPembayaran[]
   questionBanks             QuestionBank[]
   tagihanSantri             TagihanSantri[]
+  userAssignments           UserAssignment[]
   bankSoalAssignments      BankSoalAssignment[]
   ljkResults                LjkResult[]
   pemesananBuku             PemesananBukuCabang[]
@@ -148,6 +150,7 @@ model User {
   questionBanks            QuestionBank[]
   bankSoalProjectsCreated  BankSoalProject[]      @relation("ProjectCreatedBy")
   bankSoalAssignments      BankSoalAssignment[]   @relation("AssignmentTeacher")
+  assignments              UserAssignment[]
 
   @@map("users")
   @@schema("core")
@@ -513,4 +516,110 @@ model RekapDashboardUtama {
   @@map("rekap_dashboard_utama")
   @@schema("core")
 }
+
+model Role {
+  id          String           @id @default(uuid())
+  code        String           @unique
+  name        String
+  description String?
+  level       Int              @default(1)
+  parentId    String?          @map("parent_id")
+  parent      Role?            @relation("RoleHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children    Role[]           @relation("RoleHierarchy")
+  isSystem    Boolean          @default(false) @map("is_system")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  assignments UserAssignment[]
+  permissions RolePermission[]
+
+  @@map("roles")
+  @@schema("core")
+}
+
+model ProgramScope {
+  id          String                   @id @default(uuid())
+  code        String                   @unique
+  name        String
+  description String?
+  isGlobal    Boolean                  @default(false) @map("is_global")
+  isActive    Boolean                  @default(true) @map("is_active")
+  createdAt   DateTime                 @default(now()) @map("created_at")
+  updatedAt   DateTime                 @updatedAt @map("updated_at")
+
+  assignments AssignmentProgramScope[]
+
+  @@map("program_scopes")
+  @@schema("core")
+}
+
+model UserAssignment {
+  id        String                   @id @default(uuid())
+  userId    String                   @map("user_id")
+  user      User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roleId    String                   @map("role_id")
+  role      Role                     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  wilayahId String?                  @map("wilayah_id")
+  wilayah   Wilayah?                 @relation(fields: [wilayahId], references: [id], onDelete: SetNull)
+  cabangId  String?                  @map("cabang_id")
+  cabang    Cabang?                  @relation(fields: [cabangId], references: [id], onDelete: SetNull)
+  isDefault Boolean                  @default(false) @map("is_default")
+  createdAt DateTime                 @default(now()) @map("created_at")
+  updatedAt DateTime                 @updatedAt @map("updated_at")
+
+  scopes    AssignmentProgramScope[]
+
+  @@unique([userId, roleId, wilayahId, cabangId], name: "user_role_teritorial_unique")
+  @@map("user_assignments")
+  @@schema("core")
+}
+
+model AssignmentProgramScope {
+  id             String         @id @default(uuid())
+  assignmentId   String         @map("assignment_id")
+  assignment     UserAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  programScopeId String         @map("program_scope_id")
+  programScope   ProgramScope   @relation(fields: [programScopeId], references: [id], onDelete: Cascade)
+
+  @@unique([assignmentId, programScopeId])
+  @@map("assignment_program_scopes")
+  @@schema("core")
+}
+
+model SystemModule {
+  id          String           @id @default(uuid())
+  code        String           @unique
+  name        String
+  group       String
+  description String?
+  isSystem    Boolean          @default(false) @map("is_system")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  permissions RolePermission[]
+
+  @@map("system_modules")
+  @@schema("core")
+}
+
+model RolePermission {
+  id             String       @id @default(uuid())
+  roleId         String       @map("role_id")
+  role           Role         @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  moduleId       String       @map("module_id")
+  module         SystemModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  canCreate      Boolean      @default(false) @map("can_create")
+  canRead        Boolean      @default(false) @map("can_read")
+  canUpdate      Boolean      @default(false) @map("can_update")
+  canDelete      Boolean      @default(false) @map("can_delete")
+  canExport      Boolean      @default(false) @map("can_export")
+  canManageFiles Boolean      @default(false) @map("can_manage_files")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  @@unique([roleId, moduleId])
+  @@map("role_permissions")
+  @@schema("core")
+}
+
 
