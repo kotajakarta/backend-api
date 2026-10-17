@@ -508,70 +508,45 @@ export class AuthService {
       activeScopes = activeAssignment.scopes.map((s) => s.programScope.code);
       isGlobalScope = activeAssignment.scopes.some((s) => s.programScope.isGlobal) || activeScopes.includes('ALL');
 
-      if (activeAssignment.role.permissions) {
-        for (const p of activeAssignment.role.permissions) {
-          if (p.module?.code) {
-            permissions[p.module.code] = {
-              canCreate: p.canCreate,
-              canRead: p.canRead,
-              canUpdate: p.canUpdate,
-              canDelete: p.canDelete,
-              canExport: p.canExport,
-              canManageFiles: p.canManageFiles,
-            };
-          }
+      if (isGlobalScope) {
+        // Scope ALL / Global has access to all system modules
+        const allModules = await this.prisma.systemModule.findMany();
+        for (const m of allModules) {
+          permissions[m.code] = {
+            canCreate: true,
+            canRead: true,
+            canUpdate: true,
+            canDelete: true,
+            canExport: true,
+            canManageFiles: true,
+          };
         }
-      }
-
-      // Restrict role permissions by active program scopes if not global and scope permissions are defined
-      if (!isGlobalScope && activeAssignment.scopes.length > 0) {
+      } else {
+        // Collect permissions directly from assigned program scopes
         const scopePermissionsList = activeAssignment.scopes.flatMap(
           (s) => s.programScope.permissions || []
         );
 
-        if (scopePermissionsList.length > 0) {
-          const scopePermMap = new Map<string, {
-            canCreate: boolean;
-            canRead: boolean;
-            canUpdate: boolean;
-            canDelete: boolean;
-            canExport: boolean;
-            canManageFiles: boolean;
-          }>();
-
-          for (const sp of scopePermissionsList) {
-            if (sp.module?.code) {
-              const existing = scopePermMap.get(sp.module.code) || {
-                canCreate: false,
-                canRead: false,
-                canUpdate: false,
-                canDelete: false,
-                canExport: false,
-                canManageFiles: false,
+        for (const sp of scopePermissionsList) {
+          if (sp.module?.code && sp.canRead) {
+            const existing = permissions[sp.module.code];
+            if (!existing) {
+              permissions[sp.module.code] = {
+                canCreate: sp.canCreate,
+                canRead: sp.canRead,
+                canUpdate: sp.canUpdate,
+                canDelete: sp.canDelete,
+                canExport: sp.canExport,
+                canManageFiles: sp.canManageFiles,
               };
-              scopePermMap.set(sp.module.code, {
+            } else {
+              permissions[sp.module.code] = {
                 canCreate: existing.canCreate || sp.canCreate,
                 canRead: existing.canRead || sp.canRead,
                 canUpdate: existing.canUpdate || sp.canUpdate,
                 canDelete: existing.canDelete || sp.canDelete,
                 canExport: existing.canExport || sp.canExport,
                 canManageFiles: existing.canManageFiles || sp.canManageFiles,
-              });
-            }
-          }
-
-          for (const modCode of Object.keys(permissions)) {
-            const scopePerm = scopePermMap.get(modCode);
-            if (!scopePerm || !scopePerm.canRead) {
-              delete permissions[modCode];
-            } else {
-              permissions[modCode] = {
-                canCreate: permissions[modCode].canCreate && scopePerm.canCreate,
-                canRead: permissions[modCode].canRead && scopePerm.canRead,
-                canUpdate: permissions[modCode].canUpdate && scopePerm.canUpdate,
-                canDelete: permissions[modCode].canDelete && scopePerm.canDelete,
-                canExport: permissions[modCode].canExport && scopePerm.canExport,
-                canManageFiles: permissions[modCode].canManageFiles && scopePerm.canManageFiles,
               };
             }
           }
