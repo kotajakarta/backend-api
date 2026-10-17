@@ -104,9 +104,22 @@ export class AccessControlGuard implements CanActivate {
         context.getHandler(),
         context.getClass(),
       ]);
+      const requiredPermission = this.reflector.getAllAndOverride<{ module: string; action: string }>('requirePermission', [
+        context.getHandler(),
+        context.getClass(),
+      ]);
 
       // Extract HTTP method early (used by both divisi check and read-only enforcement)
       const httpMethod = req.method?.toUpperCase();
+
+      if (requiredPermission && req.user.permissions) {
+        const modPerm = req.user.permissions[requiredPermission.module];
+        const actionKey = 'can' + requiredPermission.action.charAt(0).toUpperCase() + requiredPermission.action.slice(1);
+        const isSuperAdmin = req.user.scope === 'GLOBAL' && req.user.divisi === 'ALL';
+        if (!isSuperAdmin && (!modPerm || !modPerm[actionKey])) {
+          throw appError(ForbiddenException, 'AUTH_PERMISSION_DITOLAK', `Akses ditolak: Anda tidak memiliki izin [${requiredPermission.action}] pada modul ${requiredPermission.module}.`, { module: requiredPermission.module, action: requiredPermission.action });
+        }
+      }
 
       if (requiredDivisi && payload.scope !== 'WALI') {
         // PENGAWAS can bypass @RequireDivisi for read-only (GET) requests

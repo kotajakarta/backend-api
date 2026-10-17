@@ -74,31 +74,7 @@ export class AuthService {
       };
     }
 
-    const payload = {
-      id: user.id,
-      username: user.username,
-      operatorName: user.operatorName || user.staff?.name || null,
-      scope: user.scope,
-      divisi: user.divisi,
-      staffId: user.staffId || null,
-      wilayahId: user.wilayahId || user.staff?.wilayahId || null,
-      cabangId: user.cabangId || user.staff?.cabangId || null,
-      wilayahName: user.wilayah?.name || null,
-      cabangName: user.cabang?.name || (user.staff as any)?.cabang?.name || null,
-      cabangKode: user.cabang?.kode || (user.staff as any)?.cabang?.kode || null,
-      twoFactorEnabled: false
-    };
-
-    const token = jwt.sign(payload, JWT_SECRET as string, {
-      expiresIn: '8h',
-      issuer: JWT_ISSUER,
-      audience: JWT_AUDIENCE,
-    });
-
-    return {
-      token,
-      user: payload,
-    };
+    return this.buildUserSessionPayload(user);
   }
 
   async verify2FALogin(tempToken: string, code: string) {
@@ -156,31 +132,10 @@ export class AuthService {
       throw new UnauthorizedException('Kode Authenticator atau Kode Cadangan tidak sesuai');
     }
 
-    const payload = {
-      id: user.id,
-      username: user.username,
-      operatorName: user.operatorName || user.staff?.name || null,
-      scope: user.scope,
-      divisi: user.divisi,
-      staffId: user.staffId || null,
-      wilayahId: user.wilayahId || user.staff?.wilayahId || null,
-      cabangId: user.cabangId || user.staff?.cabangId || null,
-      wilayahName: user.wilayah?.name || null,
-      cabangName: user.cabang?.name || (user.staff as any)?.cabang?.name || null,
-      cabangKode: user.cabang?.kode || (user.staff as any)?.cabang?.kode || null,
-      twoFactorEnabled: true
-    };
-
-    const token = jwt.sign(payload, JWT_SECRET as string, {
-      expiresIn: '8h',
-      issuer: JWT_ISSUER,
-      audience: JWT_AUDIENCE,
-    });
-
+    const session = await this.buildUserSessionPayload(user);
     return {
-      token,
-      user: payload,
-      isBackupUsed
+      ...session,
+      isBackupUsed,
     };
   }
 
@@ -493,4 +448,193 @@ export class AuthService {
       };
     });
   }
+
+  async buildUserSessionPayload(user: any, targetAssignmentId?: string) {
+    const assignments = await this.prisma.userAssignment.findMany({
+      where: { userId: user.id },
+      include: {
+        role: {
+          include: {
+            permissions: {
+              include: { module: true },
+            },
+          },
+        },
+        wilayah: { select: { id: true, name: true } },
+        cabang: { select: { id: true, name: true, kode: true } },
+        scopes: {
+          include: { programScope: true },
+        },
+      },
+      orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
+    });
+
+    let activeAssignment = targetAssignmentId
+      ? assignments.find((a) => a.id === targetAssignmentId)
+      : assignments.find((a) => a.isDefault) || assignments[0] || null;
+
+    if (!activeAssignment && assignments.length > 0) {
+      activeAssignment = assignments[0];
+    }
+
+    let activeRole: any = null;
+    let activeScopes: string[] = [];
+    let isGlobalScope = false;
+    const permissions: Record<string, any> = {};
+    let resolvedScope = user.scope;
+    let resolvedDivisi = user.divisi;
+    let resolvedWilayahId = user.wilayahId || user.staff?.wilayahId || null;
+    let resolvedCabangId = user.cabangId || user.staff?.cabangId || null;
+    let resolvedWilayahName = user.wilayah?.name || null;
+    let resolvedCabangName = user.cabang?.name || (user.staff as any)?.cabang?.name || null;
+    let resolvedCabangKode = user.cabang?.kode || (user.staff as any)?.cabang?.kode || null;
+
+    if (activeAssignment) {
+      activeRole = {
+        id: activeAssignment.role.id,
+        code: activeAssignment.role.code,
+        name: activeAssignment.role.name,
+        level: activeAssignment.role.level,
+      };
+
+      activeScopes = activeAssignment.scopes.map((s) => s.programScope.code);
+      isGlobalScope = activeAssignment.scopes.some((s) => s.programScope.isGlobal) || activeScopes.includes('ALL');
+
+      if (activeAssignment.role.permissions) {
+        for (const p of activeAssignment.role.permissions) {
+          if (p.module?.code) {
+            permissions[p.module.code] = {
+              canCreate: p.canCreate,
+              canRead: p.canRead,
+              canUpdate: p.canUpdate,
+              canDelete: p.canDelete,
+              canExport: p.canExport,
+              canManageFiles: p.canManageFiles,
+            };
+          }
+        }
+      }
+
+      // Backward compatibility resolution
+      if (activeAssignment.role.level === 1) {
+        resolvedScope = activeAssignment.role.code === 'AUDITOR' ? 'AUDITOR' : 'GLOBAL';
+        resolvedWilayahId = null;
+        resolvedCabangId = null;
+      } else if (activeAssignment.role.level === 2) {
+        resolvedScope = 'WILAYAH';
+        resolvedWilayahId = activeAssignment.wilayahId || user.wilayahId || null;
+        resolvedCabangId = null;
+      } else if (activeAssignment.role.code === 'WALI_KELAS') {
+        resolvedScope = 'WALI_KELAS';
+        resolvedCabangId = activeAssignment.cabangId || user.cabangId || null;
+        resolvedWilayahId = activeAssignment.wilayahId || null;
+      } else if (activeAssignment.role.code === 'GURU') {
+        resolvedScope = 'GURU';
+        resolvedCabangId = activeAssignment.cabangId || user.cabangId || null;
+        resolvedWilayahId = activeAssignment.wilayahId || null;
+      } else if (activeAssignment.role.code === 'WALI') {
+        resolvedScope = 'WALI';
+      } else if (activeAssignment.role.level >= 3) {
+        resolvedScope = 'CABANG';
+        resolvedCabangId = activeAssignment.cabangId || user.cabangId || null;
+        resolvedWilayahId = activeAssignment.wilayahId || null;
+      }
+
+      if (activeAssignment.wilayah?.name) resolvedWilayahName = activeAssignment.wilayah.name;
+      if (activeAssignment.cabang?.name) resolvedCabangName = activeAssignment.cabang.name;
+      if (activeAssignment.cabang?.kode) resolvedCabangKode = activeAssignment.cabang.kode;
+
+      if (isGlobalScope || activeScopes.includes('ALL')) {
+        resolvedDivisi = 'ALL';
+      } else if (activeScopes.includes('OKUL') || activeScopes.includes('MUADALAH')) {
+        resolvedDivisi = 'FORMAL';
+      } else if (activeScopes.includes('DAIMI')) {
+        resolvedDivisi = 'PESANTREN';
+      }
+    }
+
+    const availableAssignments = assignments.map((a) => ({
+      id: a.id,
+      role: { id: a.role.id, code: a.role.code, name: a.role.name, level: a.role.level },
+      wilayah: a.wilayah ? { id: a.wilayah.id, name: a.wilayah.name } : null,
+      cabang: a.cabang ? { id: a.cabang.id, name: a.cabang.name, kode: a.cabang.kode } : null,
+      scopes: a.scopes.map((s) => ({
+        id: s.programScope.id,
+        code: s.programScope.code,
+        name: s.programScope.name,
+        isGlobal: s.programScope.isGlobal,
+      })),
+      isDefault: a.id === activeAssignment?.id,
+    }));
+
+    const userPayload = {
+      id: user.id,
+      username: user.username,
+      operatorName: user.operatorName || user.staff?.name || null,
+      scope: resolvedScope,
+      divisi: resolvedDivisi,
+      staffId: user.staffId || null,
+      wilayahId: resolvedWilayahId,
+      cabangId: resolvedCabangId,
+      wilayahName: resolvedWilayahName,
+      cabangName: resolvedCabangName,
+      cabangKode: resolvedCabangKode,
+      twoFactorEnabled: !!user.twoFactorEnabled,
+      // Enterprise context
+      activeAssignmentId: activeAssignment?.id || null,
+      activeRole,
+      activeScopes,
+      isGlobalScope,
+      permissions,
+      availableAssignments,
+    };
+
+    const token = jwt.sign(userPayload, JWT_SECRET as string, {
+      expiresIn: '8h',
+      issuer: JWT_ISSUER,
+      audience: JWT_AUDIENCE,
+    });
+
+    return {
+      token,
+      user: userPayload,
+      activeAssignment: availableAssignments.find((a) => a.id === activeAssignment?.id) || null,
+      availableAssignments,
+    };
+  }
+
+  async switchContext(userId: string, targetAssignmentId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        staff: {
+          include: { cabang: true },
+        },
+        cabang: true,
+        wilayah: true,
+      },
+    });
+    if (!user) throw new NotFoundException('User tidak ditemukan.');
+
+    const assignment = await this.prisma.userAssignment.findFirst({
+      where: { id: targetAssignmentId, userId },
+    });
+    if (!assignment) {
+      throw new BadRequestException('Penugasan tidak valid atau tidak dimiliki oleh pengguna.');
+    }
+
+    await this.prisma.$transaction([
+      this.prisma.userAssignment.updateMany({
+        where: { userId },
+        data: { isDefault: false },
+      }),
+      this.prisma.userAssignment.update({
+        where: { id: targetAssignmentId },
+        data: { isDefault: true },
+      }),
+    ]);
+
+    return this.buildUserSessionPayload(user, targetAssignmentId);
+  }
 }
+

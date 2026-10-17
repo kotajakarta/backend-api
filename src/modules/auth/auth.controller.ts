@@ -20,6 +20,12 @@ export class AuthController {
     return this.authService.login(dto.username, dto.password);
   }
 
+  @Post('auth/switch-context')
+  @UseGuards(AccessControlGuard)
+  async switchContext(@Request() req: any, @Body() body: { assignmentId: string }) {
+    return this.authService.switchContext(req.user.id, body.assignmentId);
+  }
+
   @Put('auth/profile')
   @UseGuards(AccessControlGuard)
   async updateProfile(@Request() req: any, @Body() body: any) {
