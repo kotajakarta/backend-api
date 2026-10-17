@@ -35,8 +35,11 @@ async function verify() {
   });
   assert(roles.length >= 7, 'Minimal 7 role bawaan terdaftar', `Ditemukan: ${roles.length}`);
 
+  const superadmin = roles.find((r) => r.code === 'SUPERADMIN');
+  assert(!!superadmin && superadmin.level === 0 && superadmin.parentId === null, 'Role SUPERADMIN berada di Level 0 tanpa induk');
+
   const adminPusat = roles.find((r) => r.code === 'ADMIN_PUSAT');
-  assert(!!adminPusat && adminPusat.level === 1 && adminPusat.parentId === null, 'Role ADMIN_PUSAT berada di Level 1 tanpa induk');
+  assert(!!adminPusat && adminPusat.level === 1 && adminPusat.parentId === superadmin?.id, 'Role ADMIN_PUSAT berada di Level 1 berinduk ke SUPERADMIN');
 
   const wilayah = roles.find((r) => r.code === 'WILAYAH');
   assert(!!wilayah && wilayah.level === 2 && wilayah.parentId === adminPusat?.id, 'Role WILAYAH berinduk ke ADMIN_PUSAT');
