@@ -1,6 +1,6 @@
 import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards, Request, Inject, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { AccessControlGuard } from '../../common/guards/access-control.guard.js';
-import { RequireScope } from '../../common/decorators/access-control.decorator.js';
+import { RequireScope, RequirePermission } from '../../common/decorators/access-control.decorator.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import { encryptStreamUrl, decryptStreamUrl, encryptStoredStreamUrl, decryptStoredStreamUrl } from '../../common/utils/cctv-crypto.js';
 import { assertCctvEnabled, assertModuleEnabled } from '../../common/utils/module-guard.js';
@@ -47,6 +47,7 @@ export class CctvController {
   }
 
   @Post('channels')
+  @RequirePermission('PORTAL_WALSAN', 'create')
   async createChannel(@Request() req: any, @Body() body: any) {
     assertCctvEnabled();
     const user = req.user;
@@ -72,6 +73,7 @@ export class CctvController {
   }
 
   @Put('channels/:id')
+  @RequirePermission('PORTAL_WALSAN', 'update')
   async updateChannel(@Request() req: any, @Param('id') id: string, @Body() body: any) {
     assertCctvEnabled();
     const channel = await this.prisma.cctvChannel.findUnique({ where: { id } });
@@ -97,6 +99,7 @@ export class CctvController {
   }
 
   @Delete('channels/:id')
+  @RequirePermission('PORTAL_WALSAN', 'delete')
   async deleteChannel(@Request() req: any, @Param('id') id: string) {
     assertCctvEnabled();
     const channel = await this.prisma.cctvChannel.findUnique({ where: { id } });

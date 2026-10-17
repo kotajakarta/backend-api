@@ -263,33 +263,17 @@ export class AuthService {
       data: updateData,
       include: {
         wilayah: true,
-        cabang: true
+        cabang: true,
+        staff: {
+          include: {
+            cabang: true,
+            wilayah: true,
+          },
+        },
       }
     });
 
-    const payload = {
-      id: updatedUser.id,
-      username: updatedUser.username,
-      operatorName: updatedUser.operatorName || null,
-      scope: updatedUser.scope,
-      divisi: updatedUser.divisi,
-      wilayahId: updatedUser.wilayahId,
-      cabangId: updatedUser.cabangId,
-      wilayahName: updatedUser.wilayah?.name || null,
-      cabangName: updatedUser.cabang?.name || null,
-      twoFactorEnabled: !!updatedUser.twoFactorEnabled
-    };
-
-    const token = jwt.sign(payload, JWT_SECRET as string, {
-      expiresIn: '8h',
-      issuer: JWT_ISSUER,
-      audience: JWT_AUDIENCE,
-    });
-
-    return {
-      token,
-      user: payload
-    };
+    return this.buildUserSessionPayload(updatedUser);
   }
 
   // --- WALI SANTRI REGISTRASI MANDIRI & VERIFIKASI ---
@@ -497,6 +481,8 @@ export class AuthService {
     let resolvedCabangName = user.cabang?.name || (user.staff as any)?.cabang?.name || null;
     let resolvedCabangKode = user.cabang?.kode || (user.staff as any)?.cabang?.kode || null;
 
+    let scopePermissionsList: any[] = [];
+
     if (activeAssignment) {
       activeRole = {
         id: activeAssignment.role.id,
@@ -508,50 +494,9 @@ export class AuthService {
       activeScopes = activeAssignment.scopes.map((s) => s.programScope.code);
       isGlobalScope = activeAssignment.scopes.some((s) => s.programScope.isGlobal) || activeScopes.includes('ALL');
 
-      if (isGlobalScope) {
-        // Scope ALL / Global has access to all system modules
-        const allModules = await this.prisma.systemModule.findMany();
-        for (const m of allModules) {
-          permissions[m.code] = {
-            canCreate: true,
-            canRead: true,
-            canUpdate: true,
-            canDelete: true,
-            canExport: true,
-            canManageFiles: true,
-          };
-        }
-      } else {
-        // Collect permissions directly from assigned program scopes
-        const scopePermissionsList = activeAssignment.scopes.flatMap(
-          (s) => s.programScope.permissions || []
-        );
-
-        for (const sp of scopePermissionsList) {
-          if (sp.module?.code && sp.canRead) {
-            const existing = permissions[sp.module.code];
-            if (!existing) {
-              permissions[sp.module.code] = {
-                canCreate: sp.canCreate,
-                canRead: sp.canRead,
-                canUpdate: sp.canUpdate,
-                canDelete: sp.canDelete,
-                canExport: sp.canExport,
-                canManageFiles: sp.canManageFiles,
-              };
-            } else {
-              permissions[sp.module.code] = {
-                canCreate: existing.canCreate || sp.canCreate,
-                canRead: existing.canRead || sp.canRead,
-                canUpdate: existing.canUpdate || sp.canUpdate,
-                canDelete: existing.canDelete || sp.canDelete,
-                canExport: existing.canExport || sp.canExport,
-                canManageFiles: existing.canManageFiles || sp.canManageFiles,
-              };
-            }
-          }
-        }
-      }
+      scopePermissionsList = activeAssignment.scopes.flatMap(
+        (s) => s.programScope.permissions || []
+      );
 
       // Backward compatibility resolution
       if (activeAssignment.role.level === 1) {
@@ -588,6 +533,114 @@ export class AuthService {
         resolvedDivisi = 'FORMAL';
       } else if (activeScopes.includes('DAIMI')) {
         resolvedDivisi = 'PESANTREN';
+      }
+    }
+
+    // Fallback when user has no UserAssignment or assigned ProgramScope has 0 configured permission rows
+    if (scopePermissionsList.length === 0 && resolvedScope !== 'WALI') {
+      const fallbackScopeCode =
+        resolvedDivisi === 'FORMAL'
+          ? 'MUADALAH'
+          : resolvedDivisi === 'PESANTREN'
+          ? 'DAIMI'
+          : 'ALL';
+      const fallbackScope = await this.prisma.programScope.findUnique({
+        where: { code: fallbackScopeCode },
+        include: {
+          permissions: {
+            include: { module: true },
+          },
+        },
+      });
+      if (fallbackScope) {
+        scopePermissionsList = fallbackScope.permissions || [];
+        if (activeScopes.length === 0) {
+          activeScopes = [fallbackScope.code];
+          isGlobalScope = fallbackScope.isGlobal || fallbackScope.code === 'ALL';
+        }
+      }
+    }
+
+    if (scopePermissionsList.length > 0) {
+      for (const sp of scopePermissionsList) {
+        if (sp.module?.code && sp.canRead) {
+          const existing = permissions[sp.module.code];
+          if (!existing) {
+            permissions[sp.module.code] = {
+              canCreate: sp.canCreate,
+              canRead: sp.canRead,
+              canUpdate: sp.canUpdate,
+              canDelete: sp.canDelete,
+              canExport: sp.canExport,
+              canManageFiles: sp.canManageFiles,
+            };
+          } else {
+            permissions[sp.module.code] = {
+              canCreate: existing.canCreate || sp.canCreate,
+              canRead: existing.canRead || sp.canRead,
+              canUpdate: existing.canUpdate || sp.canUpdate,
+              canDelete: existing.canDelete || sp.canDelete,
+              canExport: existing.canExport || sp.canExport,
+              canManageFiles: existing.canManageFiles || sp.canManageFiles,
+            };
+          }
+        }
+      }
+    } else if (isGlobalScope) {
+      // Emergency fallback only if DB has 0 ProgramScopePermission rows at all
+      const allModules = await this.prisma.systemModule.findMany();
+      for (const m of allModules) {
+        permissions[m.code] = {
+          canCreate: true,
+          canRead: true,
+          canUpdate: true,
+          canDelete: true,
+          canExport: true,
+          canManageFiles: true,
+        };
+      }
+    }
+
+    // Ensure SUPERADMIN can never lock themselves out of PENGATURAN_USERS
+    if (activeRole?.code === 'SUPERADMIN' || (resolvedScope === 'GLOBAL' && !activeRole)) {
+      permissions['PENGATURAN_USERS'] = {
+        canCreate: true,
+        canRead: true,
+        canUpdate: true,
+        canDelete: true,
+        canExport: true,
+        canManageFiles: true,
+      };
+    }
+
+    // Non-GLOBAL / Non-AUDITOR users must not receive Pusat-only PENGATURAN_* permissions
+    if (resolvedScope !== 'GLOBAL' && resolvedScope !== 'AUDITOR') {
+      const pusatSettingsModules = [
+        'PENGATURAN_USERS',
+        'PENGATURAN_SYNC',
+        'PENGATURAN_MODUL',
+        'PENGATURAN_AKADEMIK',
+        'PENGATURAN_PENGUMUMAN',
+        'PENGATURAN_KALENDER',
+        'PENGATURAN_KEAKTIFAN_MAPEL',
+        'PENGATURAN_FAQ',
+        'PENGATURAN_PPDB',
+      ];
+      for (const modCode of pusatSettingsModules) {
+        delete permissions[modCode];
+      }
+    }
+
+    // Read-only enforcement for AUDITOR and PENGAWAS in session permissions
+    if (resolvedScope === 'AUDITOR' || resolvedDivisi === 'PENGAWAS') {
+      for (const modCode of Object.keys(permissions)) {
+        permissions[modCode] = {
+          ...permissions[modCode],
+          canCreate: false,
+          canUpdate: false,
+          canDelete: false,
+          canManageFiles: false,
+        };
       }
     }
 

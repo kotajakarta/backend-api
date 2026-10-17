@@ -18,7 +18,7 @@ import {
 import { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AccessControlGuard } from '../../../common/guards/access-control.guard.js';
-import { AllowCookieAuth } from '../../../common/decorators/access-control.decorator.js';
+import { AllowCookieAuth, RequirePermission } from '../../../common/decorators/access-control.decorator.js';
 import { MinioService } from '../../../common/minio/minio.service.js';
 import { LjkService } from './ljk.service.js';
 import { ScanLjkDto } from './dto/scan-ljk.dto.js';
@@ -39,6 +39,7 @@ export class LjkController {
    * Endpoint upload scan gambar LJK untuk diproses OMR (Preview)
    */
   @Post('scan')
+  @RequirePermission('RAPOR_MUADALAH', 'create')
   @UseInterceptors(FileInterceptor('file'))
   async scanLjk(
     @UploadedFile() file: any,
@@ -60,6 +61,7 @@ export class LjkController {
    * Endpoint simpan hasil verifikasi / edit formulir LJK ke database
    */
   @Post('confirm')
+  @RequirePermission('RAPOR_MUADALAH', 'create')
   async confirmLjk(@Body() dto: ConfirmLjkDto, @Req() req: any) {
     return this.ljkService.confirmLjkResult(dto, req.user);
   }
@@ -68,6 +70,7 @@ export class LjkController {
    * Endpoint simpan hasil verifikasi LJK secara masal (Bulk Confirm)
    */
   @Post('confirm-bulk')
+  @RequirePermission('RAPOR_MUADALAH', 'create')
   async confirmBulkLjk(@Body() dto: ConfirmBulkLjkDto, @Req() req: any) {
     return this.ljkService.confirmBulkLjkResults(dto.items, req.user);
   }
@@ -119,6 +122,7 @@ export class LjkController {
    * Update hasil koreksi manual
    */
   @Put(':id')
+  @RequirePermission('RAPOR_MUADALAH', 'update')
   async updateLjkResult(
     @Param('id') id: string,
     @Body() dto: UpdateLjkDto,
@@ -131,6 +135,7 @@ export class LjkController {
    * Hapus riwayat koreksi LJK
    */
   @Delete(':id')
+  @RequirePermission('RAPOR_MUADALAH', 'delete')
   async deleteLjkResult(@Param('id') id: string, @Req() req: any) {
     return this.ljkService.deleteLjkResult(id, req.user);
   }

@@ -15,7 +15,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { AccessControlGuard } from '../../../common/guards/access-control.guard.js';
-import { RequireScope } from '../../../common/decorators/access-control.decorator.js';
+import { RequireScope, RequirePermission } from '../../../common/decorators/access-control.decorator.js';
 import { EmisService } from './emis.service.js';
 import { VervalService } from './verval.service.js';
 
@@ -95,6 +95,7 @@ export class EmisController {
    */
   @Post('fetch-list')
   @RequireScope('GLOBAL')
+  @RequirePermission('EMIS_VERVAL', 'create')
   @HttpCode(HttpStatus.OK)
   async fetchEmisList(@Body() dto: FetchEmisListDto) {
     const students = await this.emisService.fetchStudentList(dto.token);
@@ -110,6 +111,7 @@ export class EmisController {
    */
   @Post('fetch-details')
   @RequireScope('GLOBAL')
+  @RequirePermission('EMIS_VERVAL', 'create')
   @HttpCode(HttpStatus.OK)
   async fetchEmisDetails(@Body() dto: FetchEmisDetailsDto) {
     const details = await this.emisService.fetchStudentDetails(
@@ -129,6 +131,7 @@ export class EmisController {
    */
   @Post('verval/fetch-daftar')
   @RequireScope('GLOBAL')
+  @RequirePermission('EMIS_VERVAL', 'create')
   @HttpCode(HttpStatus.OK)
   async fetchVervalDaftar(@Body() dto: FetchVervalDto) {
     const students = await this.vervalService.fetchDaftarSiswa(dto.cookie, dto.limit || 8000);
@@ -144,6 +147,7 @@ export class EmisController {
    */
   @Post('verval/fetch-residu')
   @RequireScope('GLOBAL')
+  @RequirePermission('EMIS_VERVAL', 'create')
   @HttpCode(HttpStatus.OK)
   async fetchVervalResidu(@Body() dto: FetchVervalDto) {
     const residu = await this.vervalService.fetchResiduSiswa(dto.cookie, dto.limit || 1000);
@@ -161,6 +165,7 @@ export class EmisController {
    */
   @Post('reconcile')
   @RequireScope('GLOBAL')
+  @RequirePermission('EMIS_VERVAL', 'update')
   @HttpCode(HttpStatus.OK)
   async reconcileData(@Body() dto: ReconcileDto, @Req() req: any) {
     const result = await this.emisService.reconcileWithDatabase({
@@ -258,6 +263,7 @@ export class EmisController {
    */
   @Delete('clear')
   @RequireScope('GLOBAL')
+  @RequirePermission('EMIS_VERVAL', 'delete')
   @HttpCode(HttpStatus.OK)
   async clearReconcileData(@Body() body: any, @Query('confirmationText') queryText?: string) {
     const text = (body?.confirmationText || queryText || '').trim();
@@ -274,6 +280,7 @@ export class EmisController {
 
   @Post('clear')
   @RequireScope('GLOBAL')
+  @RequirePermission('EMIS_VERVAL', 'delete')
   @HttpCode(HttpStatus.OK)
   async clearReconcileDataPost(@Body() body: any, @Query('confirmationText') queryText?: string) {
     return this.clearReconcileData(body, queryText);

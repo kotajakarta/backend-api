@@ -1,7 +1,7 @@
 import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards, Request, Inject } from '@nestjs/common';
 import { AbsensiService } from './absensi.service.js';
 import { AccessControlGuard } from '../../common/guards/access-control.guard.js';
-import { RequireScope } from '../../common/decorators/access-control.decorator.js';
+import { RequireScope, RequirePermission } from '../../common/decorators/access-control.decorator.js';
 
 @Controller('absensi')
 export class AbsensiController {
@@ -26,6 +26,7 @@ export class AbsensiController {
   @Post('programs/bulk-generate')
   @UseGuards(AccessControlGuard)
   @RequireScope('WILAYAH')
+  @RequirePermission('SETTING_ABSENSI', 'create')
   generateProgramsBulk(@Request() req: any, @Body() body: { namePrefix: string; dayOfWeek?: number; daysOfWeek?: number[]; startMonth: string; endMonth: string }) {
     return this.absensiService.generateProgramsBulk(body, req.user);
   }
@@ -33,6 +34,7 @@ export class AbsensiController {
   @Post('programs')
   @UseGuards(AccessControlGuard)
   @RequireScope('WILAYAH')
+  @RequirePermission('SETTING_ABSENSI', 'create')
   createProgram(@Request() req: any, @Body() data: any) {
     return this.absensiService.createProgram(data, req.user);
   }
@@ -40,6 +42,7 @@ export class AbsensiController {
   @Put('programs/:id')
   @UseGuards(AccessControlGuard)
   @RequireScope('WILAYAH')
+  @RequirePermission('SETTING_ABSENSI', 'update')
   updateProgram(@Request() req: any, @Param('id') id: string, @Body() data: any) {
     return this.absensiService.updateProgram(id, data, req.user);
   }
@@ -47,6 +50,7 @@ export class AbsensiController {
   @Delete('programs/all')
   @UseGuards(AccessControlGuard)
   @RequireScope('WILAYAH')
+  @RequirePermission('SETTING_ABSENSI', 'delete')
   deleteAllPrograms(@Request() req: any) {
     return this.absensiService.deleteAllPrograms(req.user);
   }
@@ -54,6 +58,7 @@ export class AbsensiController {
   @Delete('programs/:id')
   @UseGuards(AccessControlGuard)
   @RequireScope('WILAYAH')
+  @RequirePermission('SETTING_ABSENSI', 'delete')
   deleteProgram(@Request() req: any, @Param('id') id: string) {
     return this.absensiService.deleteProgram(id, req.user);
   }
@@ -105,6 +110,7 @@ export class AbsensiController {
 
   @Post('kehadiran/bulk')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('ABSENSI_SISWA', 'update')
   saveKehadiranBulk(@Body() body: { programId: string; cabangId?: string; logs: any[] }, @Request() req: any) {
     const cabangId = ['CABANG', 'WALI_KELAS', 'GURU'].includes(req.user?.scope) ? req.user.cabangId : (body.cabangId || req.user?.cabangId);
     return this.absensiService.saveKehadiranBulk(body.programId, cabangId, body.logs, req.user);
@@ -131,6 +137,7 @@ export class AbsensiController {
 
   @Post('kehadiran-guru/bulk')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('ABSENSI_GURU', 'update')
   saveKehadiranGuruBulk(@Body() body: { programId: string; cabangId?: string; logs: any[] }, @Request() req: any) {
     const cabangId = ['CABANG', 'WALI_KELAS', 'GURU'].includes(req.user?.scope) ? req.user.cabangId : (body.cabangId || req.user?.cabangId);
     return this.absensiService.saveKehadiranGuruBulk(body.programId, cabangId, body.logs, req.user);

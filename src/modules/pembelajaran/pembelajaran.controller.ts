@@ -1,7 +1,7 @@
 import { Controller, Get, Post, Delete, Body, Param, Query, UseGuards, Request, Inject, BadRequestException } from '@nestjs/common';
 import { PembelajaranService } from './pembelajaran.service.js';
 import { AccessControlGuard } from '../../common/guards/access-control.guard.js';
-import { RequireDivisi, RequireScope } from '../../common/decorators/access-control.decorator.js';
+import { RequireDivisi, RequireScope, RequirePermission } from '../../common/decorators/access-control.decorator.js';
 import { SilabusSummaryQueryDto } from './dto/silabus-summary-query.dto.js';
 
 @Controller('pembelajaran')
@@ -36,6 +36,7 @@ export class PembelajaranController {
   @Get('silabus/export')
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
+  @RequirePermission('PEMBELAJARAN', 'export')
   getAllSilabusForExport() {
     return this.pembelajaranService.getAllSilabusForExport();
   }
@@ -43,6 +44,7 @@ export class PembelajaranController {
   @Post('silabus/bulk')
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
+  @RequirePermission('PEMBELAJARAN', 'update')
   saveSilabusBulk(@Body() data: any) {
     return this.pembelajaranService.saveSilabusBulk(data);
   }
@@ -50,6 +52,7 @@ export class PembelajaranController {
   @Delete('silabus/:id')
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
+  @RequirePermission('PEMBELAJARAN', 'delete')
   deleteSilabus(@Param('id') id: string) {
     return this.pembelajaranService.deleteSilabus(id);
   }
@@ -70,6 +73,7 @@ export class PembelajaranController {
 
   @Post('pelaksanaan/daily-bulk')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('PEMBELAJARAN', 'update')
   saveDailyPelaksanaanBulk(@Body() body: { cabangId?: string; tanggal: string; logs: any[] }, @Request() req: any) {
     return this.pembelajaranService.bulkSaveDailyPelaksanaan(req.user, body);
   }
@@ -89,12 +93,14 @@ export class PembelajaranController {
 
   @Post('pelaksanaan/bulk')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('PEMBELAJARAN', 'update')
   savePelaksanaanBulk(@Body() body: { kelasId: string; logs: any[] }, @Request() req: any) {
     return this.pembelajaranService.savePelaksanaanBulk(body.kelasId, body.logs, req.user?.id);
   }
 
   @Post('pelaksanaan/libur')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('PEMBELAJARAN', 'update')
   setLibur(@Body() body: { kelasId: string; mataPelajaranId: string; tanggal: string }, @Request() req: any) {
     if (!body.kelasId || !body.mataPelajaranId || !body.tanggal) {
       throw new BadRequestException('kelasId, mataPelajaranId, dan tanggal wajib diisi');
@@ -104,6 +110,7 @@ export class PembelajaranController {
 
   @Post('pelaksanaan/libur/clear')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('PEMBELAJARAN', 'update')
   clearLibur(@Body() body: { kelasId: string; mataPelajaranId: string; tanggal: string }) {
     if (!body.kelasId || !body.mataPelajaranId || !body.tanggal) {
       throw new BadRequestException('kelasId, mataPelajaranId, dan tanggal wajib diisi');
@@ -128,12 +135,14 @@ export class PembelajaranController {
 
   @Post('absensi-mapel/bulk')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('PEMBELAJARAN', 'update')
   saveAbsensiMapelBulk(@Body() body: { kelasId: string; silabusId: string; tanggal: string; logs: any[] }) {
     return this.pembelajaranService.saveAbsensiMapelBulk(body.kelasId, body.silabusId, body.tanggal, body.logs);
   }
 
   @Delete('absensi-mapel')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('PEMBELAJARAN', 'delete')
   deleteAbsensiMapel(
     @Query('kelasId') kelasId: string,
     @Query('silabusId') silabusId?: string,
@@ -235,6 +244,7 @@ export class PembelajaranController {
   @Post('rekap/sync')
   @UseGuards(AccessControlGuard)
   @RequireScope('CABANG')
+  @RequirePermission('PEMBELAJARAN', 'update')
   syncRekap(@Body() body: { tahunAjaran?: string; semester?: string; mode?: any; periodeKey?: string }) {
     return this.pembelajaranService.syncRekap(body?.tahunAjaran, body?.semester, body?.mode, body?.periodeKey);
   }

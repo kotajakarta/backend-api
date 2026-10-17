@@ -1,6 +1,6 @@
 import { Controller, Get, Post, Body, Param, UseGuards, Request, Inject } from '@nestjs/common';
 import { AccessControlGuard } from '../../common/guards/access-control.guard.js';
-import { RequireScope } from '../../common/decorators/access-control.decorator.js';
+import { RequireScope, RequirePermission } from '../../common/decorators/access-control.decorator.js';
 import { PortalService } from './portal.service.js';
 import { ApprovePermohonanIzinDto, RejectPermohonanIzinDto } from './dto/approve-reject-permohonan-izin.dto.js';
 
@@ -21,11 +21,13 @@ export class PermohonanIzinAdminController {
   }
 
   @Post(':id/approve')
+  @RequirePermission('PERMOHONAN_IZIN', 'update')
   approve(@Request() req: any, @Param('id') id: string, @Body() dto: ApprovePermohonanIzinDto) {
     return this.portalService.approvePermohonanIzin(id, req.user, dto.catatanAdmin);
   }
 
   @Post(':id/reject')
+  @RequirePermission('PERMOHONAN_IZIN', 'update')
   reject(@Request() req: any, @Param('id') id: string, @Body() dto: RejectPermohonanIzinDto) {
     return this.portalService.rejectPermohonanIzin(id, req.user, dto.catatanAdmin);
   }

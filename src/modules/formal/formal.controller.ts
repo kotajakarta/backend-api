@@ -6,7 +6,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import * as path from 'path';
 import * as fs from 'fs';
-import { RequireDivisi, RequireScope, AllowCookieAuth } from '../../common/decorators/access-control.decorator.js';
+import { RequireDivisi, RequireScope, AllowCookieAuth, RequirePermission } from '../../common/decorators/access-control.decorator.js';
 
 @Controller('formal')
 @RequireDivisi('FORMAL')
@@ -24,6 +24,7 @@ export class FormalController {
 
   @Post('kelas/import')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('ROMBEL_KELAS', 'create')
   importKelas(@Request() req: any, @Body() data: any[]) {
     return this.formalService.importKelas(req.user, data);
   }
@@ -37,6 +38,7 @@ export class FormalController {
   @Post('kelas/permohonan')
   @UseGuards(AccessControlGuard)
   @RequireScope('WILAYAH')
+  @RequirePermission('ROMBEL_KELAS', 'create')
   ajukanKelas(@Request() req: any, @Body() data: any) {
     return this.formalService.ajukanKelas(data, req.user);
   }
@@ -44,6 +46,7 @@ export class FormalController {
   @Post('kelas/permohonan/:id/approve')
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
+  @RequirePermission('ROMBEL_KELAS', 'update')
   approveKelas(@Request() req: any, @Param('id') id: string, @Body() body: { kodeKelasResmi: string; catatanAdmin?: string }) {
     return this.formalService.approveKelasWithKode(id, body.kodeKelasResmi, body.catatanAdmin, req.user);
   }
@@ -51,6 +54,7 @@ export class FormalController {
   @Post('kelas/permohonan/:id/reject')
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
+  @RequirePermission('ROMBEL_KELAS', 'update')
   rejectKelas(@Request() req: any, @Param('id') id: string, @Body() body: { catatanAdmin?: string }) {
     return this.formalService.rejectKelas(id, body.catatanAdmin, req.user);
   }
@@ -58,6 +62,7 @@ export class FormalController {
   @Post('kelas')
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
+  @RequirePermission('ROMBEL_KELAS', 'create')
   createKelas(@Request() req: any, @Body() data: { 
     name: string, 
     tingkat?: string, 
@@ -79,6 +84,7 @@ export class FormalController {
 
   @Put('kelas/:id')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('ROMBEL_KELAS', 'update')
   updateKelas(@Request() req: any, @Param('id') id: string, @Body() data: { 
     name: string, 
     tingkat?: string, 
@@ -99,12 +105,14 @@ export class FormalController {
 
   @Patch('kelas/:id/status')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('ROMBEL_KELAS', 'update')
   toggleKelasStatus(@Request() req: any, @Param('id') id: string, @Body() data: { isActive: boolean }) {
     return this.formalService.toggleKelasStatus(id, data.isActive, req.user);
   }
 
   @Delete('kelas/all')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('ROMBEL_KELAS', 'delete')
   deleteAllKelas(@Request() req: any) {
     return this.formalService.deleteAllKelas(req.user);
   }
@@ -117,6 +125,7 @@ export class FormalController {
 
   @Post('kelas/:id/students')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('ROMBEL_KELAS', 'update')
   addStudentToKelas(@Request() req: any, @Param('id') id: string, @Body() body: { studentId?: string; studentIds?: string[] }) {
     const studentIds = body.studentIds ?? (body.studentId ? [body.studentId] : []);
     return this.formalService.addStudentsToKelas(id, studentIds, req.user);
@@ -124,12 +133,14 @@ export class FormalController {
 
   @Delete('kelas/:id/students/:studentId')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('ROMBEL_KELAS', 'update')
   removeStudentFromKelas(@Request() req: any, @Param('id') id: string, @Param('studentId') studentId: string) {
     return this.formalService.removeStudentFromKelas(id, studentId, req.user);
   }
 
   @Delete('kelas/:id')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('ROMBEL_KELAS', 'delete')
   deleteKelas(@Request() req: any, @Param('id') id: string) {
     return this.formalService.deleteKelas(id, req.user);
   }
@@ -142,6 +153,7 @@ export class FormalController {
 
   @Put('siswa/:id')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('SANTRI_MUADALAH', 'update')
   updateSiswaFormal(@Request() req: any, @Param('id') id: string, @Body() data: { nis?: string, nisn?: string, kelasId?: string, isVerval?: boolean }) {
     return this.formalService.updateSiswaFormal(id, data, req.user);
   }
@@ -156,18 +168,21 @@ export class FormalController {
 
   @Post('mapel')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('MATA_PELAJARAN', 'create')
   createMapel(@Request() req: any, @Body() data: { kodeMapel: string, name: string, grupMapel: string, isActive?: boolean }) {
     return this.formalService.createMapel(data, req.user);
   }
 
   @Put('mapel/:id')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('MATA_PELAJARAN', 'update')
   updateMapel(@Request() req: any, @Param('id') id: string, @Body() data: { kodeMapel?: string, name?: string, grupMapel?: string, isActive?: boolean, aktifPembelajaran?: boolean }) {
     return this.formalService.updateMapel(id, data, req.user);
   }
 
   @Delete('mapel/:id')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('MATA_PELAJARAN', 'delete')
   deleteMapel(@Request() req: any, @Param('id') id: string) {
     return this.formalService.deleteMapel(id, req.user);
   }
@@ -182,6 +197,7 @@ export class FormalController {
 
   @Post('mapel-grup/toggle')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('PENGATURAN_KEAKTIFAN_MAPEL', 'update')
   toggleKeaktifanMapelGrup(@Request() req: any, @Body() data: { mataPelajaranId: string, grupDaimiId?: string, jenisGrupName?: string, isActive: boolean }) {
     return this.formalService.toggleKeaktifanMapelGrup(data, req.user);
   }
@@ -196,18 +212,21 @@ export class FormalController {
 
   @Post('riwayat-kelas')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('ROMBEL_KELAS', 'create')
   createRiwayatKelas(@Request() req: any, @Body() data: { studentId: string, kelasId: string, tahunAjaran: string, semester: string, statusAkhir?: string, waliKelasId?: string, catatan?: string }) {
     return this.formalService.createRiwayatKelas(data, req.user);
   }
 
   @Put('riwayat-kelas/:id')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('ROMBEL_KELAS', 'update')
   updateRiwayatKelas(@Request() req: any, @Param('id') id: string, @Body() data: { kelasId?: string, tahunAjaran?: string, semester?: string, statusAkhir?: string, waliKelasId?: string, catatan?: string }) {
     return this.formalService.updateRiwayatKelas(id, data, req.user);
   }
 
   @Delete('riwayat-kelas/:id')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('ROMBEL_KELAS', 'delete')
   deleteRiwayatKelas(@Request() req: any, @Param('id') id: string) {
     return this.formalService.deleteRiwayatKelas(id, req.user);
   }
@@ -222,12 +241,14 @@ export class FormalController {
 
   @Post('kelas/naik-kelas-massal')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('ROMBEL_KELAS', 'update')
   prosesKenaikanKelasMassal(@Request() req: any, @Body() data: any) {
     return this.formalService.prosesKenaikanKelasMassal(data, req.user);
   }
 
   @Post('kelas/naik-kelas-bulk')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('ROMBEL_KELAS', 'update')
   prosesKenaikanBulk(@Request() req: any, @Body() data: any) {
     return this.formalService.prosesKenaikanBulk(data, req.user);
   }
@@ -255,12 +276,14 @@ export class FormalController {
 
   @Post('guru-mapel-kelas')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('PENUGASAN_GURU', 'create')
   createGuruMapelKelas(@Request() req: any, @Body() data: { staffId: string, mataPelajaranId: string, kelasId: string }) {
     return this.formalService.createGuruMapelKelas(req.user, data);
   }
 
   @Delete('guru-mapel-kelas/:id')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('PENUGASAN_GURU', 'delete')
   deleteGuruMapelKelas(@Request() req: any, @Param('id') id: string) {
     return this.formalService.deleteGuruMapelKelas(req.user, id);
   }
@@ -273,6 +296,7 @@ export class FormalController {
 
   @Post('muadalah/upload')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('LEMBAGA_MUADALAH', 'manageFiles')
   @UseInterceptors(FileInterceptor('file'))
   async uploadFile(@UploadedFile() file: any) {
     if (!file) throw new BadRequestException('File is required');
@@ -350,24 +374,28 @@ export class FormalController {
 
   @Post('muadalah')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('LEMBAGA_MUADALAH', 'create')
   createLembagaMuadalah(@Request() req: any, @Body() data: any) {
     return this.formalService.createLembagaMuadalah(data, req.user);
   }
 
   @Put('muadalah/:id')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('LEMBAGA_MUADALAH', 'update')
   updateLembagaMuadalah(@Request() req: any, @Param('id') id: string, @Body() data: any) {
     return this.formalService.updateLembagaMuadalah(id, data, req.user);
   }
 
   @Patch('muadalah/:id/status')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('LEMBAGA_MUADALAH', 'update')
   toggleLembagaMuadalahStatus(@Request() req: any, @Param('id') id: string, @Body() data: { isActive: boolean }) {
     return this.formalService.toggleLembagaMuadalahStatus(id, data.isActive, req.user);
   }
 
   @Delete('muadalah/:id')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('LEMBAGA_MUADALAH', 'delete')
   deleteLembagaMuadalah(@Request() req: any, @Param('id') id: string) {
     return this.formalService.deleteLembagaMuadalah(id, req.user);
   }
@@ -392,6 +420,7 @@ export class FormalController {
 
   @Post('erapor/nilai/batch')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('RAPOR_MUADALAH', 'update')
   saveERaporNilaiBatch(@Request() req: any, @Body() data: any) {
     return this.formalService.saveERaporNilaiBatch(data, req.user);
   }
@@ -400,6 +429,7 @@ export class FormalController {
   // backfill nilai riwayat/semester lampau dari tab Riwayat Nilai di profil siswa)
   @Post('erapor/nilai/student-period')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('RAPOR_MUADALAH', 'update')
   saveNilaiForStudentPeriod(@Request() req: any, @Body() data: any) {
     return this.formalService.saveNilaiForStudentPeriod(data, req.user);
   }
@@ -407,6 +437,7 @@ export class FormalController {
   // Import massal nilai riwayat (backfill lintas banyak siswa sekaligus) dari file Excel
   @Post('erapor/nilai/riwayat-import')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('RAPOR_MUADALAH', 'create')
   importRiwayatNilai(@Request() req: any, @Body() data: any[]) {
     return this.formalService.importRiwayatNilai(data, req.user);
   }
@@ -417,6 +448,7 @@ export class FormalController {
   @Post('erapor/nilai/riwayat-import/template')
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
+  @RequirePermission('RAPOR_MUADALAH', 'manageFiles')
   @UseInterceptors(FileInterceptor('file'))
   async uploadRiwayatNilaiTemplate(@UploadedFile() file: any) {
     if (!file) throw new BadRequestException('File is required');
@@ -486,6 +518,7 @@ export class FormalController {
 
   @Post('erapor/presensi-catatan/batch')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('RAPOR_MUADALAH', 'update')
   saveERaporPresensiCatatanBatch(@Request() req: any, @Body() data: any) {
     return this.formalService.saveERaporPresensiCatatanBatch(data, req.user);
   }
@@ -518,6 +551,7 @@ export class FormalController {
 
   @Post('erapor/hafalan')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('RAPOR_MUADALAH', 'update')
   saveHafalan(@Request() req: any, @Body() data: any) {
     return this.formalService.saveHafalan(data, req.user);
   }
@@ -548,6 +582,7 @@ export class FormalController {
 
   @Post('erapor/tandai-cetak')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('RAPOR_MUADALAH', 'update')
   toggleSudahCetak(@Request() req: any, @Body() data: any) {
     return this.formalService.toggleSudahCetak(data, req.user);
   }

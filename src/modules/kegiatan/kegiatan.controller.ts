@@ -3,7 +3,7 @@ import { FilesInterceptor, AnyFilesInterceptor } from '@nestjs/platform-express'
 import { KegiatanService } from './kegiatan.service.js';
 import { MinioService } from '../../common/minio/minio.service.js';
 import { AccessControlGuard } from '../../common/guards/access-control.guard.js';
-import { AllowCookieAuth, RequireScope } from '../../common/decorators/access-control.decorator.js';
+import { AllowCookieAuth, RequireScope, RequirePermission } from '../../common/decorators/access-control.decorator.js';
 import { Response } from 'express';
 import multer from 'multer';
 import * as path from 'path';
@@ -61,6 +61,7 @@ export class KegiatanController {
 
   @Post('jenis')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('BAP_TEMPLATES', 'create')
   async createJenis(@Request() req: any, @Body() body: any) {
     if (req.user.scope !== 'GLOBAL') {
       throw new ForbiddenException('Hanya admin Pusat (GLOBAL) yang bisa mengelola jenis kegiatan.');
@@ -70,6 +71,7 @@ export class KegiatanController {
 
   @Put('jenis/:id')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('BAP_TEMPLATES', 'update')
   async updateJenis(@Param('id') id: string, @Request() req: any, @Body() body: any) {
     if (req.user.scope !== 'GLOBAL') {
       throw new ForbiddenException('Hanya admin Pusat (GLOBAL) yang bisa mengelola jenis kegiatan.');
@@ -79,6 +81,7 @@ export class KegiatanController {
 
   @Delete('jenis/:id')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('BAP_TEMPLATES', 'delete')
   async deleteJenis(@Param('id') id: string, @Request() req: any) {
     if (req.user.scope !== 'GLOBAL') {
       throw new ForbiddenException('Hanya admin Pusat (GLOBAL) yang bisa mengelola jenis kegiatan.');
@@ -97,6 +100,7 @@ export class KegiatanController {
 
   @Post('templates')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('BAP_TEMPLATES', 'create')
   @UseInterceptors(FilesInterceptor('files', 10, uploadOptions))
   async createTemplate(
     @Request() req: any,
@@ -111,6 +115,7 @@ export class KegiatanController {
 
   @Put('templates/:id')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('BAP_TEMPLATES', 'update')
   @UseInterceptors(FilesInterceptor('files', 10, uploadOptions))
   async updateTemplate(
     @Param('id') id: string,
@@ -126,6 +131,7 @@ export class KegiatanController {
 
   @Delete('templates/:id')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('BAP_TEMPLATES', 'delete')
   async deleteTemplate(@Param('id') id: string, @Request() req: any) {
     if (req.user.scope !== 'GLOBAL') {
       throw new ForbiddenException('Hanya admin Pusat (GLOBAL) yang bisa mengelola template kegiatan.');
@@ -135,6 +141,7 @@ export class KegiatanController {
 
   @Delete('templates/dokumen/:id')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('BAP_TEMPLATES', 'delete')
   async deleteTemplateDokumen(@Param('id') id: string, @Request() req: any) {
     if (req.user.scope !== 'GLOBAL') {
       throw new ForbiddenException('Hanya admin Pusat (GLOBAL) yang bisa mengelola template kegiatan.');
@@ -147,6 +154,7 @@ export class KegiatanController {
 
   @Post()
   @UseGuards(AccessControlGuard)
+  @RequirePermission('BAP_KEGIATAN', 'create')
   @UseInterceptors(AnyFilesInterceptor(uploadOptions))
   async create(
     @Request() req: any,
@@ -164,12 +172,14 @@ export class KegiatanController {
 
   @Post('tidak-bisa-bap')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('BAP_KEGIATAN', 'create')
   async markTidakBisaBap(@Request() req: any, @Body() body: { templateId: string; alasan: string; cabangId?: string }) {
     return this.kegiatanService.markTidakBisaBap(body, req.user);
   }
 
   @Post(':id/confirm')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('BAP_KEGIATAN', 'update')
   async confirmKegiatan(@Param('id') id: string, @Request() req: any) {
     if (req.user.scope !== 'GLOBAL') {
       throw new ForbiddenException('Only Pusat (GLOBAL) can confirm Kegiatan BAP receipt');
@@ -179,6 +189,7 @@ export class KegiatanController {
 
   @Post(':id/unconfirm')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('BAP_KEGIATAN', 'update')
   async unconfirmKegiatan(@Param('id') id: string, @Request() req: any) {
     if (req.user.scope !== 'GLOBAL') {
       throw new ForbiddenException('Hanya Admin Pusat (GLOBAL) yang dapat membatalkan konfirmasi BAP.');
@@ -195,6 +206,7 @@ export class KegiatanController {
   @Post('stats/sync')
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
+  @RequirePermission('BAP_KEGIATAN', 'update')
   async syncStats(@Query('templateId') templateId?: string) {
     return this.kegiatanService.syncRekap(templateId);
   }
@@ -207,6 +219,7 @@ export class KegiatanController {
 
   @Put(':id')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('BAP_KEGIATAN', 'update')
   @UseInterceptors(AnyFilesInterceptor(uploadOptions))
   async update(
     @Param('id') id: string,
@@ -219,12 +232,14 @@ export class KegiatanController {
 
   @Delete('dokumen/:id')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('BAP_KEGIATAN', 'manageFiles')
   async removeDokumen(@Param('id') id: string, @Request() req: any) {
     return this.kegiatanService.removeKegiatanDokumen(id, req.user);
   }
 
   @Delete(':id')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('BAP_KEGIATAN', 'delete')
   async remove(@Param('id') id: string, @Request() req: any) {
     return this.kegiatanService.remove(id, req.user);
   }

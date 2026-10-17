@@ -22,7 +22,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response as ExpressResponse } from 'express';
 import { AccessControlGuard } from '../../common/guards/access-control.guard.js';
-import { RequireDivisi, RequireScope } from '../../common/decorators/access-control.decorator.js';
+import { RequireDivisi, RequireScope, RequirePermission } from '../../common/decorators/access-control.decorator.js';
 import { PemesananBukuService } from './pemesanan-buku.service.js';
 import { PemesananBukuSesiService } from './pemesanan-buku-sesi.service.js';
 import { CreateSesiDto, SesiBodyDto, UpdateSesiDto } from './dto/sesi.dto.js';
@@ -74,18 +74,21 @@ export class PemesananBukuController {
 
   @Post('sesi')
   @RequireScope('GLOBAL')
+  @RequirePermission('PEMESANAN_BUKU', 'create')
   createSesi(@Body() dto: CreateSesiDto) {
     return this.sesiService.createSesi(dto);
   }
 
   @Put('sesi/:id')
   @RequireScope('GLOBAL')
+  @RequirePermission('PEMESANAN_BUKU', 'update')
   updateSesi(@Param('id') id: string, @Body() dto: UpdateSesiDto) {
     return this.sesiService.updateSesi(id, dto);
   }
 
   @Delete('sesi/:id')
   @RequireScope('GLOBAL')
+  @RequirePermission('PEMESANAN_BUKU', 'delete')
   deleteSesi(@Param('id') id: string) {
     return this.sesiService.deleteSesi(id);
   }
@@ -97,11 +100,13 @@ export class PemesananBukuController {
   }
 
   @Post('cabang/draft')
+  @RequirePermission('PEMESANAN_BUKU', 'update')
   draftCabang(@Request() req: any, @Body() body: SesiBodyDto) {
     return this.service.simpanDraftCabang(req.user, body.sesiId);
   }
 
   @Post('cabang/submit')
+  @RequirePermission('PEMESANAN_BUKU', 'create')
   submitCabang(@Request() req: any, @Body() body: SesiBodyDto) {
     return this.service.submitCabang(req.user, body.sesiId);
   }
@@ -135,6 +140,7 @@ export class PemesananBukuController {
   }
 
   @Post('wilayah/ttd')
+  @RequirePermission('PEMESANAN_BUKU', 'update')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_TTD_BYTES } }))
   @UseFilters(UkuranBerkasFilter)
   uploadTtd(@Request() req: any, @UploadedFile() file: Express.Multer.File | undefined, @Body('sesiId') sesiId: string) {
@@ -153,11 +159,13 @@ export class PemesananBukuController {
   }
 
   @Post('wilayah/draft')
+  @RequirePermission('PEMESANAN_BUKU', 'update')
   draftWilayah(@Request() req: any, @Body() body: SesiBodyDto) {
     return this.service.simpanDraftWilayah(req.user, body.sesiId);
   }
 
   @Post('wilayah/submit')
+  @RequirePermission('PEMESANAN_BUKU', 'create')
   submitWilayah(@Request() req: any, @Body() body: SesiBodyDto) {
     return this.service.submitWilayah(req.user, body.sesiId);
   }
@@ -182,12 +190,14 @@ export class PemesananBukuController {
 
   @Post('admin/unlock-cabang/:id')
   @RequireScope('GLOBAL')
+  @RequirePermission('PEMESANAN_BUKU', 'update')
   unlockCabang(@Param('id') id: string) {
     return this.service.unlockCabang(id);
   }
 
   @Post('admin/unlock-wilayah/:id')
   @RequireScope('GLOBAL')
+  @RequirePermission('PEMESANAN_BUKU', 'update')
   unlockWilayah(@Param('id') id: string) {
     return this.service.unlockWilayah(id);
   }

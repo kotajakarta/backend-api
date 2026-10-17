@@ -17,7 +17,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { AccessControlGuard } from '../../common/guards/access-control.guard.js';
-import { AllowCookieAuth } from '../../common/decorators/access-control.decorator.js';
+import { AllowCookieAuth, RequirePermission } from '../../common/decorators/access-control.decorator.js';
 import { BankSoalService } from './services/bank-soal.service.js';
 import { DocxExportService } from './services/docx-export.service.js';
 import { CreateQuestionBankDto } from './dto/create-question-bank.dto.js';
@@ -61,6 +61,7 @@ export class BankSoalController {
   }
 
   @Post('upload-image')
+  @RequirePermission('BANK_SOAL', 'create')
   @UseInterceptors(FileInterceptor('image', { limits: { fileSize: 10 * 1024 * 1024 } }))
   async uploadQuestionImage(@Req() req: any, @UploadedFile() file: any) {
     return this.bankService.uploadQuestionImage(file, req.user);
@@ -79,11 +80,13 @@ export class BankSoalController {
   }
 
   @Post('projects')
+  @RequirePermission('BANK_SOAL', 'create')
   async createProject(@Req() req: any, @Body() dto: CreateProjectDto) {
     return this.bankService.createProject(dto, req.user);
   }
 
   @Put('projects/:id')
+  @RequirePermission('BANK_SOAL', 'update')
   async updateProject(
     @Req() req: any,
     @Param('id') id: string,
@@ -93,6 +96,7 @@ export class BankSoalController {
   }
 
   @Post('projects/:id/assignments')
+  @RequirePermission('BANK_SOAL', 'create')
   async addAssignmentToProject(
     @Req() req: any,
     @Param('id') id: string,
@@ -102,6 +106,7 @@ export class BankSoalController {
   }
 
   @Delete('projects/:id')
+  @RequirePermission('BANK_SOAL', 'delete')
   async deleteProject(@Req() req: any, @Param('id') id: string) {
     return this.bankService.deleteProject(id, req.user);
   }
@@ -121,6 +126,7 @@ export class BankSoalController {
   }
 
   @Put('assignments/:id/delegate')
+  @RequirePermission('BANK_SOAL', 'update')
   async delegateAssignment(
     @Req() req: any,
     @Param('id') id: string,
@@ -130,6 +136,7 @@ export class BankSoalController {
   }
 
   @Put('assignments/:id')
+  @RequirePermission('BANK_SOAL', 'update')
   async updateAssignment(
     @Req() req: any,
     @Param('id') id: string,
@@ -139,11 +146,13 @@ export class BankSoalController {
   }
 
   @Delete('assignments/:id')
+  @RequirePermission('BANK_SOAL', 'delete')
   async deleteAssignment(@Req() req: any, @Param('id') id: string) {
     return this.bankService.deleteAssignment(id, req.user);
   }
 
   @Post('assignments/:id/review')
+  @RequirePermission('BANK_SOAL', 'update')
   async reviewAssignment(
     @Req() req: any,
     @Param('id') id: string,
@@ -180,6 +189,7 @@ export class BankSoalController {
   }
 
   @Post()
+  @RequirePermission('BANK_SOAL', 'create')
   async createQuestionBank(
     @Req() req: any,
     @Body() dto: CreateQuestionBankDto & { assignmentId?: string },
@@ -191,6 +201,7 @@ export class BankSoalController {
 
   @Get(':id/export-docx')
   @AllowCookieAuth()
+  @RequirePermission('BANK_SOAL', 'export')
   async exportDocx(
     @Req() req: any,
     @Param('id') id: string,
@@ -212,11 +223,13 @@ export class BankSoalController {
   }
 
   @Post(':id/duplicate')
+  @RequirePermission('BANK_SOAL', 'create')
   async duplicateQuestionBank(@Req() req: any, @Param('id') id: string) {
     return this.bankService.duplicateQuestionBank(id, req.user);
   }
 
   @Post(':id/reorder')
+  @RequirePermission('BANK_SOAL', 'update')
   async reorderQuestions(
     @Req() req: any,
     @Param('id') bankId: string,
@@ -226,6 +239,7 @@ export class BankSoalController {
   }
 
   @Post(':id/questions')
+  @RequirePermission('BANK_SOAL', 'create')
   async createQuestionItem(
     @Req() req: any,
     @Param('id') bankId: string,
@@ -235,6 +249,7 @@ export class BankSoalController {
   }
 
   @Post(':id/questions/batch')
+  @RequirePermission('BANK_SOAL', 'create')
   async createBatchQuestions(
     @Req() req: any,
     @Param('id') bankId: string,
@@ -244,6 +259,7 @@ export class BankSoalController {
   }
 
   @Put(':id/questions/:qId')
+  @RequirePermission('BANK_SOAL', 'update')
   async updateQuestionItem(
     @Req() req: any,
     @Param('id') bankId: string,
@@ -254,6 +270,7 @@ export class BankSoalController {
   }
 
   @Delete(':id/questions/:qId')
+  @RequirePermission('BANK_SOAL', 'delete')
   async deleteQuestionItem(
     @Req() req: any,
     @Param('id') bankId: string,
@@ -263,6 +280,7 @@ export class BankSoalController {
   }
 
   @Post(':id/set-official')
+  @RequirePermission('BANK_SOAL', 'update')
   async setOfficialQuestionBank(
     @Req() req: any,
     @Param('id') id: string,
@@ -273,6 +291,7 @@ export class BankSoalController {
   }
 
   @Post(':id/transfer-project')
+  @RequirePermission('BANK_SOAL', 'update')
   async transferBankSoalToProject(
     @Req() req: any,
     @Param('id') id: string,
@@ -287,6 +306,7 @@ export class BankSoalController {
   }
 
   @Put(':id')
+  @RequirePermission('BANK_SOAL', 'update')
   async updateQuestionBank(
     @Req() req: any,
     @Param('id') id: string,
@@ -296,6 +316,7 @@ export class BankSoalController {
   }
 
   @Delete(':id')
+  @RequirePermission('BANK_SOAL', 'delete')
   async deleteQuestionBank(@Req() req: any, @Param('id') id: string) {
     return this.bankService.deleteQuestionBank(id, req.user);
   }
