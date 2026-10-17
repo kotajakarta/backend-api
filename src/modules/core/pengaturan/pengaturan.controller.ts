@@ -6,7 +6,7 @@ import * as fs from 'fs';
 import { PengaturanService } from './pengaturan.service.js';
 import { MinioService } from '../../../common/minio/minio.service.js';
 import { AccessControlGuard } from '../../../common/guards/access-control.guard.js';
-import { RequireScope } from '../../../common/decorators/access-control.decorator.js';
+import { RequireScope, RequirePermission } from '../../../common/decorators/access-control.decorator.js';
 
 @Controller('pengaturan')
 export class PengaturanController {
@@ -25,6 +25,7 @@ export class PengaturanController {
   @Put('modules')
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
+  @RequirePermission('PENGATURAN_MODUL', 'update')
   updateModuleSettings(
     @Body()
     data: {
@@ -50,6 +51,7 @@ export class PengaturanController {
   @Put('modules/cabang-edit-biodata')
   @UseGuards(AccessControlGuard)
   @RequireScope('CABANG')
+  @RequirePermission('PENGATURAN_MODUL', 'update')
   updateCabangEditBiodata(
     @Request() req: any,
     @Body() body: { cabangId?: string; isEnabled: boolean },
@@ -76,6 +78,7 @@ export class PengaturanController {
   @Put('akademik')
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
+  @RequirePermission('PENGATURAN_AKADEMIK', 'update')
   updatePengaturanAkademik(@Body() data: { semesterAktif: string, tahunAjaran: string, kodeDaftarUlang?: string }) {
     return this.pengaturanService.updatePengaturanAkademik(data);
   }
@@ -90,6 +93,7 @@ export class PengaturanController {
   @Post('pengumuman')
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
+  @RequirePermission('PENGATURAN_PENGUMUMAN', 'create')
   createPengumuman(@Body() data: { title: string, content: string, links?: any[], isActive?: boolean, showPopup?: boolean }) {
     return this.pengaturanService.createPengumuman(data);
   }
@@ -97,6 +101,7 @@ export class PengaturanController {
   @Put('pengumuman/:id')
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
+  @RequirePermission('PENGATURAN_PENGUMUMAN', 'update')
   updatePengumuman(@Param('id') id: string, @Body() data: { title?: string, content?: string, links?: any[], isActive?: boolean, showPopup?: boolean }) {
     return this.pengaturanService.updatePengumuman(id, data);
   }
@@ -104,6 +109,7 @@ export class PengaturanController {
   @Delete('pengumuman/:id')
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
+  @RequirePermission('PENGATURAN_PENGUMUMAN', 'delete')
   deletePengumuman(@Param('id') id: string) {
     return this.pengaturanService.deletePengumuman(id);
   }
@@ -118,6 +124,7 @@ export class PengaturanController {
   @Post('kalender')
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
+  @RequirePermission('PENGATURAN_KALENDER', 'create')
   @UseInterceptors(FileInterceptor('file'))
   uploadKalender(@UploadedFile() file: any, @Body('title') title: string) {
     if (!file) throw new BadRequestException('File is required');
@@ -188,6 +195,7 @@ export class PengaturanController {
   @Delete('kalender/:id')
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
+  @RequirePermission('PENGATURAN_KALENDER', 'delete')
   deleteKalender(@Param('id') id: string) {
     return this.pengaturanService.deleteKalender(id);
   }

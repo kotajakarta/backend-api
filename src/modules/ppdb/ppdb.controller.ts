@@ -6,11 +6,11 @@ import {
   Body,
   UseGuards,
   Inject,
-  ForbiddenException,
   Request,
 } from '@nestjs/common';
 import { PpdbService } from './ppdb.service.js';
 import { AccessControlGuard } from '../../common/guards/access-control.guard.js';
+import { RequireScope, RequirePermission } from '../../common/decorators/access-control.decorator.js';
 
 @Controller('ppdb')
 export class PpdbController {
@@ -35,10 +35,9 @@ export class PpdbController {
    */
   @Get('admin')
   @UseGuards(AccessControlGuard)
+  @RequireScope('GLOBAL')
+  @RequirePermission('PENGATURAN_PPDB', 'read')
   async getAdminPpdb(@Request() req: any) {
-    if (req.user?.scope !== 'GLOBAL' && req.user?.role !== 'ADMIN') {
-      throw new ForbiddenException('Akses ditolak: Hanya Admin GLOBAL yang dapat mengelola PPDB');
-    }
     const data = await this.ppdbService.getAdminSettings();
     return {
       success: true,
@@ -51,10 +50,9 @@ export class PpdbController {
    */
   @Put('admin')
   @UseGuards(AccessControlGuard)
-  async updatePpdb(@Body() body: any, @Request() req: any) {
-    if (req.user?.scope !== 'GLOBAL' && req.user?.role !== 'ADMIN') {
-      throw new ForbiddenException('Akses ditolak: Hanya Admin GLOBAL yang dapat mengubah PPDB');
-    }
+  @RequireScope('GLOBAL')
+  @RequirePermission('PENGATURAN_PPDB', 'update')
+  async updatePpdb(@Body() body: any) {
     const data = await this.ppdbService.updateSettings(body);
     return {
       success: true,
@@ -68,10 +66,9 @@ export class PpdbController {
    */
   @Post('admin/reset')
   @UseGuards(AccessControlGuard)
-  async resetPpdb(@Request() req: any) {
-    if (req.user?.scope !== 'GLOBAL' && req.user?.role !== 'ADMIN') {
-      throw new ForbiddenException('Akses ditolak: Hanya Admin GLOBAL yang dapat mereset PPDB');
-    }
+  @RequireScope('GLOBAL')
+  @RequirePermission('PENGATURAN_PPDB', 'delete')
+  async resetPpdb() {
     const data = await this.ppdbService.resetToDefault();
     return {
       success: true,

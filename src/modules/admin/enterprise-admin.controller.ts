@@ -1,7 +1,7 @@
 import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards, Inject } from '@nestjs/common';
 import { EnterpriseAdminService } from './enterprise-admin.service.js';
 import { AccessControlGuard } from '../../common/guards/access-control.guard.js';
-import { RequireScope } from '../../common/decorators/access-control.decorator.js';
+import { RequireScope, RequirePermission } from '../../common/decorators/access-control.decorator.js';
 import { FormTargetType, FormInputType } from '@prisma/client';
 
 @Controller('admin/enterprise')
@@ -19,6 +19,7 @@ export class EnterpriseAdminController {
   }
 
   @Post('roles')
+  @RequirePermission('PENGATURAN_USERS', 'create')
   createRole(
     @Body()
     body: {
@@ -33,6 +34,7 @@ export class EnterpriseAdminController {
   }
 
   @Put('roles/:id')
+  @RequirePermission('PENGATURAN_USERS', 'update')
   updateRole(
     @Param('id') id: string,
     @Body()
@@ -47,6 +49,7 @@ export class EnterpriseAdminController {
   }
 
   @Delete('roles/:id')
+  @RequirePermission('PENGATURAN_USERS', 'delete')
   deleteRole(@Param('id') id: string) {
     return this.enterpriseService.deleteRole(id);
   }
@@ -60,6 +63,7 @@ export class EnterpriseAdminController {
   }
 
   @Post('scopes')
+  @RequirePermission('PENGATURAN_USERS', 'create')
   createScope(
     @Body()
     body: {
@@ -74,6 +78,7 @@ export class EnterpriseAdminController {
   }
 
   @Put('scopes/:id')
+  @RequirePermission('PENGATURAN_USERS', 'update')
   updateScope(
     @Param('id') id: string,
     @Body()
@@ -89,6 +94,7 @@ export class EnterpriseAdminController {
   }
 
   @Delete('scopes/:id')
+  @RequirePermission('PENGATURAN_USERS', 'delete')
   deleteScope(@Param('id') id: string) {
     return this.enterpriseService.deleteScope(id);
   }
@@ -107,6 +113,7 @@ export class EnterpriseAdminController {
   }
 
   @Put('permissions/:roleId')
+  @RequirePermission('PENGATURAN_USERS', 'update')
   updateRolePermissions(
     @Param('roleId') roleId: string,
     @Body()
@@ -131,6 +138,7 @@ export class EnterpriseAdminController {
   }
 
   @Put('scope-permissions/:scopeId')
+  @RequirePermission('PENGATURAN_USERS', 'update')
   updateScopePermissions(
     @Param('scopeId') scopeId: string,
     @Body()
@@ -158,6 +166,7 @@ export class EnterpriseAdminController {
   }
 
   @Post('users/:userId/assignments')
+  @RequirePermission('PENGATURAN_USERS', 'create')
   createUserAssignment(
     @Param('userId') userId: string,
     @Body()
@@ -173,6 +182,7 @@ export class EnterpriseAdminController {
   }
 
   @Put('assignments/:id')
+  @RequirePermission('PENGATURAN_USERS', 'update')
   updateUserAssignment(
     @Param('id') id: string,
     @Body()
@@ -188,6 +198,7 @@ export class EnterpriseAdminController {
   }
 
   @Delete('assignments/:id')
+  @RequirePermission('PENGATURAN_USERS', 'delete')
   deleteUserAssignment(@Param('id') id: string) {
     return this.enterpriseService.deleteUserAssignment(id);
   }
@@ -206,6 +217,7 @@ export class EnterpriseAdminController {
   }
 
   @Post('countries')
+  @RequirePermission('DATA_NEGARA', 'update')
   upsertCountry(
     @Body()
     body: {
@@ -233,6 +245,7 @@ export class EnterpriseAdminController {
   }
 
   @Post('countries/:code/form-fields')
+  @RequirePermission('DATA_NEGARA', 'create')
   createCountryFormField(
     @Param('code') code: string,
     @Body()
@@ -253,6 +266,7 @@ export class EnterpriseAdminController {
   }
 
   @Put('form-fields/:id')
+  @RequirePermission('DATA_NEGARA', 'update')
   updateCountryFormField(
     @Param('id') id: string,
     @Body()
@@ -272,6 +286,7 @@ export class EnterpriseAdminController {
   }
 
   @Delete('form-fields/:id')
+  @RequirePermission('DATA_NEGARA', 'delete')
   deleteCountryFormField(@Param('id') id: string) {
     return this.enterpriseService.deleteCountryFormField(id);
   }

@@ -79,16 +79,17 @@ export const ALL_SYSTEM_MODULES = [
 async function main() {
   console.log('🔄 Memulai sinkronisasi daftar lengkap modul sistem (38 modul)...');
 
-  const createdModules: any[] = [];
   for (const m of ALL_SYSTEM_MODULES) {
-    const mod = await prisma.systemModule.upsert({
+    await prisma.systemModule.upsert({
       where: { code: m.code },
       update: { name: m.name, group: m.group, description: m.description, isSystem: true },
       create: { code: m.code, name: m.name, group: m.group, description: m.description, isSystem: true },
     });
-    createdModules.push(mod);
   }
-  console.log(`✅ ${createdModules.length} modul berhasil disinkronkan ke database.`);
+  
+  // Ambil SELURUH modul di DB agar modul legacy juga terkelola
+  const allDbModules = await prisma.systemModule.findMany();
+  console.log(`✅ ${allDbModules.length} modul ditemukan di database.`);
 
   // Pastikan program scopes dasar tersedia
   const scopes = await prisma.programScope.findMany();
@@ -101,7 +102,7 @@ async function main() {
   // 1. Setup Scope ALL (Akses penuh ke semua modul)
   if (allScope) {
     console.log('⚙️ Mengonfigurasi hak akses penuh untuk Scope ALL...');
-    for (const mod of createdModules) {
+    for (const mod of allDbModules) {
       await prisma.programScopePermission.upsert({
         where: { scopeId_moduleId: { scopeId: allScope.id, moduleId: mod.id } },
         update: { canCreate: true, canRead: true, canUpdate: true, canDelete: true, canExport: true, canManageFiles: true },
@@ -114,6 +115,7 @@ async function main() {
   // 2. Setup Scope DAIMI
   // DAIMI berfokus pada kepesantrenan, tahfidz, santri umum, presensi, sarpras, bap, dan layanan
   // Modul Formal/Muadalah (EMIS, ERapor, Rombel Muadalah, Mapel, Pemesanan Buku) dinonaktifkan
+  // Modul Pengaturan Sistem (Users, Sync, Modul, Akademik) dinonaktifkan (khusus admin global)
   const daimiAllowedCodes = new Set([
     'DATA_SANTRI', 'DATA_RESIDU', 'DAFTAR_ULANG', 'POOL_SANTRI', 'MUTASI_SANTRI',
     'PERMOHONAN_IZIN', 'CATATAN_INDISIPLINER', 'DATA_GURU', 'POOL_GURU',
@@ -121,12 +123,12 @@ async function main() {
     'SARPRAS_RUANG', 'SARPRAS_FASILITAS',
     'BAP_KEGIATAN', 'BAP_TEMPLATES', 'REKAP_ABSENSI', 'REKAP_KELENGKAPAN',
     'RIWAYAT_PERUBAHAN', 'SURAT', 'PENGUMUMAN_UMUM', 'KALENDER_UMUM',
-    'DATA_CABANG',
+    'DATA_CABANG', 'DATA_WILAYAH', 'DATA_NEGARA',
   ]);
 
   if (daimiScope) {
     console.log('⚙️ Mengonfigurasi hak akses spesifik untuk Scope DAIMI...');
-    for (const mod of createdModules) {
+    for (const mod of allDbModules) {
       const isAllowed = daimiAllowedCodes.has(mod.code);
       await prisma.programScopePermission.upsert({
         where: { scopeId_moduleId: { scopeId: daimiScope.id, moduleId: mod.id } },
@@ -134,7 +136,7 @@ async function main() {
           canCreate: isAllowed,
           canRead: isAllowed,
           canUpdate: isAllowed,
-          canDelete: isAllowed && mod.code !== 'DATA_CABANG',
+          canDelete: isAllowed && !['DATA_CABANG', 'DATA_WILAYAH', 'DATA_NEGARA'].includes(mod.code),
           canExport: isAllowed,
           canManageFiles: isAllowed,
         },
@@ -144,7 +146,7 @@ async function main() {
           canCreate: isAllowed,
           canRead: isAllowed,
           canUpdate: isAllowed,
-          canDelete: isAllowed && mod.code !== 'DATA_CABANG',
+          canDelete: isAllowed && !['DATA_CABANG', 'DATA_WILAYAH', 'DATA_NEGARA'].includes(mod.code),
           canExport: isAllowed,
           canManageFiles: isAllowed,
         },
@@ -160,11 +162,12 @@ async function main() {
     'ROMBEL_KELAS', 'MATA_PELAJARAN', 'PEMBELAJARAN', 'BANK_SOAL', 'RAPOR_MUADALAH',
     'PEMESANAN_BUKU', 'EMIS_VERVAL', 'ABSENSI_SISWA', 'ABSENSI_GURU', 'SETTING_ABSENSI',
     'BAP_KEGIATAN', 'REKAP_ABSENSI', 'REKAP_KELENGKAPAN', 'PENGUMUMAN_UMUM', 'KALENDER_UMUM',
+    'DATA_CABANG',
   ]);
 
   if (muadalahScope) {
     console.log('⚙️ Mengonfigurasi hak akses spesifik untuk Scope MUADALAH...');
-    for (const mod of createdModules) {
+    for (const mod of allDbModules) {
       const isAllowed = muadalahAllowedCodes.has(mod.code);
       await prisma.programScopePermission.upsert({
         where: { scopeId_moduleId: { scopeId: muadalahScope.id, moduleId: mod.id } },
@@ -172,7 +175,7 @@ async function main() {
           canCreate: isAllowed,
           canRead: isAllowed,
           canUpdate: isAllowed,
-          canDelete: isAllowed,
+          canDelete: isAllowed && mod.code !== 'DATA_CABANG',
           canExport: isAllowed,
           canManageFiles: isAllowed,
         },
@@ -182,7 +185,7 @@ async function main() {
           canCreate: isAllowed,
           canRead: isAllowed,
           canUpdate: isAllowed,
-          canDelete: isAllowed,
+          canDelete: isAllowed && mod.code !== 'DATA_CABANG',
           canExport: isAllowed,
           canManageFiles: isAllowed,
         },
@@ -200,3 +203,4 @@ main()
     process.exit(1);
   })
   .finally(() => pool.end());
+

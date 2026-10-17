@@ -2,7 +2,7 @@ import { Controller, Get, Post, Put, Delete, Body, Param, Query, Res, UseGuards,
 import { FileInterceptor } from '@nestjs/platform-express';
 import { StudentService, DOKUMEN_JENIS, DokumenJenis } from './student.service.js';
 import { AccessControlGuard } from '../../../common/guards/access-control.guard.js';
-import { AllowCookieAuth, RequireScope } from '../../../common/decorators/access-control.decorator.js';
+import { AllowCookieAuth, RequireScope, RequirePermission } from '../../../common/decorators/access-control.decorator.js';
 import { StatusPool } from '@prisma/client';
 
 @Controller('students')
@@ -24,6 +24,7 @@ export class StudentController {
 
   @Get('export/detail')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('DATA_SANTRI', 'export')
   exportStudentDetail(@Request() req: any) {
     return this.studentService.exportStudentDetail(req.user);
   }
@@ -55,12 +56,14 @@ export class StudentController {
 
   @Post()
   @UseGuards(AccessControlGuard)
+  @RequirePermission('DATA_SANTRI', 'create')
   createStudent(@Request() req: any, @Body() data: any) {
     return this.studentService.createStudent(req.user, data);
   }
 
   @Put(':id')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('DATA_SANTRI', 'update')
   updateStudent(@Param('id') id: string, @Body() data: any, @Request() req: any) {
     return this.studentService.updateStudent(id, data, req.user);
   }
@@ -68,6 +71,7 @@ export class StudentController {
   @Delete('all')
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
+  @RequirePermission('DATA_SANTRI', 'delete')
   deleteAllStudents(@Request() req: any) {
     return this.studentService.deleteAllStudents(req.user);
   }
@@ -75,12 +79,14 @@ export class StudentController {
   @Delete('pool/all')
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
+  @RequirePermission('POOL_SANTRI', 'delete')
   deletePoolStudents(@Request() req: any) {
     return this.studentService.deletePoolStudents(req.user);
   }
 
   @Delete(':id')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('DATA_SANTRI', 'delete')
   deleteStudent(@Param('id') id: string, @Request() req: any) {
     return this.studentService.deleteStudent(id, req.user);
   }
@@ -119,24 +125,28 @@ export class StudentController {
 
   @Post('permintaan-tarik/:id/approve')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('MUTASI_SANTRI', 'update')
   approvePermintaanTarik(@Param('id') id: string, @Request() req: any) {
     return this.studentService.approvePermintaanTarik(id, req.user);
   }
 
   @Post('permintaan-tarik/:id/reject')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('MUTASI_SANTRI', 'update')
   rejectPermintaanTarik(@Param('id') id: string, @Request() req: any) {
     return this.studentService.rejectPermintaanTarik(id, req.user);
   }
 
   @Post('import')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('DATA_SANTRI', 'create')
   importStudents(@Request() req: any, @Body() data: any[]) {
     return this.studentService.importStudents(req.user, data);
   }
 
   @Post('pool/tarik-massal')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('DATA_SANTRI', 'create')
   tarikMassalSiswa(@Body() dto: { studentIds: string[], cabangId?: string }, @Request() req: any) {
     const cabangId = req.user?.scope === 'CABANG' ? req.user.cabangId : (dto.cabangId || req.user?.cabangId);
     return this.studentService.tarikMassalSiswa(dto.studentIds, cabangId, req.user);
@@ -144,6 +154,7 @@ export class StudentController {
 
   @Post('lepas-massal')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('DATA_SANTRI', 'update')
   lepasMassalSiswa(
     @Body() dto: { studentIds: string[]; statusAkhir: StatusPool; catatan?: string },
     @Request() req: any
@@ -153,6 +164,7 @@ export class StudentController {
 
   @Post(':id/tarik')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('DATA_SANTRI', 'create')
   tarikSiswa(@Param('id') id: string, @Body('cabangId') cabangIdInput: string, @Request() req: any) {
     const cabangId = req.user?.scope === 'CABANG' ? req.user.cabangId : (cabangIdInput || req.user?.cabangId);
     return this.studentService.tarikSiswa(id, cabangId, req.user);
@@ -160,6 +172,7 @@ export class StudentController {
 
   @Post(':id/lepas')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('DATA_SANTRI', 'update')
   lepasSiswa(
     @Param('id') id: string,
     @Body() dto: { statusAkhir: StatusPool; catatan?: string },
@@ -215,6 +228,7 @@ export class StudentController {
   // POST /students/upload-temp/:jenis
   @Post('upload-temp/:jenis')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('DATA_SANTRI', 'create')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }))
   uploadDokumenSiswaTemp(
     @Request() req: any,
@@ -235,6 +249,7 @@ export class StudentController {
   // POST /students/:id/upload/:jenis
   @Post(':id/upload/:jenis')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('DATA_SANTRI', 'manageFiles')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }))
   uploadDokumenSiswa(
     @Request() req: any,

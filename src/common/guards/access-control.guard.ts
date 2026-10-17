@@ -112,12 +112,14 @@ export class AccessControlGuard implements CanActivate {
       // Extract HTTP method early (used by both divisi check and read-only enforcement)
       const httpMethod = req.method?.toUpperCase();
 
-      if (requiredPermission && req.user.permissions) {
-        const modPerm = req.user.permissions[requiredPermission.module];
-        const actionKey = 'can' + requiredPermission.action.charAt(0).toUpperCase() + requiredPermission.action.slice(1);
-        const isSuperAdmin = req.user.scope === 'GLOBAL' && req.user.divisi === 'ALL';
-        if (!isSuperAdmin && (!modPerm || !modPerm[actionKey])) {
-          throw appError(ForbiddenException, 'AUTH_PERMISSION_DITOLAK', `Akses ditolak: Anda tidak memiliki izin [${requiredPermission.action}] pada modul ${requiredPermission.module}.`, { module: requiredPermission.module, action: requiredPermission.action });
+      if (requiredPermission) {
+        const isSuperAdmin = req.user.isGlobalScope === true || req.user.activeScopes?.includes('ALL');
+        if (!isSuperAdmin) {
+          const modPerm = req.user.permissions ? req.user.permissions[requiredPermission.module] : null;
+          const actionKey = 'can' + requiredPermission.action.charAt(0).toUpperCase() + requiredPermission.action.slice(1);
+          if (!modPerm || !modPerm[actionKey]) {
+            throw appError(ForbiddenException, 'AUTH_PERMISSION_DITOLAK', `Akses ditolak: Anda tidak memiliki izin [${requiredPermission.action}] pada modul ${requiredPermission.module}.`, { module: requiredPermission.module, action: requiredPermission.action });
+          }
         }
       }
 

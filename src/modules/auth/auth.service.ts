@@ -674,5 +674,25 @@ export class AuthService {
 
     return this.buildUserSessionPayload(user, targetAssignmentId);
   }
+
+  async getMe(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        wilayah: true,
+        cabang: true,
+        staff: {
+          include: {
+            cabang: true,
+            wilayah: true,
+          },
+        },
+      },
+    });
+    if (!user) {
+      throw new NotFoundException('User tidak ditemukan.');
+    }
+    return this.buildUserSessionPayload(user);
+  }
 }
 

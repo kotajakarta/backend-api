@@ -20,7 +20,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { Response as ExpressResponse } from 'express';
 import { IndisiplinerService } from './indisipliner.service.js';
 import { AccessControlGuard } from '../../common/guards/access-control.guard.js';
-import { AllowCookieAuth } from '../../common/decorators/access-control.decorator.js';
+import { AllowCookieAuth, RequirePermission } from '../../common/decorators/access-control.decorator.js';
 
 @Controller('indisipliner')
 export class IndisiplinerController {
@@ -36,6 +36,7 @@ export class IndisiplinerController {
   // === UPLOAD BERKAS (PDF / GAMBAR) ===
   @Post('upload')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('CATATAN_INDISIPLINER', 'create')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 15 * 1024 * 1024 } }))
   async uploadDokumen(
     @UploadedFile() file: Express.Multer.File,
@@ -88,24 +89,28 @@ export class IndisiplinerController {
 
   @Post('pelanggaran')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('CATATAN_INDISIPLINER', 'create')
   createPelanggaran(@Body() body: any, @Request() req: any) {
     return this.indisiplinerService.createPelanggaran(body, req.user);
   }
 
   @Patch('pelanggaran/:id/status')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('CATATAN_INDISIPLINER', 'update')
   updatePelanggaranStatus(@Param('id') id: string, @Body() body: any, @Request() req: any) {
     return this.indisiplinerService.updatePelanggaranStatus(id, body.status, req.user);
   }
 
   @Put('pelanggaran/:id')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('CATATAN_INDISIPLINER', 'update')
   updatePelanggaran(@Param('id') id: string, @Body() body: any, @Request() req: any) {
     return this.indisiplinerService.updatePelanggaran(id, body, req.user);
   }
 
   @Delete('pelanggaran/:id')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('CATATAN_INDISIPLINER', 'delete')
   deletePelanggaran(@Param('id') id: string, @Request() req: any) {
     return this.indisiplinerService.deletePelanggaran(id, req.user);
   }
@@ -119,30 +124,35 @@ export class IndisiplinerController {
 
   @Post('sp')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('CATATAN_INDISIPLINER', 'create')
   createSp(@Body() body: any, @Request() req: any) {
     return this.indisiplinerService.createSp(body, req.user);
   }
 
   @Patch('sp/:id/status')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('CATATAN_INDISIPLINER', 'update')
   updateSpStatus(@Param('id') id: string, @Body() body: any, @Request() req: any) {
     return this.indisiplinerService.updateSpStatus(id, body.status, req.user);
   }
 
   @Patch('sp/:id/status-approval')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('CATATAN_INDISIPLINER', 'update')
   updateSpStatusApproval(@Param('id') id: string, @Body() body: any, @Request() req: any) {
     return this.indisiplinerService.updateSpStatusApproval(id, body.statusApproval || body.status, req.user);
   }
 
   @Put('sp/:id')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('CATATAN_INDISIPLINER', 'update')
   updateSp(@Param('id') id: string, @Body() body: any, @Request() req: any) {
     return this.indisiplinerService.updateSp(id, body, req.user);
   }
 
   @Delete('sp/:id')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('CATATAN_INDISIPLINER', 'delete')
   deleteSp(@Param('id') id: string, @Request() req: any) {
     return this.indisiplinerService.deleteSp(id, req.user);
   }
@@ -156,24 +166,28 @@ export class IndisiplinerController {
 
   @Post('pengeluaran')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('CATATAN_INDISIPLINER', 'create')
   createPengeluaran(@Body() body: any, @Request() req: any) {
     return this.indisiplinerService.createPengeluaran(body, req.user);
   }
 
   @Patch('pengeluaran/:id/status')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('CATATAN_INDISIPLINER', 'update')
   updatePengeluaranStatus(@Param('id') id: string, @Body() body: any, @Request() req: any) {
     return this.indisiplinerService.updatePengeluaranStatus(id, body.status, req.user);
   }
 
   @Put('pengeluaran/:id')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('CATATAN_INDISIPLINER', 'update')
   updatePengeluaran(@Param('id') id: string, @Body() body: any, @Request() req: any) {
     return this.indisiplinerService.updatePengeluaran(id, body, req.user);
   }
 
   @Delete('pengeluaran/:id')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('CATATAN_INDISIPLINER', 'delete')
   deletePengeluaran(@Param('id') id: string, @Request() req: any) {
     return this.indisiplinerService.deletePengeluaran(id, req.user);
   }

@@ -22,7 +22,7 @@ import * as fs from 'fs';
 import { SuratService } from './surat.service.js';
 import { MinioService } from '../../common/minio/minio.service.js';
 import { AccessControlGuard } from '../../common/guards/access-control.guard.js';
-import { RequireScope } from '../../common/decorators/access-control.decorator.js';
+import { RequireScope, RequirePermission } from '../../common/decorators/access-control.decorator.js';
 
 
 const uploadDirSurat = path.join(process.cwd(), 'uploads/surat');
@@ -109,6 +109,7 @@ export class SuratController {
   @Post('departments')
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
+  @RequirePermission('SURAT', 'create')
   async createDepartment(@Body() body: { code: string; name: string }) {
     return this.suratService.createDepartment(body);
   }
@@ -116,6 +117,7 @@ export class SuratController {
   @Put('departments/:id')
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
+  @RequirePermission('SURAT', 'update')
   async updateDepartment(@Param('id') id: string, @Body() body: { code?: string; name?: string }) {
     return this.suratService.updateDepartment(id, body);
   }
@@ -123,6 +125,7 @@ export class SuratController {
   @Delete('departments/:id')
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
+  @RequirePermission('SURAT', 'delete')
   async deleteDepartment(@Param('id') id: string) {
     return this.suratService.deleteDepartment(id);
   }
@@ -137,6 +140,7 @@ export class SuratController {
   @Post('institutions')
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
+  @RequirePermission('SURAT', 'create')
   async createInstitution(@Body() body: { code: string; name: string }) {
     return this.suratService.createInstitution(body);
   }
@@ -144,6 +148,7 @@ export class SuratController {
   @Put('institutions/:id')
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
+  @RequirePermission('SURAT', 'update')
   async updateInstitution(@Param('id') id: string, @Body() body: { code?: string; name?: string }) {
     return this.suratService.updateInstitution(id, body);
   }
@@ -151,6 +156,7 @@ export class SuratController {
   @Delete('institutions/:id')
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
+  @RequirePermission('SURAT', 'delete')
   async deleteInstitution(@Param('id') id: string) {
     return this.suratService.deleteInstitution(id);
   }
@@ -165,6 +171,7 @@ export class SuratController {
   @Post('types')
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
+  @RequirePermission('SURAT', 'create')
   async createLetterType(@Body() body: { code: string; name: string }) {
     return this.suratService.createLetterType(body);
   }
@@ -172,6 +179,7 @@ export class SuratController {
   @Put('types/:id')
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
+  @RequirePermission('SURAT', 'update')
   async updateLetterType(@Param('id') id: string, @Body() body: { code?: string; name?: string }) {
     return this.suratService.updateLetterType(id, body);
   }
@@ -179,6 +187,7 @@ export class SuratController {
   @Delete('types/:id')
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
+  @RequirePermission('SURAT', 'delete')
   async deleteLetterType(@Param('id') id: string) {
     return this.suratService.deleteLetterType(id);
   }
@@ -193,6 +202,7 @@ export class SuratController {
   @Put('format-template')
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
+  @RequirePermission('SURAT', 'update')
   async updateFormatTemplate(@Body() body: { template: string }) {
     return this.suratService.updateFormatTemplate(body.template);
   }
@@ -207,6 +217,7 @@ export class SuratController {
   @Post('templates')
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
+  @RequirePermission('SURAT', 'create')
   @UseInterceptors(FileInterceptor('file', uploadOptionsTemplate))
   async createTemplate(@Request() req: any, @Body() body: any, @UploadedFile() file: any) {
     return this.suratService.createTemplate(body, file, req.user?.id);
@@ -215,6 +226,7 @@ export class SuratController {
   @Delete('templates/:id')
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
+  @RequirePermission('SURAT', 'delete')
   async deleteTemplate(@Param('id') id: string) {
     return this.suratService.deleteTemplate(id);
   }
@@ -269,6 +281,7 @@ export class SuratController {
 
   @Post('letters/generate')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('SURAT', 'create')
   @UseInterceptors(FileInterceptor('file', uploadOptionsSurat))
   async generateLetter(@Request() req: any, @Body() body: any, @UploadedFile() file: any) {
     return this.suratService.generateLetter(body, file, req.user?.id);
@@ -276,6 +289,7 @@ export class SuratController {
 
   @Delete('letters/:id')
   @UseGuards(AccessControlGuard)
+  @RequirePermission('SURAT', 'delete')
   async deleteLetter(@Request() req: any, @Param('id') id: string) {
     return this.suratService.deleteLetter(id, req.user);
   }

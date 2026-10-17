@@ -363,6 +363,11 @@ export class EnterpriseAdminService {
     if (!scope) throw new NotFoundException('Program Scope tidak ditemukan.');
 
     const modules = await this.prisma.systemModule.findMany({
+      where: {
+        code: {
+          notIn: ['SANTRI', 'AKADEMIK', 'ABSENSI', 'KEUANGAN', 'SARPRAS', 'PENGATURAN'],
+        },
+      },
       orderBy: [{ group: 'asc' }, { name: 'asc' }],
     });
 
