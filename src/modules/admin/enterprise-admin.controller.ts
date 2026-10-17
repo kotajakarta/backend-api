@@ -1,7 +1,8 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, UseGuards, Inject } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards, Inject } from '@nestjs/common';
 import { EnterpriseAdminService } from './enterprise-admin.service.js';
 import { AccessControlGuard } from '../../common/guards/access-control.guard.js';
 import { RequireScope } from '../../common/decorators/access-control.decorator.js';
+import { FormTargetType, FormInputType } from '@prisma/client';
 
 @Controller('admin/enterprise')
 @UseGuards(AccessControlGuard)
@@ -66,6 +67,7 @@ export class EnterpriseAdminController {
       name: string;
       description?: string;
       isGlobal?: boolean;
+      allowedCountryIds?: string[];
     },
   ) {
     return this.enterpriseService.createScope(body);
@@ -80,6 +82,7 @@ export class EnterpriseAdminController {
       description?: string;
       isGlobal?: boolean;
       isActive?: boolean;
+      allowedCountryIds?: string[];
     },
   ) {
     return this.enterpriseService.updateScope(id, body);
@@ -163,5 +166,84 @@ export class EnterpriseAdminController {
   @Delete('assignments/:id')
   deleteUserAssignment(@Param('id') id: string) {
     return this.enterpriseService.deleteUserAssignment(id);
+  }
+
+  // ==========================================
+  // 5. MASTER COUNTRIES (NEGARA)
+  // ==========================================
+  @Get('countries')
+  getCountries() {
+    return this.enterpriseService.getCountries();
+  }
+
+  @Post('countries')
+  upsertCountry(
+    @Body()
+    body: {
+      code: string;
+      name: string;
+      phoneCode?: string;
+      currency?: string;
+      currencySymbol?: string;
+      timezone?: string;
+      isActive?: boolean;
+    },
+  ) {
+    return this.enterpriseService.upsertCountry(body);
+  }
+
+  // ==========================================
+  // 6. DYNAMIC COUNTRY FORM FIELDS
+  // ==========================================
+  @Get('countries/:code/form-fields')
+  getCountryFormFields(
+    @Param('code') code: string,
+    @Query('target') targetType?: FormTargetType,
+  ) {
+    return this.enterpriseService.getCountryFormFields(code, targetType);
+  }
+
+  @Post('countries/:code/form-fields')
+  createCountryFormField(
+    @Param('code') code: string,
+    @Body()
+    body: {
+      targetType: FormTargetType;
+      fieldKey: string;
+      label: string;
+      description?: string;
+      inputType?: FormInputType;
+      options?: string[];
+      placeholder?: string;
+      isRequired?: boolean;
+      validationRule?: any;
+      sortOrder?: number;
+    },
+  ) {
+    return this.enterpriseService.createCountryFormField(code, body);
+  }
+
+  @Put('form-fields/:id')
+  updateCountryFormField(
+    @Param('id') id: string,
+    @Body()
+    body: {
+      label?: string;
+      description?: string;
+      inputType?: FormInputType;
+      options?: string[];
+      placeholder?: string;
+      isRequired?: boolean;
+      validationRule?: any;
+      sortOrder?: number;
+      isActive?: boolean;
+    },
+  ) {
+    return this.enterpriseService.updateCountryFormField(id, body);
+  }
+
+  @Delete('form-fields/:id')
+  deleteCountryFormField(@Param('id') id: string) {
+    return this.enterpriseService.deleteCountryFormField(id);
   }
 }

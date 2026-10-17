@@ -1,5 +1,6 @@
 import { Injectable, Inject, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
+import { FormTargetType, FormInputType } from '@prisma/client';
 
 @Injectable()
 export class EnterpriseAdminService {
@@ -157,6 +158,9 @@ export class EnterpriseAdminService {
   async getScopes() {
     return this.prisma.programScope.findMany({
       include: {
+        allowedCountries: {
+          include: { country: true },
+        },
         _count: { select: { assignments: true } },
       },
       orderBy: [{ isGlobal: 'desc' }, { code: 'asc' }],
@@ -168,6 +172,7 @@ export class EnterpriseAdminService {
     name: string;
     description?: string;
     isGlobal?: boolean;
+    allowedCountryIds?: string[];
   }) {
     const code = data.code.trim().toUpperCase().replace(/[^A-Z0-9_]/g, '_');
     const existing = await this.prisma.programScope.findUnique({ where: { code } });
@@ -175,13 +180,29 @@ export class EnterpriseAdminService {
       throw new ConflictException(`Scope dengan kode "${code}" sudah ada.`);
     }
 
-    return this.prisma.programScope.create({
+    const scope = await this.prisma.programScope.create({
       data: {
         code,
         name: data.name.trim(),
         description: data.description?.trim() || null,
         isGlobal: !!data.isGlobal,
         isActive: true,
+      },
+    });
+
+    if (data.allowedCountryIds && data.allowedCountryIds.length > 0) {
+      await this.prisma.programScopeCountry.createMany({
+        data: data.allowedCountryIds.map((cId) => ({
+          scopeId: scope.id,
+          countryId: cId,
+        })),
+      });
+    }
+
+    return this.prisma.programScope.findUnique({
+      where: { id: scope.id },
+      include: {
+        allowedCountries: { include: { country: true } },
       },
     });
   }
@@ -191,6 +212,7 @@ export class EnterpriseAdminService {
     description?: string;
     isGlobal?: boolean;
     isActive?: boolean;
+    allowedCountryIds?: string[];
   }) {
     const scope = await this.prisma.programScope.findUnique({ where: { id } });
     if (!scope) throw new NotFoundException('Scope tidak ditemukan.');
@@ -199,13 +221,32 @@ export class EnterpriseAdminService {
       throw new BadRequestException('Scope "ALL" wajib berstatus Global.');
     }
 
-    return this.prisma.programScope.update({
+    await this.prisma.programScope.update({
       where: { id },
       data: {
         ...(data.name ? { name: data.name.trim() } : {}),
         ...(data.description !== undefined ? { description: data.description?.trim() || null } : {}),
         ...(data.isGlobal !== undefined ? { isGlobal: data.isGlobal } : {}),
         ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+      },
+    });
+
+    if (data.allowedCountryIds !== undefined) {
+      await this.prisma.programScopeCountry.deleteMany({ where: { scopeId: id } });
+      if (data.allowedCountryIds.length > 0) {
+        await this.prisma.programScopeCountry.createMany({
+          data: data.allowedCountryIds.map((cId) => ({
+            scopeId: id,
+            countryId: cId,
+          })),
+        });
+      }
+    }
+
+    return this.prisma.programScope.findUnique({
+      where: { id },
+      include: {
+        allowedCountries: { include: { country: true } },
       },
     });
   }
@@ -352,8 +393,8 @@ export class EnterpriseAdminService {
     let wilayahId = data.wilayahId || null;
     let cabangId = data.cabangId || null;
 
-    if (role.level === 1) {
-      // Pusat level doesn't bind to wilayah or cabang
+    if (role.level === 0 || role.level === 1) {
+      // Superadmin and Pusat level don't bind to wilayah or cabang
       wilayahId = null;
       cabangId = null;
     } else if (role.level === 2) {
@@ -364,6 +405,9 @@ export class EnterpriseAdminService {
       const c = await this.prisma.cabang.findUnique({ where: { id: cabangId } });
       if (c?.wilayahId) wilayahId = c.wilayahId;
     }
+
+    // Validate scope-country affinity
+    await this.validateScopeCountryAffinity(data.programScopeIds, cabangId);
 
     return this.prisma.$transaction(async (tx) => {
       // Check for duplicate assignment
@@ -493,5 +537,191 @@ export class EnterpriseAdminService {
     }
 
     return { message: 'Penugasan berhasil dihapus' };
+  }
+
+  // ==========================================
+  // 6. SCOPE-COUNTRY AFFINITY & VALIDATION
+  // ==========================================
+  async validateScopeCountryAffinity(programScopeIds?: string[], cabangId?: string | null) {
+    if (!programScopeIds || programScopeIds.length === 0) return;
+    if (!cabangId) return;
+
+    const cabang = await this.prisma.cabang.findUnique({
+      where: { id: cabangId },
+      include: { country: true },
+    });
+    if (!cabang || !cabang.countryId) return;
+
+    const restrictedScopes = await this.prisma.programScope.findMany({
+      where: {
+        id: { in: programScopeIds },
+        allowedCountries: { some: {} },
+      },
+      include: {
+        allowedCountries: {
+          include: { country: true },
+        },
+      },
+    });
+
+    for (const scope of restrictedScopes) {
+      const isAllowed = scope.allowedCountries.some((ac) => ac.countryId === cabang.countryId);
+      if (!isAllowed) {
+        const allowedNames = scope.allowedCountries.map((ac) => ac.country.name).join(', ');
+        throw new BadRequestException(
+          `Scope "${scope.name}" hanya diizinkan untuk cabang di negara: ${allowedNames}. Cabang "${cabang.name}" berlokasi di ${cabang.country?.name || 'negara lain'}.`,
+        );
+      }
+    }
+  }
+
+  // ==========================================
+  // 7. COUNTRIES (MASTER NEGARA)
+  // ==========================================
+  async getCountries() {
+    return this.prisma.country.findMany({
+      include: {
+        _count: { select: { cabangs: true, fieldConfigs: true } },
+      },
+      orderBy: [{ isActive: 'desc' }, { code: 'asc' }],
+    });
+  }
+
+  async upsertCountry(data: {
+    code: string;
+    name: string;
+    phoneCode?: string;
+    currency?: string;
+    currencySymbol?: string;
+    timezone?: string;
+    isActive?: boolean;
+  }) {
+    const code = data.code.trim().toUpperCase();
+    return this.prisma.country.upsert({
+      where: { code },
+      update: {
+        name: data.name.trim(),
+        ...(data.phoneCode !== undefined ? { phoneCode: data.phoneCode || null } : {}),
+        ...(data.currency !== undefined ? { currency: data.currency || null } : {}),
+        ...(data.currencySymbol !== undefined ? { currencySymbol: data.currencySymbol || null } : {}),
+        ...(data.timezone !== undefined ? { timezone: data.timezone || null } : {}),
+        ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+      },
+      create: {
+        code,
+        name: data.name.trim(),
+        phoneCode: data.phoneCode || null,
+        currency: data.currency || null,
+        currencySymbol: data.currencySymbol || null,
+        timezone: data.timezone || null,
+        isActive: data.isActive !== undefined ? data.isActive : true,
+      },
+    });
+  }
+
+  // ==========================================
+  // 8. DYNAMIC COUNTRY FIELD CONFIGS
+  // ==========================================
+  async getCountryFormFields(countryCode: string, targetType?: FormTargetType) {
+    const country = await this.prisma.country.findUnique({
+      where: { code: countryCode.toUpperCase() },
+    });
+    if (!country) throw new NotFoundException(`Negara dengan kode "${countryCode}" tidak ditemukan.`);
+
+    return this.prisma.countryFieldConfig.findMany({
+      where: {
+        countryId: country.id,
+        ...(targetType ? { targetType } : {}),
+        isActive: true,
+      },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+    });
+  }
+
+  async createCountryFormField(countryCode: string, data: {
+    targetType: FormTargetType;
+    fieldKey: string;
+    label: string;
+    description?: string;
+    inputType?: FormInputType;
+    options?: string[];
+    placeholder?: string;
+    isRequired?: boolean;
+    validationRule?: any;
+    sortOrder?: number;
+  }) {
+    const country = await this.prisma.country.findUnique({
+      where: { code: countryCode.toUpperCase() },
+    });
+    if (!country) throw new NotFoundException(`Negara dengan kode "${countryCode}" tidak ditemukan.`);
+
+    const fieldKey = data.fieldKey.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
+
+    const existing = await this.prisma.countryFieldConfig.findUnique({
+      where: {
+        countryId_targetType_fieldKey: {
+          countryId: country.id,
+          targetType: data.targetType,
+          fieldKey,
+        },
+      },
+    });
+    if (existing) {
+      throw new ConflictException(`Field "${fieldKey}" sudah terdaftar untuk negara ${country.name} (${data.targetType}).`);
+    }
+
+    return this.prisma.countryFieldConfig.create({
+      data: {
+        countryId: country.id,
+        targetType: data.targetType,
+        fieldKey,
+        label: data.label.trim(),
+        description: data.description?.trim() || null,
+        inputType: data.inputType || FormInputType.TEXT,
+        options: data.options || [],
+        placeholder: data.placeholder?.trim() || null,
+        isRequired: !!data.isRequired,
+        validationRule: data.validationRule || null,
+        sortOrder: data.sortOrder || 0,
+        isActive: true,
+      },
+    });
+  }
+
+  async updateCountryFormField(id: string, data: {
+    label?: string;
+    description?: string;
+    inputType?: FormInputType;
+    options?: string[];
+    placeholder?: string;
+    isRequired?: boolean;
+    validationRule?: any;
+    sortOrder?: number;
+    isActive?: boolean;
+  }) {
+    const field = await this.prisma.countryFieldConfig.findUnique({ where: { id } });
+    if (!field) throw new NotFoundException('Field konfigurasi tidak ditemukan.');
+
+    return this.prisma.countryFieldConfig.update({
+      where: { id },
+      data: {
+        ...(data.label ? { label: data.label.trim() } : {}),
+        ...(data.description !== undefined ? { description: data.description?.trim() || null } : {}),
+        ...(data.inputType ? { inputType: data.inputType } : {}),
+        ...(data.options !== undefined ? { options: data.options } : {}),
+        ...(data.placeholder !== undefined ? { placeholder: data.placeholder?.trim() || null } : {}),
+        ...(data.isRequired !== undefined ? { isRequired: data.isRequired } : {}),
+        ...(data.validationRule !== undefined ? { validationRule: data.validationRule } : {}),
+        ...(data.sortOrder !== undefined ? { sortOrder: data.sortOrder } : {}),
+        ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+      },
+    });
+  }
+
+  async deleteCountryFormField(id: string) {
+    const field = await this.prisma.countryFieldConfig.findUnique({ where: { id } });
+    if (!field) throw new NotFoundException('Field konfigurasi tidak ditemukan.');
+
+    return this.prisma.countryFieldConfig.delete({ where: { id } });
   }
 }
