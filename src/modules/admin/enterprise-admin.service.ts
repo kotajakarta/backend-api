@@ -358,6 +358,87 @@ export class EnterpriseAdminService {
     return { message: 'Hak akses berhasil diperbarui', count: permissions.length };
   }
 
+  async getScopePermissions(scopeId: string) {
+    const scope = await this.prisma.programScope.findUnique({ where: { id: scopeId } });
+    if (!scope) throw new NotFoundException('Program Scope tidak ditemukan.');
+
+    const modules = await this.prisma.systemModule.findMany({
+      orderBy: [{ group: 'asc' }, { name: 'asc' }],
+    });
+
+    const permissions = await this.prisma.programScopePermission.findMany({
+      where: { scopeId },
+    });
+
+    const permMap = new Map<string, any>();
+    permissions.forEach((p) => permMap.set(p.moduleId, p));
+
+    const result = modules.map((m) => {
+      const p = permMap.get(m.id);
+      return {
+        moduleId: m.id,
+        moduleCode: m.code,
+        moduleName: m.name,
+        moduleGroup: m.group,
+        canCreate: p?.canCreate ?? false,
+        canRead: p?.canRead ?? false,
+        canUpdate: p?.canUpdate ?? false,
+        canDelete: p?.canDelete ?? false,
+        canExport: p?.canExport ?? false,
+        canManageFiles: p?.canManageFiles ?? false,
+      };
+    });
+
+    return {
+      scope,
+      permissions: result,
+    };
+  }
+
+  async updateScopePermissions(
+    scopeId: string,
+    permissions: Array<{
+      moduleId: string;
+      canCreate: boolean;
+      canRead: boolean;
+      canUpdate: boolean;
+      canDelete: boolean;
+      canExport: boolean;
+      canManageFiles: boolean;
+    }>,
+  ) {
+    const scope = await this.prisma.programScope.findUnique({ where: { id: scopeId } });
+    if (!scope) throw new NotFoundException('Program Scope tidak ditemukan.');
+
+    await this.prisma.$transaction(async (tx) => {
+      for (const item of permissions) {
+        await tx.programScopePermission.upsert({
+          where: { scopeId_moduleId: { scopeId, moduleId: item.moduleId } },
+          update: {
+            canCreate: item.canCreate,
+            canRead: item.canRead,
+            canUpdate: item.canUpdate,
+            canDelete: item.canDelete,
+            canExport: item.canExport,
+            canManageFiles: item.canManageFiles,
+          },
+          create: {
+            scopeId,
+            moduleId: item.moduleId,
+            canCreate: item.canCreate,
+            canRead: item.canRead,
+            canUpdate: item.canUpdate,
+            canDelete: item.canDelete,
+            canExport: item.canExport,
+            canManageFiles: item.canManageFiles,
+          },
+        });
+      }
+    });
+
+    return { message: 'Hak akses program scope berhasil diperbarui', count: permissions.length };
+  }
+
   // ==========================================
   // 4. USER ASSIGNMENTS
   // ==========================================

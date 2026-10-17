@@ -553,6 +553,7 @@ model ProgramScope {
 
   assignments      AssignmentProgramScope[]
   allowedCountries ProgramScopeCountry[]
+  permissions      ProgramScopePermission[]
 
   @@map("program_scopes")
   @@schema("core")
@@ -601,7 +602,8 @@ model SystemModule {
   createdAt   DateTime         @default(now()) @map("created_at")
   updatedAt   DateTime         @updatedAt @map("updated_at")
 
-  permissions RolePermission[]
+  permissions      RolePermission[]
+  scopePermissions ProgramScopePermission[]
 
   @@map("system_modules")
   @@schema("core")
@@ -624,6 +626,26 @@ model RolePermission {
 
   @@unique([roleId, moduleId])
   @@map("role_permissions")
+  @@schema("core")
+}
+
+model ProgramScopePermission {
+  id             String       @id @default(uuid())
+  scopeId        String       @map("scope_id")
+  scope          ProgramScope @relation(fields: [scopeId], references: [id], onDelete: Cascade)
+  moduleId       String       @map("module_id")
+  module         SystemModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  canCreate      Boolean      @default(false) @map("can_create")
+  canRead        Boolean      @default(false) @map("can_read")
+  canUpdate      Boolean      @default(false) @map("can_update")
+  canDelete      Boolean      @default(false) @map("can_delete")
+  canExport      Boolean      @default(false) @map("can_export")
+  canManageFiles Boolean      @default(false) @map("can_manage_files")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  @@unique([scopeId, moduleId])
+  @@map("program_scope_permissions")
   @@schema("core")
 }
 

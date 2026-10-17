@@ -125,6 +125,30 @@ export class EnterpriseAdminController {
     return this.enterpriseService.updateRolePermissions(roleId, body.permissions);
   }
 
+  @Get('scope-permissions/:scopeId')
+  getScopePermissions(@Param('scopeId') scopeId: string) {
+    return this.enterpriseService.getScopePermissions(scopeId);
+  }
+
+  @Put('scope-permissions/:scopeId')
+  updateScopePermissions(
+    @Param('scopeId') scopeId: string,
+    @Body()
+    body: {
+      permissions: Array<{
+        moduleId: string;
+        canCreate: boolean;
+        canRead: boolean;
+        canUpdate: boolean;
+        canDelete: boolean;
+        canExport: boolean;
+        canManageFiles: boolean;
+      }>;
+    },
+  ) {
+    return this.enterpriseService.updateScopePermissions(scopeId, body.permissions);
+  }
+
   // ==========================================
   // 4. USER ASSIGNMENTS
   // ==========================================

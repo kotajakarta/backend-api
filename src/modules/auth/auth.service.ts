@@ -463,7 +463,15 @@ export class AuthService {
         wilayah: { select: { id: true, name: true } },
         cabang: { select: { id: true, name: true, kode: true } },
         scopes: {
-          include: { programScope: true },
+          include: {
+            programScope: {
+              include: {
+                permissions: {
+                  include: { module: true },
+                },
+              },
+            },
+          },
         },
       },
       orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
@@ -511,6 +519,61 @@ export class AuthService {
               canExport: p.canExport,
               canManageFiles: p.canManageFiles,
             };
+          }
+        }
+      }
+
+      // Restrict role permissions by active program scopes if not global and scope permissions are defined
+      if (!isGlobalScope && activeAssignment.scopes.length > 0) {
+        const scopePermissionsList = activeAssignment.scopes.flatMap(
+          (s) => s.programScope.permissions || []
+        );
+
+        if (scopePermissionsList.length > 0) {
+          const scopePermMap = new Map<string, {
+            canCreate: boolean;
+            canRead: boolean;
+            canUpdate: boolean;
+            canDelete: boolean;
+            canExport: boolean;
+            canManageFiles: boolean;
+          }>();
+
+          for (const sp of scopePermissionsList) {
+            if (sp.module?.code) {
+              const existing = scopePermMap.get(sp.module.code) || {
+                canCreate: false,
+                canRead: false,
+                canUpdate: false,
+                canDelete: false,
+                canExport: false,
+                canManageFiles: false,
+              };
+              scopePermMap.set(sp.module.code, {
+                canCreate: existing.canCreate || sp.canCreate,
+                canRead: existing.canRead || sp.canRead,
+                canUpdate: existing.canUpdate || sp.canUpdate,
+                canDelete: existing.canDelete || sp.canDelete,
+                canExport: existing.canExport || sp.canExport,
+                canManageFiles: existing.canManageFiles || sp.canManageFiles,
+              });
+            }
+          }
+
+          for (const modCode of Object.keys(permissions)) {
+            const scopePerm = scopePermMap.get(modCode);
+            if (!scopePerm || !scopePerm.canRead) {
+              delete permissions[modCode];
+            } else {
+              permissions[modCode] = {
+                canCreate: permissions[modCode].canCreate && scopePerm.canCreate,
+                canRead: permissions[modCode].canRead && scopePerm.canRead,
+                canUpdate: permissions[modCode].canUpdate && scopePerm.canUpdate,
+                canDelete: permissions[modCode].canDelete && scopePerm.canDelete,
+                canExport: permissions[modCode].canExport && scopePerm.canExport,
+                canManageFiles: permissions[modCode].canManageFiles && scopePerm.canManageFiles,
+              };
+            }
           }
         }
       }
