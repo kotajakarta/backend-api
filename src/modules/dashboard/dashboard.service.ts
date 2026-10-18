@@ -65,7 +65,7 @@ export class DashboardService {
       };
     }
 
-    const studentWhere: any = { isActive: true, ...whereClause };
+    const studentWhere: any = { statusPool: 'AKTIF_CABANG', isActive: true, ...whereClause };
     if (jenisKelamin) {
       studentWhere.biodata = { jenisKelamin };
     }

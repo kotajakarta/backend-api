@@ -88,7 +88,7 @@ export class DashboardRekapService {
   // Compute aggregation for a specific scope and save into rekap_dashboard_utama
   async computeAndSaveForScope(scopeKey: string, scopeType: 'GLOBAL' | 'WILAYAH' | 'CABANG', entityId?: string) {
     try {
-      const studentWhere: any = { isActive: true };
+      const studentWhere: any = { statusPool: 'AKTIF_CABANG', isActive: true };
       const kelasWhere: any = { isActive: true };
       const cabangWhere: any = { isActive: true };
       const staffWhere: any = { statusPool: 'AKTIF_CABANG' };
