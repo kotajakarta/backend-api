@@ -1371,6 +1371,8 @@ export class MasterDataService implements OnModuleInit {
         },
         siswaStats: {
           totalSiswa: cabang.students.length,
+          totalMuadalah: tingkat7 + tingkat8 + tingkat9 + tingkat10 + tingkat11 + tingkat12,
+          totalNonMuadalah: sekolahLain,
           grup: { hazirlik, hafizlik, ibtidai, ihzari },
           tingkat: { tingkat7, tingkat8, tingkat9, tingkat10, tingkat11, tingkat12, lulus, sekolahLain },
           byGrup: siswaStatsByGrup

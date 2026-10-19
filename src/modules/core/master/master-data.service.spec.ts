@@ -212,3 +212,51 @@ describe('MasterDataService — files go to MinIO, not the database', () => {
     assert.deepEqual(calls['cabang.findUnique'][0].omit?.fotoGedung, false, 'current photos are loaded for comparison');
   });
 });
+
+describe('MasterDataService — cabang student stats (siswaStats)', () => {
+  it('getCabang returns totalMuadalah and totalNonMuadalah correctly', async () => {
+    const { prisma } = makePrisma();
+    cabangRows[0].students = [
+      {
+        id: 'st1',
+        isActive: true,
+        jenisSiswa: 'REGULER',
+        grupDaimi: null,
+        siswaFormal: { tingkat: 7, kelasId: 'k1', kelas: { id: 'k1', name: 'Kelas 7', tingkat: 7 } },
+        dataDaimi: null,
+      },
+      {
+        id: 'st2',
+        isActive: true,
+        jenisSiswa: 'REGULER',
+        grupDaimi: null,
+        siswaFormal: { tingkat: 10, kelasId: 'k2', kelas: { id: 'k2', name: 'Kelas 10', tingkat: 10 } },
+        dataDaimi: null,
+      },
+      {
+        id: 'st3',
+        isActive: true,
+        jenisSiswa: 'REGULER',
+        grupDaimi: null,
+        siswaFormal: null,
+        dataDaimi: null,
+      },
+      {
+        id: 'st4',
+        isActive: false,
+        jenisSiswa: 'REGULER',
+        grupDaimi: null,
+        siswaFormal: { tingkat: 8, kelasId: 'k3', kelas: { id: 'k3', name: 'Kelas 8', tingkat: 8 } },
+        dataDaimi: null,
+      },
+    ] as any;
+
+    try {
+      const rows: any[] = await new MasterDataService(prisma, auditLog, noMinio).getCabang(GLOBAL);
+      assert.equal(rows[0].siswaStats.totalMuadalah, 2);
+      assert.equal(rows[0].siswaStats.totalNonMuadalah, 1);
+    } finally {
+      cabangRows[0].students = [];
+    }
+  });
+});
