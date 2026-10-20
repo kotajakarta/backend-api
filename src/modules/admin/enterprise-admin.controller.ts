@@ -207,11 +207,13 @@ export class EnterpriseAdminController {
   // 5. MASTER COUNTRIES (NEGARA)
   // ==========================================
   @Get('countries')
+  @RequireScope('CABANG')
   getCountries() {
     return this.enterpriseService.getCountries();
   }
 
   @Get('countries/:code/detail')
+  @RequireScope('CABANG')
   getCountryDetail(@Param('code') code: string) {
     return this.enterpriseService.getCountryDetail(code);
   }
