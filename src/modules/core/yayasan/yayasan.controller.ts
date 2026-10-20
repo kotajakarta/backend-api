@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards, Request, Inject } from '@nestjs/common';
 import { YayasanService } from './yayasan.service.js';
 import { CreateYayasanDto } from './dto/create-yayasan.dto.js';
 import { UpdateYayasanDto } from './dto/update-yayasan.dto.js';
@@ -7,7 +7,7 @@ import { AccessControlGuard } from '../../../common/guards/access-control.guard.
 @Controller('yayasan')
 @UseGuards(AccessControlGuard)
 export class YayasanController {
-  constructor(private readonly yayasanService: YayasanService) {}
+  constructor(@Inject(YayasanService) private readonly yayasanService: YayasanService) {}
 
   @Get()
   findAll(

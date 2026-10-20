@@ -1,11 +1,11 @@
-import { Injectable, ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, ForbiddenException, NotFoundException, BadRequestException, Inject } from '@nestjs/common';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
 import { CreateYayasanDto } from './dto/create-yayasan.dto.js';
 import { UpdateYayasanDto } from './dto/update-yayasan.dto.js';
 
 @Injectable()
 export class YayasanService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   private checkExpired5Years(tanggal?: Date | string | null): boolean {
     if (!tanggal) return false;
