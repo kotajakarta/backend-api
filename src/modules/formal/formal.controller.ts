@@ -294,6 +294,12 @@ export class FormalController {
     return this.formalService.getLembagaMuadalah(req.user, req.query.wilayahId);
   }
 
+  @Get('muadalah/rekap-cabang')
+  @UseGuards(AccessControlGuard)
+  getRekapSantriMuadalahPerCabang(@Request() req: any) {
+    return this.formalService.getRekapSantriMuadalahPerCabang(req.user, req.query.wilayahId);
+  }
+
   @Post('muadalah/upload')
   @UseGuards(AccessControlGuard)
   @RequirePermission('LEMBAGA_MUADALAH', 'manageFiles')

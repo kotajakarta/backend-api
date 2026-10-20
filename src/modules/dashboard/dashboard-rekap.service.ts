@@ -281,21 +281,18 @@ export class DashboardRekapService {
 
       const ketersediaanGuru: any[] = [];
       for (const c of cabangs) {
+        if (c.kelas.length === 0) continue;
         const missing: string[] = [];
-        if (c.kelas.length > 0) {
-          for (const sub of requiredSubjects) {
-            let hasTeacherInAllClasses = true;
-            for (const k of c.kelas) {
-              const hasTeacher = k.guruMapelKelas.some(gmk => matchSubject(gmk.mataPelajaran?.name, sub));
-              if (!hasTeacher) {
-                hasTeacherInAllClasses = false;
-                break;
-              }
+        for (const sub of requiredSubjects) {
+          let hasTeacherInAllClasses = true;
+          for (const k of c.kelas) {
+            const hasTeacher = k.guruMapelKelas.some(gmk => matchSubject(gmk.mataPelajaran?.name, sub));
+            if (!hasTeacher) {
+              hasTeacherInAllClasses = false;
+              break;
             }
-            if (!hasTeacherInAllClasses) missing.push(sub);
           }
-        } else {
-          missing.push(...requiredSubjects);
+          if (!hasTeacherInAllClasses) missing.push(sub);
         }
         let status = 'hijau';
         if (missing.length === requiredSubjects.length) status = 'merah';
@@ -628,6 +625,8 @@ export class DashboardRekapService {
 
     return {
       totalSantri: rekap.totalSantri,
+      totalSantriMuadalah: rekap.totalSantriFormal,
+      totalSantriNonMuadalah: rekap.totalNonMuadalah,
       totalKelas: rekap.totalKelas,
       totalGuru: extra.totalGuru ?? 0,
       rbacIdentity,

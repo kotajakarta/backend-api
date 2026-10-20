@@ -1014,13 +1014,17 @@ export class PembelajaranRekapService {
     if (scopeLevel === 'GLOBAL') {
       const [allWilayah, allCabang] = await Promise.all([
         this.prisma.wilayah.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
-        this.prisma.cabang.findMany({ where: { isActive: true }, select: { id: true, name: true, wilayahId: true }, orderBy: { name: 'asc' } })
+        this.prisma.cabang.findMany({
+          where: { isActive: true, kelas: { some: { isActive: true } } },
+          select: { id: true, name: true, wilayahId: true },
+          orderBy: { name: 'asc' }
+        })
       ]);
       filterOptions.wilayahList = allWilayah;
       filterOptions.cabangList = allCabang;
     } else if (scopeLevel === 'WILAYAH') {
       const allCabang = await this.prisma.cabang.findMany({
-        where: { wilayahId: user.wilayahId, isActive: true },
+        where: { wilayahId: user.wilayahId, isActive: true, kelas: { some: { isActive: true } } },
         select: { id: true, name: true, wilayahId: true },
         orderBy: { name: 'asc' }
       });
@@ -1036,7 +1040,7 @@ export class PembelajaranRekapService {
       filteredRekap = filteredRekap.filter(r => validWilayahIds.has(r.unitId));
     } else if (breakdownLevel === 'CABANG') {
       const validCabangIds = new Set(filterOptions.cabangList.map(c => c.id));
-      filteredRekap = filteredRekap.filter(r => validCabangIds.has(r.unitId));
+      filteredRekap = filteredRekap.filter(r => validCabangIds.has(r.unitId) && (r.jumlahKelas ?? 0) > 0);
     }
 
     if (breakdownLevel === 'CABANG') {
@@ -1049,6 +1053,7 @@ export class PembelajaranRekapService {
       if (cabangId) {
         filteredRekap = filteredRekap.filter(r => r.unitId === cabangId);
       }
+      filteredRekap = filteredRekap.filter(r => (r.jumlahKelas ?? 0) > 0);
     } else if (breakdownLevel === 'KELAS') {
       const effectiveCabangId = user?.scope === 'CABANG' ? user.cabangId : cabangId;
       if (effectiveCabangId) {
@@ -1124,8 +1129,10 @@ export class PembelajaranRekapService {
         { optimal: 0, sesuaiJalur: 0, berisiko: 0 }
       );
 
-    // Final average persenKehadiran excluding TES-WILAYAH for official compliance
-    const validUnitsForTotal = unitBreakdown.filter(u => !u.name?.toUpperCase().includes('TES-WILAYAH') && !u.name?.toUpperCase().startsWith('TES-'));
+    // Final average persenKehadiran excluding TES-WILAYAH and 0-class units for official compliance
+    const validUnitsForTotal = unitBreakdown.filter(
+      u => !u.name?.toUpperCase().includes('TES-WILAYAH') && !u.name?.toUpperCase().startsWith('TES-') && (u.jumlahKelas ?? 0) > 0
+    );
     const finalPersenKehadiran = validUnitsForTotal.length > 0
       ? Math.min(100, Math.round(validUnitsForTotal.reduce((acc, u) => acc + (u.persenKehadiran || 0), 0) / validUnitsForTotal.length))
       : persenKehadiran;

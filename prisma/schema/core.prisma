@@ -45,6 +45,8 @@ model Cabang {
   ketuaCabangId             String?               @map("ketua_cabang_id")
   ketuaIslerId              String?               @map("ketua_isler_id")
   ketuaMuadalahId           String?               @map("ketua_muadalah_id")
+  namaYayasan               String?               @map("nama_yayasan")
+  ketuaYayasan              String?               @map("ketua_yayasan")
   statusBangunan            String?               @map("status_bangunan")
   statusTanah               String?               @map("status_tanah")
   alamatNegara              String?               @map("alamat_negara")
@@ -492,7 +494,8 @@ model TargetKuotaCabang {
   targetTingkat9  Int      @default(0) @map("target_tingkat_9")
   targetTingkat10 Int      @default(0) @map("target_tingkat_10")
   targetTingkat11 Int      @default(0) @map("target_tingkat_11")
-  targetTingkat12 Int      @default(0) @map("target_tingkat_12")
+  targetTingkat12   Int      @default(0) @map("target_tingkat_12")
+  targetNonMuadalah Int      @default(0) @map("target_non_muadalah")
 
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")

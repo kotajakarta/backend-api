@@ -284,25 +284,22 @@ export class DashboardService {
 
     const ketersediaanGuru = [];
     for (const cabang of cabangs) {
+      if (cabang.kelas.length === 0) continue;
       const missing = [];
-      if (cabang.kelas.length > 0) {
-        for (const sub of requiredSubjects) {
-          let hasTeacherInAllClasses = true;
-          for (const k of cabang.kelas) {
-            const hasTeacher = k.guruMapelKelas.some(
-              gmk => matchSubject(gmk.mataPelajaran?.name, sub)
-            );
-            if (!hasTeacher) {
-              hasTeacherInAllClasses = false;
-              break;
-            }
-          }
-          if (!hasTeacherInAllClasses) {
-            missing.push(sub);
+      for (const sub of requiredSubjects) {
+        let hasTeacherInAllClasses = true;
+        for (const k of cabang.kelas) {
+          const hasTeacher = k.guruMapelKelas.some(
+            gmk => matchSubject(gmk.mataPelajaran?.name, sub)
+          );
+          if (!hasTeacher) {
+            hasTeacherInAllClasses = false;
+            break;
           }
         }
-      } else {
-        missing.push(...requiredSubjects);
+        if (!hasTeacherInAllClasses) {
+          missing.push(sub);
+        }
       }
       let status = 'hijau';
       if (missing.length === requiredSubjects.length) {
@@ -595,6 +592,8 @@ export class DashboardService {
 
     return {
       totalSantri,
+      totalSantriMuadalah: totalSantriFormal,
+      totalSantriNonMuadalah: nonMuadalahCount,
       totalKelas,
       totalGuru,
       rbacIdentity,
@@ -644,6 +643,7 @@ export class DashboardService {
     const result = [];
 
     for (const cabang of cabangs) {
+      if (cabang.kelas.length === 0) continue;
       const kelasDetail = [];
 
       for (const kelas of cabang.kelas) {

@@ -1124,6 +1124,8 @@ export class MasterDataService implements OnModuleInit {
         ketuaCabangId: true,
         ketuaMuadalahId: true,
         ketuaIslerId: true,
+        namaYayasan: true,
+        ketuaYayasan: true,
         alamatProvId: true,
         alamatProvName: true,
         alamatKabId: true,
@@ -1342,6 +1344,7 @@ export class MasterDataService implements OnModuleInit {
             targetTingkat10: 0,
             targetTingkat11: 0,
             targetTingkat12: 0,
+            targetNonMuadalah: 0,
           };
 
       const { students: _rawStudents, ...cabangClean } = cabang;
@@ -1406,6 +1409,8 @@ export class MasterDataService implements OnModuleInit {
         ketuaCabangId: data.ketuaCabangId || null,
         ketuaMuadalahId: data.ketuaMuadalahId || null,
         ketuaIslerId: data.ketuaIslerId || null,
+        namaYayasan: data.namaYayasan || null,
+        ketuaYayasan: data.ketuaYayasan || null,
         alamatProvId: data.alamatProvId || null,
         alamatProvName: data.alamatProvName || null,
         alamatKabId: data.alamatKabId || null,
@@ -1449,6 +1454,8 @@ export class MasterDataService implements OnModuleInit {
         ketuaCabangId: data.ketuaCabangId || null,
         ketuaMuadalahId: data.ketuaMuadalahId || null,
         ketuaIslerId: data.ketuaIslerId || null,
+        namaYayasan: data.namaYayasan !== undefined ? (data.namaYayasan || null) : undefined,
+        ketuaYayasan: data.ketuaYayasan !== undefined ? (data.ketuaYayasan || null) : undefined,
         alamatProvId: data.alamatProvId || null,
         alamatProvName: data.alamatProvName || null,
         alamatKabId: data.alamatKabId || null,
@@ -1688,6 +1695,8 @@ export class MasterDataService implements OnModuleInit {
         ketuaCabangId: data.ketuaCabangId || null,
         ketuaMuadalahId: data.ketuaMuadalahId || null,
         ketuaIslerId: data.ketuaIslerId || null,
+        namaYayasan: data.namaYayasan !== undefined ? (data.namaYayasan || null) : undefined,
+        ketuaYayasan: data.ketuaYayasan !== undefined ? (data.ketuaYayasan || null) : undefined,
         alamatProvId: data.alamatProvId || null,
         alamatProvName: data.alamatProvName || null,
         alamatKabId: data.alamatKabId || null,
@@ -1870,6 +1879,7 @@ export class MasterDataService implements OnModuleInit {
         targetTingkat10: Number(data.targetTingkat10) || 0,
         targetTingkat11: Number(data.targetTingkat11) || 0,
         targetTingkat12: Number(data.targetTingkat12) || 0,
+        targetNonMuadalah: Number(data.targetNonMuadalah) || 0,
       },
       create: {
         cabangId,
@@ -1884,6 +1894,7 @@ export class MasterDataService implements OnModuleInit {
         targetTingkat10: Number(data.targetTingkat10) || 0,
         targetTingkat11: Number(data.targetTingkat11) || 0,
         targetTingkat12: Number(data.targetTingkat12) || 0,
+        targetNonMuadalah: Number(data.targetNonMuadalah) || 0,
       }
     });
 
@@ -1932,6 +1943,7 @@ export class MasterDataService implements OnModuleInit {
         targetTingkat10: Number(row['Tingkat 10'] || row['Target Tingkat 10'] || 0) || 0,
         targetTingkat11: Number(row['Tingkat 11'] || row['Target Tingkat 11'] || 0) || 0,
         targetTingkat12: Number(row['Tingkat 12'] || row['Target Tingkat 12'] || 0) || 0,
+        targetNonMuadalah: Number(row['Non Muadalah'] || row['Target Non Muadalah'] || 0) || 0,
       };
 
       const rawKapasitas = row['Kapasitas Cabang'] ?? row['Kapasitas Santri'] ?? row['Kapasitas'];

@@ -1,0 +1,31 @@
+[Unit]
+Description=Edaimi Backend API Instance %i (Rootless)
+After=network-online.target
+
+[Container]
+# Menggunakan image lokal hasil build, bukan bind mount source code live
+Image=localhost/esantri-api:latest
+ContainerName=esantri-api-%i
+Network=global_net
+
+# Uploads tetap di-mount bersama
+Volume=/webku/appsku/esantri/backend-api/uploads:/app/uploads:Z
+
+# Memori per instance disesuaikan (misal 2 worker per instance jika dibagi 2)
+Memory=4g
+Environment=NODE_ENV=production
+Environment=NODE_OPTIONS=--max-old-space-size=1536
+Environment=CLUSTER_WORKERS=2
+Environment=DATABASE_POOL_MAX=5
+EnvironmentFile=%h/.secrets/esantri.secret
+
+Exec=node dist/main.js
+
+HealthCmd=node --input-type=module -e "import http from 'http'; http.get('http://localhost:8080/api/v1/health', (r) => { if (r.statusCode === 200) process.exit(0); else process.exit(1); }).on('error', () => process.exit(1));"
+HealthInterval=15s
+HealthTimeout=5s
+HealthRetries=3
+HealthStartPeriod=10s
+
+[Install]
+WantedBy=default.target

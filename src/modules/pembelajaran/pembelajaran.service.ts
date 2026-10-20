@@ -918,7 +918,7 @@ export class PembelajaranService {
         pelaksanaanCompleted,
         pelaksanaanTotal
       };
-    });
+    }).filter(c => c.jumlahRombel > 0);
 
     return {
       periode: { gte: startDate, lte: endDate },
@@ -1106,7 +1106,7 @@ export class PembelajaranService {
     });
 
     const rekap = Array.from(cabangMap.values())
-      .filter(e => e.jumlahRombel > 0 || effectiveCabangId === e.cabangId)
+      .filter(e => e.jumlahRombel > 0)
       .map(e => ({
         cabangId: e.cabangId,
         cabangName: e.cabangName,
@@ -1673,6 +1673,7 @@ export class PembelajaranService {
           details
         };
       })
+      .filter(u => (breakdownLevel === 'CABANG' ? (u.jumlahKelas ?? 0) > 0 : true))
       .sort((a, b) => a.name.localeCompare(b.name));
 
     const kelasOptions = kelasList
@@ -1680,7 +1681,7 @@ export class PembelajaranService {
       .sort((a, b) => a.name.localeCompare(b.name));
 
     const validUnitsForKehadiran = unitBreakdown.filter(
-      u => !u.name.toUpperCase().includes('TES-WILAYAH') && !u.name.toUpperCase().startsWith('TES-')
+      u => !u.name.toUpperCase().includes('TES-WILAYAH') && !u.name.toUpperCase().startsWith('TES-') && (u.jumlahKelas ?? 0) > 0
     );
     const sumPersenKehadiran = validUnitsForKehadiran.reduce((acc, u) => acc + (u.persenKehadiran || 0), 0);
     const finalPersenKehadiran = validUnitsForKehadiran.length > 0

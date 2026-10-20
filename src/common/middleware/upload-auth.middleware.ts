@@ -25,6 +25,10 @@ export function createUploadAuthMiddleware(getNestApp: () => INestApplication | 
       }
     }
 
+    if (token && token.startsWith('Bearer ')) {
+      token = token.slice(7).trim();
+    }
+
     if (!token) {
       return res.status(401).json({
         status: false,
@@ -46,7 +50,10 @@ export function createUploadAuthMiddleware(getNestApp: () => INestApplication | 
       const app = getNestApp();
       if (app) {
         const prisma = app.get(PrismaService);
-        const user = await prisma.user.findUnique({ where: { id: payload.id } });
+        const user = await prisma.user.findUnique({
+          where: { id: payload.id },
+          select: { id: true, scope: true }
+        });
         if (!user) {
           return res.status(401).json({
             status: false,

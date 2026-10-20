@@ -1322,6 +1322,7 @@ export class FormalService {
               select: {
                 id: true,
                 name: true,
+                wilayahId: true,
                 wilayah: {
                   select: { id: true, name: true }
                 }
@@ -1353,13 +1354,51 @@ export class FormalService {
       let t11L = 0, t11P = 0;
       let t12L = 0, t12P = 0;
 
+      const santriByWilayah: Record<string, {
+        id: string;
+        name: string;
+        wustha: number;
+        ulya: number;
+        totalL: number;
+        totalP: number;
+        totalAll: number;
+      }> = {};
+
       item.kelas?.forEach(k => {
         const rawT = (k.tingkat || '').toString().trim();
+        const isWustha = rawT.includes('7') || rawT.includes('8') || rawT.includes('9') || rawT.includes('VII') || rawT.includes('VIII') || rawT.includes('IX');
+        const isUlya = rawT.includes('10') || rawT.includes('11') || rawT.includes('12') || rawT.includes('X') || rawT.includes('XI') || rawT.includes('XII');
+
+        const wId = (k.cabang as any)?.wilayah?.id || (k.cabang as any)?.wilayahId || item.wilayahId || 'TANPA_WILAYAH';
+        const wName = (k.cabang as any)?.wilayah?.name || item.wilayah?.name || 'Tanpa Wilayah';
+
+        if (!santriByWilayah[wId]) {
+          santriByWilayah[wId] = {
+            id: wId,
+            name: wName,
+            wustha: 0,
+            ulya: 0,
+            totalL: 0,
+            totalP: 0,
+            totalAll: 0,
+          };
+        }
+        const wStat = santriByWilayah[wId];
+
         k.siswaFormal?.forEach(sf => {
           const st = sf.student;
           if (!st) return;
           const jk = (st.biodata?.jenisKelamin || (st as any).jenisKelamin || 'L').toUpperCase();
           const isP = jk.startsWith('P') || jk.startsWith('F') || jk.includes('PEREMPUAN') || jk.includes('WANITA');
+
+          if (isP) {
+            wStat.totalP++;
+          } else {
+            wStat.totalL++;
+          }
+          wStat.totalAll++;
+          if (isWustha) wStat.wustha++;
+          if (isUlya) wStat.ulya++;
 
           if (rawT.includes('7') || rawT.includes('VII')) {
             if (isP) t7P++; else t7L++;
@@ -1382,6 +1421,7 @@ export class FormalService {
 
       return {
         ...item,
+        santriByWilayah,
         jumlahSantri: {
           wustha: {
             tingkat7: { l: t7L, p: t7P, total: t7L + t7P },
@@ -1401,6 +1441,110 @@ export class FormalService {
         }
       };
     });
+  }
+
+  async getRekapSantriMuadalahPerCabang(user?: any, targetWilayahId?: string) {
+    const scope = user?.scope;
+    const userWilayahId = user?.wilayahId;
+    const userCabangId = user?.cabangId;
+
+    const cabangWhere: any = { isActive: true };
+    if (scope === 'CABANG' && userCabangId) {
+      cabangWhere.id = userCabangId;
+    } else if (scope === 'WILAYAH' && userWilayahId) {
+      cabangWhere.wilayahId = userWilayahId;
+    } else if (targetWilayahId) {
+      cabangWhere.wilayahId = targetWilayahId;
+    }
+
+    const lembagaList = await this.prisma.lembagaMuadalah.findMany({
+      where: { isActive: true },
+      orderBy: { name: 'asc' },
+      select: { id: true, name: true, code: true, jenjang: true }
+    });
+
+    const cabangList = await this.prisma.cabang.findMany({
+      where: cabangWhere,
+      orderBy: [
+        { wilayah: { name: 'asc' } },
+        { name: 'asc' }
+      ],
+      select: {
+        id: true,
+        name: true,
+        alamatProvName: true,
+        wilayahId: true,
+        wilayah: { select: { id: true, name: true } }
+      }
+    });
+
+    const kelasWithStudents = await this.prisma.kelas.findMany({
+      where: {
+        lembagaMuadalahId: { not: null },
+        cabang: cabangWhere
+      },
+      select: {
+        cabangId: true,
+        lembagaMuadalahId: true,
+        _count: {
+          select: {
+            siswaFormal: {
+              where: {
+                student: {
+                  isActive: true,
+                  statusPool: 'AKTIF_CABANG'
+                }
+              }
+            }
+          }
+        }
+      }
+    });
+
+    const countMap = new Map<string, number>();
+    kelasWithStudents.forEach(k => {
+      if (k.cabangId && k.lembagaMuadalahId) {
+        const key = `${k.cabangId}_${k.lembagaMuadalahId}`;
+        const count = k._count?.siswaFormal || 0;
+        countMap.set(key, (countMap.get(key) || 0) + count);
+      }
+    });
+
+    const rows = cabangList.map(c => {
+      const counts: Record<string, number> = {};
+      let totalCabang = 0;
+      lembagaList.forEach(lm => {
+        const cnt = countMap.get(`${c.id}_${lm.id}`) || 0;
+        counts[lm.id] = cnt;
+        totalCabang += cnt;
+      });
+
+      return {
+        cabangId: c.id,
+        cabangName: c.name,
+        wilayahId: c.wilayahId || '',
+        wilayahName: c.wilayah?.name || 'Tanpa Wilayah',
+        provinsi: c.alamatProvName || '-',
+        counts,
+        totalSantri: totalCabang
+      };
+    });
+
+    const totals: Record<string, number> = {};
+    let grandTotal = 0;
+    lembagaList.forEach(lm => {
+      const sum = rows.reduce((acc, r) => acc + (r.counts[lm.id] || 0), 0);
+      totals[lm.id] = sum;
+      grandTotal += sum;
+    });
+
+    return {
+      lembagaList,
+      rows,
+      totals,
+      grandTotal,
+      totalCabang: rows.length
+    };
   }
 
   async createLembagaMuadalah(data: {

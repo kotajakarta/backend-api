@@ -2215,7 +2215,36 @@ export class StudentService {
       whereClause.siswaFormal = { is: siswaFormalFilter };
     }
     if (filters?.jenisDaimi) {
-      whereClause.dataDaimi = { is: { grup: { is: { jenis: filters.jenisDaimi } } } };
+      if (filters.jenisDaimi === 'TANPA_GRUP' || filters.jenisDaimi.toLowerCase().includes('tanpa') || filters.jenisDaimi === 'NO_GRUP') {
+        whereClause.AND = [
+          ...(whereClause.AND || []),
+          {
+            OR: [
+              { dataDaimi: null },
+              { dataDaimi: { is: { grupId: null } } },
+              { dataDaimi: { is: { grup: null } } }
+            ]
+          },
+          {
+            OR: [
+              { grupDaimi: null },
+              { grupDaimi: '' },
+              { grupDaimi: '-' },
+              { grupDaimi: 'NO_GRUP' }
+            ]
+          }
+        ];
+      } else {
+        whereClause.AND = [
+          ...(whereClause.AND || []),
+          {
+            OR: [
+              { dataDaimi: { is: { grup: { is: { jenis: filters.jenisDaimi } } } } },
+              { grupDaimi: filters.jenisDaimi }
+            ]
+          }
+        ];
+      }
     }
 
     const students = await this.prisma.student.findMany({

@@ -281,3 +281,52 @@ describe('Ringkasan without inline details (details are fetched per week on dema
     assert.deepEqual(res.details, []);
   });
 });
+
+describe('Branches with 0 classes', () => {
+  it('excludes branches with 0 classes from unitBreakdown and wilayah calculations', async () => {
+    const ws = [{ id: 'w1', name: 'Wilayah Satu' }];
+    const cs = [
+      { id: 'c1', name: 'Cabang Aktif', wilayahId: 'w1', wilayah: ws[0] },
+      { id: 'c2_empty', name: 'Cabang Kosong', wilayahId: 'w1', wilayah: ws[0] }
+    ];
+    const ks = [
+      { id: 'k1', name: 'Kelas 1', cabangId: 'c1', cabang: cs[0], ruang: null, lembagaMuadalah: null, siswaFormal: [{ id: 's1', studentId: 'st1' }] }
+    ];
+    const data = {
+      wilayahs: ws,
+      cabangs: cs,
+      kelas: ks,
+      pelaksanaan: [],
+      absensi: [],
+      mapel: { m1: { id: 'm1', name: 'Matematika', aktifPembelajaran: true } }
+    };
+    const { prisma } = makeRekapPrisma(data);
+    const origCabangFindMany = prisma.cabang.findMany;
+    prisma.cabang.findMany = async (args: any) => {
+      let rows = await origCabangFindMany(args);
+      if (args?.where?.kelas?.some?.isActive) {
+        const activeCabangIdsWithKelas = new Set(ks.map(k => k.cabangId));
+        rows = rows.filter((r: any) => activeCabangIdsWithKelas.has(r.id));
+      }
+      return rows;
+    };
+
+    const service = new PembelajaranRekapService(prisma);
+    await service.syncPeriod('2025/2026', 'Ganjil', 'semester');
+
+    // Query Ringkasan as a WILAYAH user
+    const res = await service.getRingkasanFromRekap(
+      { scope: 'WILAYAH', wilayahId: 'w1' },
+      { mode: 'semester', tahunAjaran: '2025/2026', semester: 'Ganjil' }
+    );
+
+    // c2_empty must NOT be in unitBreakdown
+    assert.equal(res.unitBreakdown.length, 1);
+    assert.equal(res.unitBreakdown[0].id, 'c1');
+    assert.equal(res.breakdownTotal, 1);
+
+    // filterOptions.cabangList must not contain c2_empty
+    assert.ok(!res.filterOptions.cabangList.some(c => c.id === 'c2_empty'));
+  });
+});
+
