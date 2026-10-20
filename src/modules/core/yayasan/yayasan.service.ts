@@ -7,6 +7,23 @@ import { UpdateYayasanDto } from './dto/update-yayasan.dto.js';
 export class YayasanService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
+  private getEffectiveLegalDoc(item: {
+    tanggalSkKemenkumhamPerubahan?: Date | string | null;
+    tanggalAkteNotarisPerubahan?: Date | string | null;
+    tanggalSkKemenkumhamPendirian?: Date | string | null;
+    tanggalBerdiri?: Date | string | null;
+  }) {
+    const tglPerubahan = item.tanggalSkKemenkumhamPerubahan || item.tanggalAkteNotarisPerubahan;
+    if (tglPerubahan) {
+      return { date: tglPerubahan, source: 'PERUBAHAN' as const };
+    }
+    const tglPendirian = item.tanggalSkKemenkumhamPendirian || item.tanggalBerdiri;
+    if (tglPendirian) {
+      return { date: tglPendirian, source: 'PENDIRIAN' as const };
+    }
+    return { date: null, source: 'NONE' as const };
+  }
+
   private checkExpired5Years(tanggal?: Date | string | null): boolean {
     if (!tanggal) return false;
     const dateObj = new Date(tanggal);
@@ -74,11 +91,13 @@ export class YayasanService {
     });
 
     const enriched = items.map((item) => {
-      const tglPerubahan = item.tanggalSkKemenkumhamPerubahan || item.tanggalAkteNotarisPerubahan;
-      const isExpired5Tahun = this.checkExpired5Years(tglPerubahan);
+      const effectiveDoc = this.getEffectiveLegalDoc(item);
+      const isExpired5Tahun = this.checkExpired5Years(effectiveDoc.date);
       return {
         ...item,
         isExpired5Tahun,
+        legalDocSource: effectiveDoc.source,
+        effectiveLegalDocDate: effectiveDoc.date,
         totalCabang: item._count?.cabangList || 0
       };
     });
@@ -124,12 +143,14 @@ export class YayasanService {
       }
     }
 
-    const tglPerubahan = yayasan.tanggalSkKemenkumhamPerubahan || yayasan.tanggalAkteNotarisPerubahan;
-    const isExpired5Tahun = this.checkExpired5Years(tglPerubahan);
+    const effectiveDoc = this.getEffectiveLegalDoc(yayasan);
+    const isExpired5Tahun = this.checkExpired5Years(effectiveDoc.date);
 
     return {
       ...yayasan,
       isExpired5Tahun,
+      legalDocSource: effectiveDoc.source,
+      effectiveLegalDocDate: effectiveDoc.date,
       totalCabang: yayasan.cabangList.length
     };
   }
