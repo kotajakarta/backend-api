@@ -8,18 +8,14 @@ export class YayasanService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   private getEffectiveLegalDoc(item: {
-    tanggalSkKemenkumhamPerubahan?: Date | string | null;
     tanggalAkteNotarisPerubahan?: Date | string | null;
-    tanggalSkKemenkumhamPendirian?: Date | string | null;
     tanggalBerdiri?: Date | string | null;
   }) {
-    const tglPerubahan = item.tanggalSkKemenkumhamPerubahan || item.tanggalAkteNotarisPerubahan;
-    if (tglPerubahan) {
-      return { date: tglPerubahan, source: 'PERUBAHAN' as const };
+    if (item.tanggalAkteNotarisPerubahan) {
+      return { date: item.tanggalAkteNotarisPerubahan, source: 'PERUBAHAN' as const };
     }
-    const tglPendirian = item.tanggalSkKemenkumhamPendirian || item.tanggalBerdiri;
-    if (tglPendirian) {
-      return { date: tglPendirian, source: 'PENDIRIAN' as const };
+    if (item.tanggalBerdiri) {
+      return { date: item.tanggalBerdiri, source: 'PENDIRIAN' as const };
     }
     return { date: null, source: 'NONE' as const };
   }
@@ -194,9 +190,7 @@ export class YayasanService {
       namaNotarisPerubahan: dto.namaNotarisPerubahan?.trim() || null,
       tanggalAkteNotarisPerubahan: this.parseDate(dto.tanggalAkteNotarisPerubahan),
       noSkKemenkumhamPendirian: dto.noSkKemenkumhamPendirian?.trim() || null,
-      tanggalSkKemenkumhamPendirian: this.parseDate(dto.tanggalSkKemenkumhamPendirian),
       noSkKemenkumhamPerubahan: dto.noSkKemenkumhamPerubahan?.trim() || null,
-      tanggalSkKemenkumhamPerubahan: this.parseDate(dto.tanggalSkKemenkumhamPerubahan),
       isActive: dto.isActive !== undefined ? dto.isActive : true
     };
 
@@ -246,9 +240,7 @@ export class YayasanService {
     if (dto.namaNotarisPerubahan !== undefined) data.namaNotarisPerubahan = dto.namaNotarisPerubahan?.trim() || null;
     if (dto.tanggalAkteNotarisPerubahan !== undefined) data.tanggalAkteNotarisPerubahan = this.parseDate(dto.tanggalAkteNotarisPerubahan);
     if (dto.noSkKemenkumhamPendirian !== undefined) data.noSkKemenkumhamPendirian = dto.noSkKemenkumhamPendirian?.trim() || null;
-    if (dto.tanggalSkKemenkumhamPendirian !== undefined) data.tanggalSkKemenkumhamPendirian = this.parseDate(dto.tanggalSkKemenkumhamPendirian);
     if (dto.noSkKemenkumhamPerubahan !== undefined) data.noSkKemenkumhamPerubahan = dto.noSkKemenkumhamPerubahan?.trim() || null;
-    if (dto.tanggalSkKemenkumhamPerubahan !== undefined) data.tanggalSkKemenkumhamPerubahan = this.parseDate(dto.tanggalSkKemenkumhamPerubahan);
     if (dto.isActive !== undefined) data.isActive = dto.isActive;
 
     const updated = await this.prisma.yayasan.update({

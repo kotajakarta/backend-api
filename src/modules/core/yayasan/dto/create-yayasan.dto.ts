@@ -95,15 +95,9 @@ export class CreateYayasanDto {
   @IsOptional()
   noSkKemenkumhamPendirian?: string;
 
-  @IsOptional()
-  tanggalSkKemenkumhamPendirian?: string | Date;
-
   @IsString()
   @IsOptional()
   noSkKemenkumhamPerubahan?: string;
-
-  @IsOptional()
-  tanggalSkKemenkumhamPerubahan?: string | Date;
 
   @IsBoolean()
   @IsOptional()

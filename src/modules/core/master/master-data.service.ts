@@ -1136,8 +1136,11 @@ export class MasterDataService implements OnModuleInit {
             sekretaris: true,
             bendahara: true,
             noAkteNotaris: true,
+            noAkteNotarisPerubahan: true,
+            noSkKemenkumhamPendirian: true,
             noSkKemenkumhamPerubahan: true,
-            tanggalSkKemenkumhamPerubahan: true
+            tanggalBerdiri: true,
+            tanggalAkteNotarisPerubahan: true
           }
         },
         alamatProvId: true,
