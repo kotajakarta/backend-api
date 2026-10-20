@@ -6,6 +6,7 @@ import { MinioModule } from './common/minio/minio.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { StudentModule } from './modules/core/student/student.module.js';
 import { MasterDataModule } from './modules/core/master/master-data.module.js';
+import { YayasanModule } from './modules/core/yayasan/yayasan.module.js';
 import { AbsensiModule } from './modules/absensi/absensi.module.js';
 import { FormalModule } from './modules/formal/formal.module.js';
 import { AdminModule } from './modules/admin/admin.module.js';
@@ -37,6 +38,7 @@ import { PemesananBukuModule } from './modules/pemesanan-buku/pemesanan-buku.mod
     PesantrenExternalModule,
 
     MasterDataModule,
+    YayasanModule,
     PengaturanModule,
     AbsensiModule,
     FormalModule,

@@ -951,6 +951,21 @@ export class StudentService {
           },
           orderBy: { tanggalMasuk: 'desc' }
         },
+        riwayatKelasFormal: {
+          select: {
+            id: true,
+            kelasId: true,
+            tahunAjaran: true,
+            semester: true,
+            kelas: {
+              select: {
+                id: true,
+                name: true,
+                tingkat: true,
+              }
+            }
+          }
+        },
       }
     });
   }

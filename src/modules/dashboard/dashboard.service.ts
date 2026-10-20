@@ -465,7 +465,9 @@ export class DashboardService {
         });
 
         kelengkapanEntities.push({
+          id: w.id,
           name: w.name,
+          type: 'wilayah',
           siswa: { total, lengkap, percent: total > 0 ? Math.round((lengkap / total) * 100) : 0 },
           guru: { total: totalGuru, lengkap: lengkapGuru, percent: totalGuru > 0 ? Math.round((lengkapGuru / totalGuru) * 100) : 0 }
         });
@@ -492,7 +494,9 @@ export class DashboardService {
         });
 
         kelengkapanEntities.push({
+          id: c.id,
           name: c.name,
+          type: 'cabang',
           siswa: { total, lengkap, percent: total > 0 ? Math.round((lengkap / total) * 100) : 0 },
           guru: { total: totalGuru, lengkap: lengkapGuru, percent: totalGuru > 0 ? Math.round((lengkapGuru / totalGuru) * 100) : 0 }
         });
@@ -503,41 +507,57 @@ export class DashboardService {
         orderBy: { name: 'asc' }
       });
       for (const k of kelasList) {
+        const kelasCondition = {
+          OR: [
+            { siswaFormal: { kelasId: k.id } },
+            ...(taAktif && semAktif ? [{ riwayatKelasFormal: { some: { kelasId: k.id, tahunAjaran: taAktif, semester: semAktif } } }] : [{ riwayatKelasFormal: { some: { kelasId: k.id } } }])
+          ]
+        };
         const total = await this.prisma.student.count({
           where: { 
             ...studentWhere, 
-            riwayatKelasFormal: { some: { kelasId: k.id, tahunAjaran: taAktif, semester: semAktif } } 
+            ...kelasCondition
           }
         });
         const lengkap = total === 0 ? 0 : await this.prisma.student.count({
           where: { 
             ...studentWhere, 
-            riwayatKelasFormal: { some: { kelasId: k.id, tahunAjaran: taAktif, semester: semAktif } },
+            ...kelasCondition,
             biodata: { ...(studentWhere.biodata || {}), ...fullDataBiodataCondition }
           }
         });
         kelengkapanEntities.push({
+          id: k.id,
           name: k.name,
+          type: 'kelas',
           siswa: { total, lengkap, percent: total > 0 ? Math.round((lengkap / total) * 100) : 0 }
         });
       }
 
+      const tanpaKelasCondition = {
+        AND: [
+          { OR: [{ siswaFormal: null }, { siswaFormal: { kelasId: null } }] },
+          ...(taAktif && semAktif ? [{ riwayatKelasFormal: { none: { tahunAjaran: taAktif, semester: semAktif } } }] : [{ riwayatKelasFormal: { none: {} } }])
+        ]
+      };
       const totalBelum = await this.prisma.student.count({
         where: {
           ...studentWhere,
-          riwayatKelasFormal: { none: { tahunAjaran: taAktif, semester: semAktif } }
+          ...tanpaKelasCondition
         }
       });
       if (totalBelum > 0) {
         const lengkapBelum = await this.prisma.student.count({
           where: {
             ...studentWhere,
-            riwayatKelasFormal: { none: { tahunAjaran: taAktif, semester: semAktif } },
+            ...tanpaKelasCondition,
             biodata: { ...(studentWhere.biodata || {}), ...fullDataBiodataCondition }
           }
         });
         kelengkapanEntities.push({
+          id: 'tanpa_kelas',
           name: 'Belum Masuk Kelas',
+          type: 'tanpa_kelas',
           siswa: { total: totalBelum, lengkap: lengkapBelum, percent: Math.round((lengkapBelum / totalBelum) * 100) }
         });
       }

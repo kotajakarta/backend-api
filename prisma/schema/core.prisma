@@ -17,6 +17,7 @@ model Wilayah {
   pemesananBukuCabang  PemesananBukuCabang[]
   pemesananBukuWilayah PemesananBukuWilayah[]
   userAssignments      UserAssignment[]
+  yayasanList          Yayasan[]
 
   @@map("wilayah")
   @@schema("core")
@@ -47,6 +48,8 @@ model Cabang {
   ketuaMuadalahId           String?               @map("ketua_muadalah_id")
   namaYayasan               String?               @map("nama_yayasan")
   ketuaYayasan              String?               @map("ketua_yayasan")
+  statusIjop                String?               @default("Belum Ada IJOP") @map("status_ijop")
+  yayasanId                 String?               @map("yayasan_id")
   statusBangunan            String?               @map("status_bangunan")
   statusTanah               String?               @map("status_tanah")
   alamatNegara              String?               @map("alamat_negara")
@@ -63,6 +66,7 @@ model Cabang {
   countryId                 String?               @map("country_id")
   wilayah                   Wilayah?              @relation(fields: [wilayahId], references: [id])
   country                   Country?              @relation(fields: [countryId], references: [id])
+  yayasan                   Yayasan?              @relation(fields: [yayasanId], references: [id])
   permintaanTarikRequesting PermintaanTarikData[] @relation("RequestingCabang")
   permintaanTarikTarget     PermintaanTarikData[] @relation("TargetCabang")
   riwayatPendidikan         RiwayatPendidikan[]
@@ -685,6 +689,7 @@ model Country {
   cabangs        Cabang[]
   fieldConfigs   CountryFieldConfig[]
   scopeAffinity  ProgramScopeCountry[]
+  yayasanList    Yayasan[]
 
   @@map("countries")
   @@schema("core")
@@ -727,6 +732,61 @@ model CountryFieldConfig {
   @@map("country_field_configs")
   @@schema("core")
 }
+
+model Yayasan {
+  id                            String    @id @default(uuid())
+  nama                          String    @map("nama")
+  wilayahId                     String    @map("wilayah_id")
+  wilayah                       Wilayah   @relation(fields: [wilayahId], references: [id])
+
+  // Pengurus Yayasan
+  ketua                         String?   @map("ketua")
+  sekretaris                    String?   @map("sekretaris")
+  bendahara                     String?   @map("bendahara")
+
+  // Alamat Yayasan (standar wilindo-api.md & Master Negara)
+  countryId                     String?   @map("country_id")
+  country                       Country?  @relation(fields: [countryId], references: [id])
+  alamatNegara                  String?   @default("Indonesia") @map("alamat_negara")
+  alamatProvId                  String?   @map("alamat_prov_id")
+  alamatProvName                String?   @map("alamat_prov_name")
+  alamatKabId                   String?   @map("alamat_kab_id")
+  alamatKabName                 String?   @map("alamat_kab_name")
+  alamatKecId                   String?   @map("alamat_kec_id")
+  alamatKecName                 String?   @map("alamat_kec_name")
+  alamatKelId                   String?   @map("alamat_kel_id")
+  alamatKelName                 String?   @map("alamat_kel_name")
+  alamatJalan                   String?   @map("alamat_jalan")
+  kodePos                       String?   @map("kode_pos")
+
+  // Akte Notaris Pendirian
+  noAkteNotaris                 String?   @map("no_akte_notaris")
+  namaNotaris                   String?   @map("nama_notaris")
+  tanggalBerdiri                DateTime? @map("tanggal_berdiri")
+
+  // Akte Notaris Perubahan Terakhir
+  noAkteNotarisPerubahan        String?   @map("no_akte_notaris_perubahan")
+  namaNotarisPerubahan          String?   @map("nama_notaris_perubahan")
+  tanggalAkteNotarisPerubahan   DateTime? @map("tanggal_akte_notaris_perubahan")
+
+  // SK Kemenkumham Pendirian
+  noSkKemenkumhamPendirian      String?   @map("no_sk_kemenkumham_pendirian")
+  tanggalSkKemenkumhamPendirian DateTime? @map("tanggal_sk_kemenkumham_pendirian")
+
+  // SK Kemenkumham Perubahan Terakhir
+  noSkKemenkumhamPerubahan      String?   @map("no_sk_kemenkumham_perubahan")
+  tanggalSkKemenkumhamPerubahan DateTime? @map("tanggal_sk_kemenkumham_perubahan")
+
+  cabangList                    Cabang[]
+
+  isActive                      Boolean   @default(true) @map("is_active")
+  createdAt                     DateTime  @default(now()) @map("created_at")
+  updatedAt                     DateTime  @updatedAt @map("updated_at")
+
+  @@map("yayasan")
+  @@schema("core")
+}
+
 
 
 

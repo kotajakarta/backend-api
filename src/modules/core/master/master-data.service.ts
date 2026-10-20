@@ -1126,6 +1126,20 @@ export class MasterDataService implements OnModuleInit {
         ketuaIslerId: true,
         namaYayasan: true,
         ketuaYayasan: true,
+        statusIjop: true,
+        yayasanId: true,
+        yayasan: {
+          select: {
+            id: true,
+            nama: true,
+            ketua: true,
+            sekretaris: true,
+            bendahara: true,
+            noAkteNotaris: true,
+            noSkKemenkumhamPerubahan: true,
+            tanggalSkKemenkumhamPerubahan: true
+          }
+        },
         alamatProvId: true,
         alamatProvName: true,
         alamatKabId: true,
@@ -1395,6 +1409,16 @@ export class MasterDataService implements OnModuleInit {
     }
     const kodeCabang = data.kode || (await this.generateNextKodeCabang());
 
+    let namaYayasan = data.namaYayasan || null;
+    let ketuaYayasan = data.ketuaYayasan || null;
+    if (data.yayasanId) {
+      const y = await this.prisma.yayasan.findUnique({ where: { id: data.yayasanId } });
+      if (y) {
+        namaYayasan = y.nama;
+        ketuaYayasan = y.ketua || ketuaYayasan;
+      }
+    }
+
     const result = await this.prisma.cabang.create({
       data: {
         kode: kodeCabang,
@@ -1409,8 +1433,10 @@ export class MasterDataService implements OnModuleInit {
         ketuaCabangId: data.ketuaCabangId || null,
         ketuaMuadalahId: data.ketuaMuadalahId || null,
         ketuaIslerId: data.ketuaIslerId || null,
-        namaYayasan: data.namaYayasan || null,
-        ketuaYayasan: data.ketuaYayasan || null,
+        namaYayasan,
+        ketuaYayasan,
+        statusIjop: data.statusIjop || 'Belum Ada IJOP',
+        yayasanId: data.yayasanId || null,
         alamatProvId: data.alamatProvId || null,
         alamatProvName: data.alamatProvName || null,
         alamatKabId: data.alamatKabId || null,
@@ -1439,6 +1465,17 @@ export class MasterDataService implements OnModuleInit {
       if (user.scope === 'WILAYAH') data.wilayahId = user.wilayahId;
       if (user.scope === 'CABANG') data.wilayahId = existingCabang.wilayahId;
     }
+
+    let namaYayasan = data.namaYayasan !== undefined ? (data.namaYayasan || null) : undefined;
+    let ketuaYayasan = data.ketuaYayasan !== undefined ? (data.ketuaYayasan || null) : undefined;
+    if (data.yayasanId) {
+      const y = await this.prisma.yayasan.findUnique({ where: { id: data.yayasanId } });
+      if (y) {
+        namaYayasan = y.nama;
+        ketuaYayasan = y.ketua || ketuaYayasan;
+      }
+    }
+
     const result = await this.prisma.cabang.update({
       where: { id },
       data: {
@@ -1454,8 +1491,10 @@ export class MasterDataService implements OnModuleInit {
         ketuaCabangId: data.ketuaCabangId || null,
         ketuaMuadalahId: data.ketuaMuadalahId || null,
         ketuaIslerId: data.ketuaIslerId || null,
-        namaYayasan: data.namaYayasan !== undefined ? (data.namaYayasan || null) : undefined,
-        ketuaYayasan: data.ketuaYayasan !== undefined ? (data.ketuaYayasan || null) : undefined,
+        namaYayasan,
+        ketuaYayasan,
+        statusIjop: data.statusIjop !== undefined ? (data.statusIjop || 'Belum Ada IJOP') : undefined,
+        yayasanId: data.yayasanId !== undefined ? (data.yayasanId || null) : undefined,
         alamatProvId: data.alamatProvId || null,
         alamatProvName: data.alamatProvName || null,
         alamatKabId: data.alamatKabId || null,
@@ -1617,7 +1656,15 @@ export class MasterDataService implements OnModuleInit {
     if (user) await this.checkCabangAccess(id, user);
     const cabang = await this.prisma.cabang.findUnique({
       where: { id },
-      include: { country: true },
+      include: {
+        country: true,
+        yayasan: {
+          include: {
+            wilayah: { select: { id: true, name: true } },
+            country: { select: { id: true, name: true, code: true } }
+          }
+        }
+      },
       omit: CABANG_PHOTOS_OPT_IN
     });
     if (!cabang) throw new Error('Cabang tidak ditemukan');
@@ -1678,6 +1725,16 @@ export class MasterDataService implements OnModuleInit {
     // Form Profil Cabang selalu mengirim semua foto yang dimuatnya, jadi foto yang
     // kosong/tidak dikirim berarti dihapus (perilaku lama dipertahankan).
     const current = await this.prisma.cabang.findUnique({ where: { id }, omit: CABANG_PHOTOS_OPT_IN });
+    let namaYayasan = data.namaYayasan !== undefined ? (data.namaYayasan || null) : undefined;
+    let ketuaYayasan = data.ketuaYayasan !== undefined ? (data.ketuaYayasan || null) : undefined;
+    if (data.yayasanId) {
+      const y = await this.prisma.yayasan.findUnique({ where: { id: data.yayasanId } });
+      if (y) {
+        namaYayasan = y.nama;
+        ketuaYayasan = y.ketua || ketuaYayasan;
+      }
+    }
+
     const result = await applyImageFields(this.minio, {
       input: Object.fromEntries(CABANG_PHOTO_FIELDS.map(f => [f, data[f]])),
       current,
@@ -1695,8 +1752,11 @@ export class MasterDataService implements OnModuleInit {
         ketuaCabangId: data.ketuaCabangId || null,
         ketuaMuadalahId: data.ketuaMuadalahId || null,
         ketuaIslerId: data.ketuaIslerId || null,
-        namaYayasan: data.namaYayasan !== undefined ? (data.namaYayasan || null) : undefined,
-        ketuaYayasan: data.ketuaYayasan !== undefined ? (data.ketuaYayasan || null) : undefined,
+        namaYayasan,
+        ketuaYayasan,
+        statusIjop: data.statusIjop !== undefined ? (data.statusIjop || 'Belum Ada IJOP') : undefined,
+        yayasanId: data.yayasanId !== undefined ? (data.yayasanId || null) : undefined,
+        countryId: data.countryId !== undefined ? (data.countryId || null) : undefined,
         alamatProvId: data.alamatProvId || null,
         alamatProvName: data.alamatProvName || null,
         alamatKabId: data.alamatKabId || null,
@@ -1706,7 +1766,7 @@ export class MasterDataService implements OnModuleInit {
         alamatKelId: data.alamatKelId || null,
         alamatKelName: data.alamatKelName || null,
         alamatJalan: data.alamatJalan || null,
-        alamatNegara: data.alamatNegara || null,
+        alamatNegara: data.alamatNegara !== undefined ? (data.alamatNegara || null) : undefined,
         urlGoogleMaps: data.urlGoogleMaps || null,
         statusTanah: data.statusTanah || null,
         statusBangunan: data.statusBangunan || null,
