@@ -234,4 +234,88 @@ describe('PemesananBukuService — wilayah', () => {
     assert.equal(panggil, 1, 'cabang dimuat sekali untuk semua wilayah');
     assert.equal(live, 1, 'angka live dihitung sekali untuk semua cabang');
   });
+
+  it('sesuaikanPesananCabang: berhasil di semester Ganjil, meng-upsert ke SUBMITTED_CABANG dan hitung buku guru', async () => {
+    const { svc } = buatService();
+    // Cabang cab-c (Cabang Kosong) belum ada pesanan
+    const res = await svc.sesuaikanPesananCabang(W1, {
+      sesiId: 'sesi-1',
+      cabangId: 'cab-c',
+      items: [
+        { tingkat: 7, jumlahSantri: 35 }, // 35 santri -> 2 guru -> total 37
+        { tingkat: 8, jumlahSantri: 15 }, // 15 santri -> 1 guru -> total 16
+      ],
+    });
+    const rowC = res.rows.find((r) => r.cabangId === 'cab-c');
+    assert.equal(rowC?.status, 'SUBMITTED_CABANG');
+    assert.equal(rowC?.total, 37 + 16);
+    const item7 = rowC?.items.find((i) => i.tingkat === 7);
+    assert.equal(item7?.jumlahSantri, 35);
+    assert.equal(item7?.jumlahGuru, 2);
+    assert.equal(item7?.total, 37);
+  });
+
+  it('sesuaikanPesananCabang: ditolak jika semester Genap', async () => {
+    const seed = seedDasar();
+    seed.sesiPemesananBuku.push({
+      id: 'sesi-genap-aktif',
+      tahunAjaran: '2026/2027',
+      semester: 'GENAP',
+      isActive: true,
+      isOpen: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const { svc } = buatService(seed);
+    await assert.rejects(
+      svc.sesuaikanPesananCabang(W1, {
+        sesiId: 'sesi-genap-aktif',
+        cabangId: 'cab-c',
+        items: [{ tingkat: 7, jumlahSantri: 20 }],
+      }),
+      /semester Ganjil/,
+    );
+  });
+
+  it('sesuaikanPesananCabang: ditolak jika cabang di luar wilayah user', async () => {
+    const { svc } = buatService();
+    // cab-d berada di wil-2, W1 adalah wil-1
+    await assert.rejects(
+      svc.sesuaikanPesananCabang(W1, {
+        sesiId: 'sesi-1',
+        cabangId: 'cab-d',
+        items: [{ tingkat: 7, jumlahSantri: 20 }],
+      }),
+      /Cabang tidak berada di bawah wilayah Anda/,
+    );
+  });
+
+  it('sesuaikanPesananCabang: ditolak jika wilayah sudah SUBMITTED_WILAYAH', async () => {
+    const { svc } = await siapCetak();
+    await svc.uploadTtd(W1, 'sesi-1', file(await png(), 'scan.png'));
+    await svc.submitWilayah(W1, 'sesi-1');
+    await assert.rejects(
+      svc.sesuaikanPesananCabang(W1, {
+        sesiId: 'sesi-1',
+        cabangId: 'cab-a',
+        items: [{ tingkat: 7, jumlahSantri: 20 }],
+      }),
+      /Pesanan wilayah sudah dikunci/,
+    );
+  });
+
+  it('sesuaikanPesananCabang: mereset scan/cetakan wilayah lama jika ada penyesuaian baru', async () => {
+    const { svc, storage } = await siapCetak();
+    await svc.uploadTtd(W1, 'sesi-1', file(await png(), 'scan.png'));
+    assert.equal(storage.files.size, 1);
+
+    // Penyesuaian oleh wilayah harus me-reset cetakan dan scan lama
+    const res = await svc.sesuaikanPesananCabang(W1, {
+      sesiId: 'sesi-1',
+      cabangId: 'cab-b',
+      items: [{ tingkat: 8, jumlahSantri: 40 }], // diubah dari 30
+    });
+    assert.equal(res.ttd, null, 'scan dilepas');
+    assert.equal(storage.files.size, 0, 'file scan di storage dihapus');
+  });
 });

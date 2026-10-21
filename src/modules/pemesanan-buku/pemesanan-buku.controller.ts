@@ -26,6 +26,7 @@ import { RequireDivisi, RequireScope, RequirePermission } from '../../common/dec
 import { PemesananBukuService } from './pemesanan-buku.service.js';
 import { PemesananBukuSesiService } from './pemesanan-buku-sesi.service.js';
 import { CreateSesiDto, SesiBodyDto, UpdateSesiDto } from './dto/sesi.dto.js';
+import { SesuaikanCabangDto } from './dto/sesuaikan-cabang.dto.js';
 import { MAX_TTD_BYTES } from './pemesanan-buku-file.js';
 
 export function kirimBerkas(
@@ -168,6 +169,12 @@ export class PemesananBukuController {
   @RequirePermission('PEMESANAN_BUKU', 'create')
   submitWilayah(@Request() req: any, @Body() body: SesiBodyDto) {
     return this.service.submitWilayah(req.user, body.sesiId);
+  }
+
+  @Put('wilayah/sesuaikan-cabang')
+  @RequirePermission('PEMESANAN_BUKU', 'update')
+  sesuaikanCabang(@Request() req: any, @Body() dto: SesuaikanCabangDto) {
+    return this.service.sesuaikanPesananCabang(req.user, dto);
   }
 
   @Get('wilayah/final')

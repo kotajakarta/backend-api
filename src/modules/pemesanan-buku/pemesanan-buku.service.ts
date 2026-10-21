@@ -15,6 +15,7 @@ import { PemesananBukuSesiService, type SesiDto, type SesiRow } from './pemesana
 import { PemesananBukuPdfService, type BeritaAcaraData } from './pemesanan-buku-pdf.service.js';
 import { PemesananBukuTtdStorage } from './pemesanan-buku-ttd.storage.js';
 import {
+  hitungGuru,
   hitungPesanan,
   itemRingkas,
   kelompokkanRombel,
@@ -620,6 +621,121 @@ export class PemesananBukuService {
 
   submitWilayah(u: PenggunaPesanan, sesiId: string) {
     return this.ubahStatusWilayah(u, sesiId, 'SUBMITTED_WILAYAH');
+  }
+
+  async sesuaikanPesananCabang(
+    u: PenggunaPesanan,
+    dto: { sesiId: string; cabangId: string; items: { tingkat: number; jumlahSantri: number }[] },
+  ) {
+    this.wajibScope(u, 'WILAYAH');
+    const sesi = await this.sesiService.resolveSesi(dto.sesiId);
+    this.sesiService.assertTerbuka(sesi);
+
+    if (sesi.semester !== 'GANJIL') {
+      throw new BadRequestException('Penyesuaian data pesanan cabang oleh Wilayah hanya diperbolehkan untuk semester Ganjil.');
+    }
+
+    const wilayah = await this.aksesWilayah(u);
+    const cabang = await this.prisma.cabang.findUnique({
+      where: { id: dto.cabangId },
+      select: { id: true, name: true, kode: true, wilayahId: true },
+    });
+    if (!cabang) throw new NotFoundException('Cabang tidak ditemukan.');
+    if (cabang.wilayahId !== wilayah.id) {
+      throw new ForbiddenException('Cabang tidak berada di bawah wilayah Anda.');
+    }
+
+    const pw = await this.prisma.pemesananBukuWilayah.findUnique({
+      where: { sesiId_wilayahId: { sesiId: sesi.id, wilayahId: wilayah.id } },
+    });
+    if (pw?.status === 'SUBMITTED_WILAYAH') {
+      throw new BadRequestException(MSG_WILAYAH_TERKUNCI);
+    }
+
+    const mapInput = new Map<number, number>();
+    for (const it of dto.items) {
+      if (!TINGKAT_LIST.includes(it.tingkat as any)) {
+        throw new BadRequestException(`Tingkat ${it.tingkat} tidak valid.`);
+      }
+      if (typeof it.jumlahSantri !== 'number' || it.jumlahSantri < 0) {
+        throw new BadRequestException(`Jumlah santri untuk tingkat ${it.tingkat} harus >= 0.`);
+      }
+      mapInput.set(it.tingkat, it.jumlahSantri);
+    }
+
+    const itemsToSave: ItemRingkas[] = TINGKAT_LIST.map((t) => {
+      const santri = mapInput.get(t) ?? 0;
+      const guru = hitungGuru(santri);
+      return {
+        tingkat: t,
+        jumlahSantri: santri,
+        jumlahGuru: guru,
+        total: santri + guru,
+      };
+    });
+
+    const totalSantriSemua = itemsToSave.reduce((acc, i) => acc + i.jumlahSantri, 0);
+    if (totalSantriSemua === 0) {
+      throw new BadRequestException('Total santri tidak boleh 0.');
+    }
+
+    const now = new Date();
+    const dataCabang = {
+      wilayahId: wilayah.id,
+      status: 'SUBMITTED_CABANG' as const,
+      submittedAt: now,
+      submittedById: u.id,
+      submittedByName: this.namaPengguna(u),
+    };
+
+    let scanBasi: string | null = null;
+    const pesananCabang = await this.prisma.pemesananBukuCabang.findUnique({
+      where: { sesiId_cabangId: { sesiId: sesi.id, cabangId: cabang.id } },
+    });
+
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        if (!pesananCabang) {
+          let nomor = nomorCabang(sesi, cabang);
+          const bentrok = await tx.pemesananBukuCabang.findUnique({ where: { nomor }, select: { cabangId: true } });
+          if (bentrok && bentrok.cabangId !== cabang.id) nomor = `${nomor}-${cabang.id.slice(0, 4).toUpperCase()}`;
+          await tx.pemesananBukuCabang.create({
+            data: {
+              sesiId: sesi.id,
+              cabangId: cabang.id,
+              nomor,
+              ...dataCabang,
+              items: { create: itemsToSave },
+            },
+          });
+        } else {
+          const res = await tx.pemesananBukuCabang.updateMany({
+            where: { id: pesananCabang.id },
+            data: dataCabang,
+          });
+          if (res.count === 0) throw new ConflictException(MSG_KONFLIK);
+          await tx.pemesananBukuCabangItem.deleteMany({ where: { pesananId: pesananCabang.id } });
+          await tx.pemesananBukuCabangItem.createMany({
+            data: itemsToSave.map((i) => ({ ...i, pesananId: pesananCabang.id })),
+          });
+        }
+
+        if (pw) {
+          scanBasi = await this.resetPesananWilayah(
+            tx,
+            pw,
+            `Wilayah menyesuaikan pesanan cabang ${cabang.name}. Cetak ulang Berita Acara, tanda tangani, lalu unggah kembali.`,
+          );
+        }
+      });
+    } catch (e: any) {
+      if (e?.code === 'P2002') throw new ConflictException(MSG_KONFLIK);
+      throw e;
+    }
+
+    if (scanBasi) await this.ttdStorage.hapus(scanBasi);
+
+    return this.getWilayah(u, sesi.id);
   }
 
   private async ubahStatusWilayah(u: PenggunaPesanan, sesiId: string, target: 'DRAFT_WILAYAH' | 'SUBMITTED_WILAYAH') {
