@@ -1,11 +1,17 @@
 import { Injectable, ForbiddenException, NotFoundException, BadRequestException, Inject } from '@nestjs/common';
+import path from 'path';
+import fs from 'fs';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
+import { MinioService } from '../../../common/minio/minio.service.js';
 import { CreateYayasanDto } from './dto/create-yayasan.dto.js';
 import { UpdateYayasanDto } from './dto/update-yayasan.dto.js';
 
 @Injectable()
 export class YayasanService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(MinioService) private readonly minioService: MinioService,
+  ) {}
 
   private getEffectiveLegalDoc(item: {
     tanggalAkteNotarisPerubahan?: Date | string | null;
@@ -191,6 +197,10 @@ export class YayasanService {
       tanggalAkteNotarisPerubahan: this.parseDate(dto.tanggalAkteNotarisPerubahan),
       noSkKemenkumhamPendirian: dto.noSkKemenkumhamPendirian?.trim() || null,
       noSkKemenkumhamPerubahan: dto.noSkKemenkumhamPerubahan?.trim() || null,
+      fileAkteNotarisUrl: dto.fileAkteNotarisUrl?.trim() || null,
+      fileSkKemenkumhamPendirianUrl: dto.fileSkKemenkumhamPendirianUrl?.trim() || null,
+      fileAkteNotarisPerubahanUrl: dto.fileAkteNotarisPerubahanUrl?.trim() || null,
+      fileSkKemenkumhamPerubahanUrl: dto.fileSkKemenkumhamPerubahanUrl?.trim() || null,
       isActive: dto.isActive !== undefined ? dto.isActive : true
     };
 
@@ -241,6 +251,10 @@ export class YayasanService {
     if (dto.tanggalAkteNotarisPerubahan !== undefined) data.tanggalAkteNotarisPerubahan = this.parseDate(dto.tanggalAkteNotarisPerubahan);
     if (dto.noSkKemenkumhamPendirian !== undefined) data.noSkKemenkumhamPendirian = dto.noSkKemenkumhamPendirian?.trim() || null;
     if (dto.noSkKemenkumhamPerubahan !== undefined) data.noSkKemenkumhamPerubahan = dto.noSkKemenkumhamPerubahan?.trim() || null;
+    if (dto.fileAkteNotarisUrl !== undefined) data.fileAkteNotarisUrl = dto.fileAkteNotarisUrl?.trim() || null;
+    if (dto.fileSkKemenkumhamPendirianUrl !== undefined) data.fileSkKemenkumhamPendirianUrl = dto.fileSkKemenkumhamPendirianUrl?.trim() || null;
+    if (dto.fileAkteNotarisPerubahanUrl !== undefined) data.fileAkteNotarisPerubahanUrl = dto.fileAkteNotarisPerubahanUrl?.trim() || null;
+    if (dto.fileSkKemenkumhamPerubahanUrl !== undefined) data.fileSkKemenkumhamPerubahanUrl = dto.fileSkKemenkumhamPerubahanUrl?.trim() || null;
     if (dto.isActive !== undefined) data.isActive = dto.isActive;
 
     const updated = await this.prisma.yayasan.update({
@@ -285,5 +299,45 @@ export class YayasanService {
     });
 
     return { success: true, message: `Yayasan '${existing.nama}' berhasil dihapus.` };
+  }
+
+  async uploadDokumen(file: Express.Multer.File, user: any) {
+    const { scope } = user;
+    if (scope !== 'GLOBAL' && scope !== 'WILAYAH') {
+      throw new ForbiddenException('Akses ditolak: Anda tidak memiliki izin mengunggah dokumen yayasan.');
+    }
+
+    if (!file) {
+      throw new BadRequestException('File berkas dokumen wajib diunggah.');
+    }
+
+    const ext = path.extname(file.originalname || '').toLowerCase() || '.pdf';
+    const allowed = ['.pdf', '.jpg', '.jpeg', '.png', '.webp'];
+    if (!allowed.includes(ext)) {
+      throw new BadRequestException(`Format berkas tidak didukung (${ext}). Harap gunakan file PDF atau Gambar (JPG/PNG).`);
+    }
+
+    const filename = `yayasan_${Date.now()}_${Math.random().toString(36).substring(2, 8)}${ext}`;
+    const objectKey = `yayasan/${filename}`;
+
+    try {
+      await this.minioService.uploadBuffer(objectKey, file.buffer, file.mimetype);
+    } catch (err) {
+      console.warn('MinIO upload warning, falling back to local storage:', err);
+      const localDir = path.resolve(process.cwd(), 'uploads/yayasan');
+      if (!fs.existsSync(localDir)) {
+        fs.mkdirSync(localDir, { recursive: true });
+      }
+      fs.writeFileSync(path.join(localDir, filename), file.buffer);
+    }
+
+    const sizeKb = Math.round(file.size / 1024);
+    const ukuranDokumen = sizeKb > 1024 ? `${(sizeKb / 1024).toFixed(1)} MB` : `${sizeKb} KB`;
+
+    return {
+      url: `/uploads/yayasan/${filename}`,
+      filename: file.originalname,
+      ukuranDokumen,
+    };
   }
 }

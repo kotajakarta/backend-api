@@ -99,6 +99,22 @@ export class CreateYayasanDto {
   @IsOptional()
   noSkKemenkumhamPerubahan?: string;
 
+  @IsString()
+  @IsOptional()
+  fileAkteNotarisUrl?: string;
+
+  @IsString()
+  @IsOptional()
+  fileSkKemenkumhamPendirianUrl?: string;
+
+  @IsString()
+  @IsOptional()
+  fileAkteNotarisPerubahanUrl?: string;
+
+  @IsString()
+  @IsOptional()
+  fileSkKemenkumhamPerubahanUrl?: string;
+
   @IsBoolean()
   @IsOptional()
   isActive?: boolean;

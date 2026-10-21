@@ -777,6 +777,12 @@ model Yayasan {
   noSkKemenkumhamPerubahan      String?   @map("no_sk_kemenkumham_perubahan")
   tanggalSkKemenkumhamPerubahan DateTime? @map("tanggal_sk_kemenkumham_perubahan")
 
+  // Berkas File Legalitas (MinIO/S3)
+  fileAkteNotarisUrl            String?   @map("file_akte_notaris_url")
+  fileSkKemenkumhamPendirianUrl String?   @map("file_sk_kemenkumham_pendirian_url")
+  fileAkteNotarisPerubahanUrl   String?   @map("file_akte_notaris_perubahan_url")
+  fileSkKemenkumhamPerubahanUrl String?   @map("file_sk_kemenkumham_perubahan_url")
+
   cabangList                    Cabang[]
 
   isActive                      Boolean   @default(true) @map("is_active")

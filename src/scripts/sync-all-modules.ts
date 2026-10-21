@@ -29,6 +29,7 @@ export const ALL_SYSTEM_MODULES = [
   { code: 'DATA_NEGARA', name: 'Data Master Negara', group: 'Kelembagaan', description: 'Master data negara afiliasi dan field internasional' },
   { code: 'DATA_WILAYAH', name: 'Data Master Wilayah', group: 'Kelembagaan', description: 'Master data koordinator wilayah' },
   { code: 'DATA_CABANG', name: 'Data Cabang & Profil Lembaga', group: 'Kelembagaan', description: 'Profil dan data cabang pesantren' },
+  { code: 'DATA_YAYASAN', name: 'Data Yayasan & Legalitas', group: 'Kelembagaan', description: 'Master data yayasan, akta pendirian/perubahan, dan SK Kemenkumham' },
   { code: 'LEMBAGA_MUADALAH', name: 'Satuan Lembaga Muadalah', group: 'Kelembagaan', description: 'Data satuan pendidikan kesetaraan muadalah' },
 
   // 3. Kesiswaan & Santri
@@ -123,7 +124,7 @@ async function main() {
     'SARPRAS_RUANG', 'SARPRAS_FASILITAS',
     'BAP_KEGIATAN', 'BAP_TEMPLATES', 'REKAP_ABSENSI', 'REKAP_KELENGKAPAN',
     'RIWAYAT_PERUBAHAN', 'SURAT', 'PENGUMUMAN_UMUM', 'KALENDER_UMUM',
-    'DATA_CABANG', 'DATA_WILAYAH', 'DATA_NEGARA',
+    'DATA_CABANG', 'DATA_WILAYAH', 'DATA_NEGARA', 'DATA_YAYASAN',
   ]);
 
   if (daimiScope) {
@@ -162,7 +163,7 @@ async function main() {
     'ROMBEL_KELAS', 'MATA_PELAJARAN', 'PEMBELAJARAN', 'BANK_SOAL', 'RAPOR_MUADALAH',
     'PEMESANAN_BUKU', 'EMIS_VERVAL', 'ABSENSI_SISWA', 'ABSENSI_GURU', 'SETTING_ABSENSI',
     'BAP_KEGIATAN', 'REKAP_ABSENSI', 'REKAP_KELENGKAPAN', 'PENGUMUMAN_UMUM', 'KALENDER_UMUM',
-    'DATA_CABANG',
+    'DATA_CABANG', 'DATA_YAYASAN',
   ]);
 
   if (muadalahScope) {
