@@ -743,6 +743,9 @@ model Yayasan {
   ketua                         String?   @map("ketua")
   sekretaris                    String?   @map("sekretaris")
   bendahara                     String?   @map("bendahara")
+  ketuaPembina                  String?   @map("ketua_pembina")
+  anggotaPembina                String?   @map("anggota_pembina")
+  ketuaPengawas                 String?   @map("ketua_pengawas")
 
   // Alamat Yayasan (standar wilindo-api.md & Master Negara)
   countryId                     String?   @map("country_id")

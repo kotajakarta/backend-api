@@ -70,6 +70,9 @@ export class YayasanService {
       where.OR = [
         { nama: { contains: q, mode: 'insensitive' } },
         { ketua: { contains: q, mode: 'insensitive' } },
+        { ketuaPembina: { contains: q, mode: 'insensitive' } },
+        { anggotaPembina: { contains: q, mode: 'insensitive' } },
+        { ketuaPengawas: { contains: q, mode: 'insensitive' } },
         { noSkKemenkumhamPerubahan: { contains: q, mode: 'insensitive' } },
         { noSkKemenkumhamPendirian: { contains: q, mode: 'insensitive' } },
         { noAkteNotaris: { contains: q, mode: 'insensitive' } },
@@ -177,6 +180,9 @@ export class YayasanService {
       ketua: dto.ketua?.trim() || null,
       sekretaris: dto.sekretaris?.trim() || null,
       bendahara: dto.bendahara?.trim() || null,
+      ketuaPembina: dto.ketuaPembina?.trim() || null,
+      anggotaPembina: dto.anggotaPembina?.trim() || null,
+      ketuaPengawas: dto.ketuaPengawas?.trim() || null,
       countryId: dto.countryId || null,
       alamatNegara: dto.alamatNegara?.trim() || 'Indonesia',
       alamatProvId: dto.alamatProvId || null,
@@ -231,6 +237,9 @@ export class YayasanService {
     if (dto.ketua !== undefined) data.ketua = dto.ketua?.trim() || null;
     if (dto.sekretaris !== undefined) data.sekretaris = dto.sekretaris?.trim() || null;
     if (dto.bendahara !== undefined) data.bendahara = dto.bendahara?.trim() || null;
+    if (dto.ketuaPembina !== undefined) data.ketuaPembina = dto.ketuaPembina?.trim() || null;
+    if (dto.anggotaPembina !== undefined) data.anggotaPembina = dto.anggotaPembina?.trim() || null;
+    if (dto.ketuaPengawas !== undefined) data.ketuaPengawas = dto.ketuaPengawas?.trim() || null;
     if (dto.countryId !== undefined) data.countryId = dto.countryId || null;
     if (dto.alamatNegara !== undefined) data.alamatNegara = dto.alamatNegara?.trim() || 'Indonesia';
     if (dto.alamatProvId !== undefined) data.alamatProvId = dto.alamatProvId || null;

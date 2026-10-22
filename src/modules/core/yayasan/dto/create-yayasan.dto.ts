@@ -23,6 +23,18 @@ export class CreateYayasanDto {
 
   @IsString()
   @IsOptional()
+  ketuaPembina?: string;
+
+  @IsString()
+  @IsOptional()
+  anggotaPembina?: string;
+
+  @IsString()
+  @IsOptional()
+  ketuaPengawas?: string;
+
+  @IsString()
+  @IsOptional()
   countryId?: string;
 
   @IsString()
