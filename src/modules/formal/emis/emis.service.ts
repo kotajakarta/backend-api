@@ -38,6 +38,7 @@ export interface ReconciledStudentItem {
   nisnEmis?: string;
   rombelEmis?: string;
   sourceLembagaEmis?: string;
+  isEmisMandatoryComplete?: boolean;
 
   // Status Verval
   statusVerval: 'VERVAL_OK' | 'RESIDU_VERVAL' | 'BELUM_TERDAFTAR';
@@ -1125,6 +1126,16 @@ export class EmisService {
         nisnEmis: matchedEmis?.nisn || matchedEmis?.list_nisn || '-',
         rombelEmis: matchedEmis?._parsed_rombel || matchedEmis?.la_study_group_name || matchedEmis?.study_group_name || '-',
         sourceLembagaEmis: matchedEmis?._source_lembaga || matchedEmis?.sourceLembagaEmis || undefined,
+        isEmisMandatoryComplete: Boolean(
+          matchedEmis?.mandatory_status === 1 ||
+          matchedEmis?.mandatory_status === '1' ||
+          matchedEmis?.mandatory_status === true ||
+          matchedEmis?.mandatory_status === 'true' ||
+          matchedEmis?.mandatory_status === 'LENGKAP' ||
+          matchedEmis?.is_mandatory_completed === 1 ||
+          matchedEmis?.is_mandatory_completed === '1' ||
+          matchedEmis?.is_mandatory_completed === true
+        ),
 
         statusVerval,
         vervalPdId: matchedVerval?.pesertaDidikId,
@@ -1200,6 +1211,7 @@ export class EmisService {
         nisnEmis: item.nisnEmis || null,
         rombelEmis: item.rombelEmis || null,
         sourceLembagaEmis: item.sourceLembagaEmis || null,
+        isEmisMandatoryComplete: Boolean(item.isEmisMandatoryComplete),
         statusVerval: item.statusVerval,
         vervalPdId: item.vervalPdId ? String(item.vervalPdId) : null,
         nisnVerval: item.nisnVerval || null,
@@ -1288,6 +1300,7 @@ export class EmisService {
       nisnEmis: d.nisnEmis || '-',
       rombelEmis: d.rombelEmis || '-',
       sourceLembagaEmis: d.sourceLembagaEmis || undefined,
+      isEmisMandatoryComplete: Boolean(d.isEmisMandatoryComplete),
       statusVerval: d.statusVerval as any,
       vervalPdId: d.vervalPdId || undefined,
       nisnVerval: d.nisnVerval || '-',
@@ -1400,6 +1413,7 @@ export class EmisService {
       nisnEmis: d.nisnEmis || '-',
       rombelEmis: d.rombelEmis || '-',
       sourceLembagaEmis: d.sourceLembagaEmis || undefined,
+      isEmisMandatoryComplete: Boolean(d.isEmisMandatoryComplete),
       statusVerval: d.statusVerval as any,
       vervalPdId: d.vervalPdId || undefined,
       nisnVerval: d.nisnVerval || '-',

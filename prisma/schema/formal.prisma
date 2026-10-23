@@ -293,6 +293,7 @@ model KomparasiEmis {
   nisnEmis            String?            @map("nisn_emis")
   rombelEmis          String?            @map("rombel_emis")
   sourceLembagaEmis   String?            @map("source_lembaga_emis")
+  isEmisMandatoryComplete Boolean        @default(false) @map("is_emis_mandatory_complete")
 
   statusVerval        String             @map("status_verval")
   vervalPdId          String?            @map("verval_pd_id")

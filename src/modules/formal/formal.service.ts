@@ -1311,9 +1311,7 @@ export class FormalService {
         kelas: {
           where: user?.scope === 'CABANG' && user.cabangId
             ? { cabangId: user.cabangId }
-            : (user?.scope === 'WILAYAH' && user.wilayahId)
-              ? { cabang: { wilayahId: user.wilayahId } }
-              : undefined,
+            : undefined,
           select: {
             id: true,
             name: true,
