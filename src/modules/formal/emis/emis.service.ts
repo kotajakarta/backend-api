@@ -438,19 +438,19 @@ export class EmisService {
     birthDate?: string | null;
     birthPlace?: string | null;
   }): string {
+    const nik = this.normalizeNik(item.nik);
+    if (nik && nik.length >= 10) return `NIK:${nik}`;
+
+    const nisn = String(item.nisn || '').replace(/\D/g, '').trim();
+    if (nisn && nisn.length >= 8) return `NISN:${nisn}`;
+
+    const id = String(item.id || '').trim();
+    if (id && !id.startsWith('temp-')) return `ID:${id}`;
+
     const nama = String(item.nama || '').trim();
     const tgl = String(item.birthDate || '').trim();
     const keyDob = this.createNameBirthDateKey(nama, tgl);
     if (keyDob) return `NAME_DOB:${keyDob}`;
-
-    const nik = this.normalizeNik(item.nik);
-    if (nik && nik.length >= 10) return `NIK:${nik}`;
-
-    const nisn = String(item.nisn || '').trim();
-    if (nisn && nisn !== '-' && nisn.length >= 8) return `NISN:${nisn}`;
-
-    const id = String(item.id || '').trim();
-    if (id && !id.startsWith('temp-')) return `ID:${id}`;
 
     const tmpt = String(item.birthPlace || '').trim();
     const keyPob = this.createMergeKey(nama, tmpt);
@@ -470,7 +470,7 @@ export class EmisService {
       const batches = await this.prisma.komparasiEmisBatch.findMany({
         where: { totalTerdaftarEmis: { gt: 0 } },
         orderBy: { executedAt: 'desc' },
-        take: 10,
+        take: 3,
         select: { id: true, executedAt: true },
       });
 
@@ -482,6 +482,21 @@ export class EmisService {
         where: {
           batchId: { in: batchIds },
           statusEmis: { in: ['TERDAFTAR', 'DISKREPANSI'] },
+        },
+        select: {
+          id: true,
+          emisId: true,
+          studentId: true,
+          nikEsantri: true,
+          nisnEmis: true,
+          nisnEsantri: true,
+          nama: true,
+          tempatLahirEsantri: true,
+          tanggalLahirEsantri: true,
+          tingkat: true,
+          rombelEmis: true,
+          sourceLembagaEmis: true,
+          isEmisMandatoryComplete: true,
         },
         orderBy: { executedAt: 'desc' },
       });
@@ -513,6 +528,8 @@ export class EmisService {
             _parsed_rombel: r.rombelEmis,
             _source_lembaga: r.sourceLembagaEmis || 'Snapshot EMIS Tersimpan',
             _is_snapshot_fallback: true,
+            isEmisMandatoryComplete: Boolean(r.isEmisMandatoryComplete),
+            mandatory_status: r.isEmisMandatoryComplete ? 1 : 0,
           });
         }
       }
@@ -539,7 +556,7 @@ export class EmisService {
           ],
         },
         orderBy: { executedAt: 'desc' },
-        take: 10,
+        take: 3,
         select: { id: true, executedAt: true },
       });
 
@@ -551,6 +568,21 @@ export class EmisService {
         where: {
           batchId: { in: batchIds },
           statusVerval: { in: ['VERVAL_OK', 'RESIDU_VERVAL'] },
+        },
+        select: {
+          id: true,
+          vervalPdId: true,
+          studentId: true,
+          nikEsantri: true,
+          nisnVerval: true,
+          nisnEsantri: true,
+          nama: true,
+          tempatLahirEsantri: true,
+          tanggalLahirEsantri: true,
+          jenisKelaminEsantri: true,
+          statusVerval: true,
+          residuDetail: true,
+          sourceLembagaEmis: true,
         },
         orderBy: { executedAt: 'desc' },
       });
@@ -627,6 +659,8 @@ export class EmisService {
           ...prev,
           ...item,
           _source_lembaga: item._source_lembaga || prev?._source_lembaga,
+          isEmisMandatoryComplete: item.isEmisMandatoryComplete !== undefined ? item.isEmisMandatoryComplete : prev?.isEmisMandatoryComplete,
+          mandatory_status: item.mandatory_status !== undefined ? item.mandatory_status : prev?.mandatory_status,
         });
       }
     }
@@ -744,8 +778,15 @@ export class EmisService {
     if (cabangId) whereClause.cabangId = cabangId;
     if (wilayahId) whereClause.wilayahId = wilayahId;
 
+    const totalSantriEsantri = await this.prisma.student.count({ where: whereClause });
+
     const dbStudents = await this.prisma.student.findMany({
-      where: whereClause,
+      where: {
+        ...whereClause,
+        siswaFormal: {
+          kelasId: { not: null },
+        },
+      },
       include: {
         biodata: true,
         cabang: true,
@@ -1131,10 +1172,37 @@ export class EmisService {
           matchedEmis?.mandatory_status === '1' ||
           matchedEmis?.mandatory_status === true ||
           matchedEmis?.mandatory_status === 'true' ||
-          matchedEmis?.mandatory_status === 'LENGKAP' ||
+          String(matchedEmis?.mandatory_status || '').trim().toUpperCase() === 'LENGKAP' ||
           matchedEmis?.is_mandatory_completed === 1 ||
           matchedEmis?.is_mandatory_completed === '1' ||
-          matchedEmis?.is_mandatory_completed === true
+          matchedEmis?.is_mandatory_completed === true ||
+          matchedEmis?.is_mandatory_complete === 1 ||
+          matchedEmis?.is_mandatory_complete === '1' ||
+          matchedEmis?.is_mandatory_complete === true ||
+          matchedEmis?.is_mandatory === 1 ||
+          matchedEmis?.is_mandatory === '1' ||
+          matchedEmis?.is_mandatory === true ||
+          matchedEmis?.mandatory === 1 ||
+          matchedEmis?.mandatory === '1' ||
+          matchedEmis?.mandatory === true ||
+          matchedEmis?.is_completed === 1 ||
+          matchedEmis?.is_completed === '1' ||
+          matchedEmis?.is_completed === true ||
+          matchedEmis?.is_complete === 1 ||
+          matchedEmis?.is_complete === '1' ||
+          matchedEmis?.is_complete === true ||
+          matchedEmis?.percentage === 100 ||
+          matchedEmis?.percentage === '100' ||
+          matchedEmis?.percentage === '100%' ||
+          matchedEmis?.persentase === 100 ||
+          matchedEmis?.persentase === '100' ||
+          matchedEmis?.persentase === '100%' ||
+          String(matchedEmis?.status_data || '').trim().toUpperCase() === 'LENGKAP' ||
+          String(matchedEmis?.data_status || '').trim().toUpperCase() === 'LENGKAP' ||
+          String(matchedEmis?.kelengkapan || '').trim().toUpperCase() === 'LENGKAP' ||
+          String(matchedEmis?.status || '').trim().toUpperCase() === 'LENGKAP' ||
+          String(matchedEmis?.status_mandatory || '').trim().toUpperCase() === 'LENGKAP' ||
+          matchedEmis?.isEmisMandatoryComplete === true
         ),
 
         statusVerval,
@@ -1174,7 +1242,7 @@ export class EmisService {
       const batch = await this.prisma.komparasiEmisBatch.create({
         data: {
           executedById: options.executedById || null,
-          totalSantriEsantri: dbStudents.length,
+          totalSantriEsantri,
           totalSantriMuadalah,
           totalTerdaftarEmis,
           totalBelumEmis,
@@ -1190,7 +1258,7 @@ export class EmisService {
       savedBatchId = batch.id;
       savedExecutedAt = batch.executedAt;
 
-      // Bulk insert data audit komparasi santri dalam batch 500 baris
+      // Bulk insert data audit komparasi santri dalam batch 1000 baris
       const detailRecords = reconciledList.map((item) => ({
         batchId: batch.id,
         studentId: item.id || null,
@@ -1221,7 +1289,7 @@ export class EmisService {
         rekomendasiTindakan: item.rekomendasiTindakan || null,
       }));
 
-      const CHUNK_SIZE = 500;
+      const CHUNK_SIZE = 1000;
       for (let i = 0; i < detailRecords.length; i += CHUNK_SIZE) {
         const chunk = detailRecords.slice(i, i + CHUNK_SIZE);
         await this.prisma.komparasiEmis.createMany({
@@ -1236,7 +1304,7 @@ export class EmisService {
     return {
       batchId: savedBatchId,
       executedAt: savedExecutedAt,
-      totalSantriEsantri: dbStudents.length,
+      totalSantriEsantri,
       totalSantriMuadalah,
       totalTerdaftarEmis,
       totalBelumEmis,
