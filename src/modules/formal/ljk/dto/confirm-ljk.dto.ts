@@ -82,5 +82,9 @@ export class ConfirmLjkDto {
   tahunAjaran?: string;
 
   @IsOptional()
+  @IsString()
+  tipeUjian?: string;
+
+  @IsOptional()
   syncToNilaiRapor?: boolean;
 }

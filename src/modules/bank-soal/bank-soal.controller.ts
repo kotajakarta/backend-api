@@ -13,6 +13,7 @@ import {
   Inject,
   UseInterceptors,
   UploadedFile,
+  ForbiddenException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
@@ -49,10 +50,11 @@ export class BankSoalController {
 
   @Get('metadata/hierarchy')
   async getBranchesAndTeachers(
+    @Req() req: any,
     @Query('wilayahId') wilayahId?: string,
     @Query('cabangId') cabangId?: string,
   ) {
-    return this.bankService.getBranchesAndTeachers(wilayahId, cabangId);
+    return this.bankService.getBranchesAndTeachers(req.user, wilayahId, cabangId);
   }
 
   @Get('filters')
@@ -206,13 +208,25 @@ export class BankSoalController {
     @Req() req: any,
     @Param('id') id: string,
     @Query('includeKey') includeKey: string,
+    @Query('packageType') packageType: 'ALL' | 'EXAM' | 'TRYOUT',
+    @Query('onlyExam') onlyExam: string,
     @Res() res: Response,
   ) {
     const bank = await this.bankService.getQuestionBankDetail(id, req.user);
-    const buffer = await this.docxService.generateDocxBuffer(bank, includeKey === 'true');
+    const resolvedPackage = packageType || (onlyExam === 'true' ? 'EXAM' : 'ALL');
+
+    if (resolvedPackage === 'EXAM' && !bank.isReleasedToCabang && req.user.scope !== 'GLOBAL') {
+      throw new ForbiddenException('Naskah Ujian Asli belum dirilis oleh Administrator Pusat ke cabang.');
+    }
+
+    const buffer = await this.docxService.generateDocxBuffer(bank, includeKey === 'true', resolvedPackage);
+
+    let prefix = '';
+    if (resolvedPackage === 'EXAM') prefix = 'Ujian_Asli_';
+    else if (resolvedPackage === 'TRYOUT') prefix = 'Tryout_';
 
     const cleanTitle = (bank.title || 'Soal_Ujian').replace(/[^a-zA-Z0-9_-]/g, '_');
-    const filename = `${cleanTitle}_${bank.gradeLevel || 'Kelas'}.docx`;
+    const filename = `${prefix}${cleanTitle}_${bank.gradeLevel || 'Kelas'}.docx`;
 
     res.setHeader(
       'Content-Type',
@@ -220,6 +234,24 @@ export class BankSoalController {
     );
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.end(buffer);
+  }
+
+  @Post(':id/randomize-questions')
+  @RequirePermission('BANK_SOAL', 'update')
+  async randomizeQuestions(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() body?: { mode?: 'EXAM' | 'TRYOUT' | 'BOTH'; count?: number },
+  ) {
+    const mode = body?.mode || 'BOTH';
+    const count = body?.count || 25;
+    return this.bankService.randomizeQuestions(id, mode, count, req.user);
+  }
+
+  @Post(':id/release-to-cabang')
+  @RequirePermission('BANK_SOAL', 'update')
+  async releaseToCabang(@Req() req: any, @Param('id') id: string) {
+    return this.bankService.releaseToCabang(id, req.user);
   }
 
   @Post(':id/duplicate')

@@ -45,6 +45,10 @@ export class CreateQuestionItemDto {
   isExam?: boolean;
 
   @IsOptional()
+  @IsBoolean()
+  isTryout?: boolean;
+
+  @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => QuestionOptionDto)

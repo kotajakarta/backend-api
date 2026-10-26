@@ -56,4 +56,8 @@ export class UpdateLjkDto {
   @IsOptional()
   @IsString()
   studentId?: string;
+
+  @IsOptional()
+  @IsString()
+  tipeUjian?: string;
 }

@@ -50,6 +50,9 @@ model QuestionBank {
   isShared     Boolean             @default(false) @map("is_shared")
   isOfficial   Boolean             @default(false) @map("is_official")
   totalExamQuestions Int?          @default(0) @map("total_exam_questions")
+  totalTryoutQuestions Int?        @default(0) @map("total_tryout_questions")
+  isReleasedToCabang Boolean       @default(false) @map("is_released_to_cabang")
+  releasedAt   DateTime?           @map("released_at")
 
   assignment   BankSoalAssignment?
   questions    QuestionItem[]
@@ -75,6 +78,7 @@ model QuestionItem {
   orderIndex     Int              @default(0) @map("order_index")
   weight         Float?           @default(1)
   isExam         Boolean          @default(false) @map("is_exam")
+  isTryout       Boolean          @default(false) @map("is_tryout")
   createdAt      DateTime         @default(now()) @map("created_at")
   updatedAt      DateTime         @updatedAt @map("updated_at")
   options        QuestionOption[]

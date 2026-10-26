@@ -91,9 +91,19 @@ export class DocxExportService {
     return runs;
   }
 
-  async generateDocxBuffer(bank: any, includeKey = false): Promise<Buffer> {
+  async generateDocxBuffer(bank: any, includeKey = false, packageType: 'ALL' | 'EXAM' | 'TRYOUT' = 'ALL'): Promise<Buffer> {
     const children: (Paragraph | Table)[] = [];
     const font = 'Times New Roman';
+
+    let allQuestions = bank.questions || [];
+    let titlePrefix = '';
+    if (packageType === 'EXAM') {
+      allQuestions = allQuestions.filter((q: any) => q.isExam);
+      titlePrefix = '[NASKAH UJIAN ASLI] ';
+    } else if (packageType === 'TRYOUT') {
+      allQuestions = allQuestions.filter((q: any) => q.isTryout);
+      titlePrefix = '[NASKAH SIMULASI TRY OUT] ';
+    }
 
     // 1. Kop Lembaga & Judul
     if (bank.institution) {
@@ -117,7 +127,7 @@ export class DocxExportService {
         alignment: AlignmentType.CENTER,
         children: [
           new TextRun({
-            text: (bank.title || 'NASKAH SOAL UJIAN').toUpperCase(),
+            text: `${titlePrefix}${(bank.title || 'NASKAH SOAL UJIAN').toUpperCase()}`,
             bold: true,
             size: 24,
             font,
@@ -208,7 +218,7 @@ export class DocxExportService {
       );
     }
 
-    const questions = bank.questions || [];
+    const questions = allQuestions;
     const mcqQuestions = questions.filter(
       (q: any) => q.type === 'MCQ_4' || q.type === 'MCQ_5' || q.type === 'COMPLEX_MC' || q.type === 'TRUE_FALSE',
     );

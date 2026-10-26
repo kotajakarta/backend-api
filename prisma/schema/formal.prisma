@@ -349,6 +349,7 @@ model LjkResult {
   fileUrl         String?        @map("file_url")
   confidence      Float?         // Skor keyakinan OMR 0.0 - 1.0
   status          String         @default("VERIFIED") // DRAFT, VERIFIED
+  tipeUjian       String?        @default("UJIAN_ASLI") @map("tipe_ujian")
   
   questionBankId  String?        @map("question_bank_id")
   questionBank    QuestionBank?  @relation(fields: [questionBankId], references: [id], onDelete: SetNull)

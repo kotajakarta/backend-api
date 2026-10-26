@@ -101,8 +101,18 @@ export class LjkService {
       }
     }
 
+    const effectiveTipeUjian = hints.tipeUjian || 'UJIAN_ASLI';
     if (questionBank && questionBank.questions) {
-      questionBank.questions.forEach((q: any, idx: number) => {
+      let targetQuestions = questionBank.questions;
+      if (effectiveTipeUjian === 'TRY_OUT') {
+        const tryoutQs = questionBank.questions.filter((q: any) => q.isTryout);
+        if (tryoutQs.length > 0) targetQuestions = tryoutQs;
+      } else {
+        const examQs = questionBank.questions.filter((q: any) => q.isExam);
+        if (examQs.length > 0) targetQuestions = examQs;
+      }
+
+      targetQuestions.forEach((q: any, idx: number) => {
         const qNum = (idx + 1).toString();
         // Cari kunci jawaban dari opsi isCorrect = true atau field answerKey
         const correctOpt = q.options?.find((o: any) => o.isCorrect);
@@ -174,7 +184,16 @@ export class LjkService {
           // Bangun kunci jawaban dari questionBank yang ditemukan
           answerKey = {};
           const bankQuestions = (autoBank as any).questions ?? [];
-          bankQuestions.forEach((q: any, idx: number) => {
+          let targetQuestions = bankQuestions;
+          if (effectiveTipeUjian === 'TRY_OUT') {
+            const tryoutQs = bankQuestions.filter((q: any) => q.isTryout);
+            if (tryoutQs.length > 0) targetQuestions = tryoutQs;
+          } else {
+            const examQs = bankQuestions.filter((q: any) => q.isExam);
+            if (examQs.length > 0) targetQuestions = examQs;
+          }
+
+          targetQuestions.forEach((q: any, idx: number) => {
             const qNum = (idx + 1).toString();
             const correctOpt = q.options?.find((o: any) => o.isCorrect);
             if (correctOpt) answerKey[qNum] = correctOpt.label.toUpperCase();
@@ -453,7 +472,16 @@ export class LjkService {
         let salah = 0;
         let kosong = 0;
 
-        qb.questions.forEach((q, idx) => {
+        let targetQuestions = qb.questions;
+        if (dto.tipeUjian === 'TRY_OUT') {
+          const tryoutQs = qb.questions.filter((q: any) => q.isTryout);
+          if (tryoutQs.length > 0) targetQuestions = tryoutQs;
+        } else {
+          const examQs = qb.questions.filter((q: any) => q.isExam);
+          if (examQs.length > 0) targetQuestions = examQs;
+        }
+
+        targetQuestions.forEach((q, idx) => {
           const qNum = (idx + 1).toString();
           const studentAns = (dto.jawaban[qNum] || '').toUpperCase().trim();
           const correctOpt = q.options?.find((o) => o.isCorrect);
@@ -497,6 +525,7 @@ export class LjkService {
         fileUrl: dto.fileUrl,
         confidence: dto.confidence,
         status: dto.status || 'VERIFIED',
+        tipeUjian: dto.tipeUjian || 'UJIAN_ASLI',
         questionBankId: dto.questionBankId,
         createdById: user?.id,
       },
@@ -746,7 +775,17 @@ export class LjkService {
         let salah = 0;
         let kosong = 0;
 
-        qb.questions.forEach((q, idx) => {
+        let targetQuestions = qb.questions;
+        const effectiveTipe = dto.tipeUjian || (existing as any).tipeUjian || 'UJIAN_ASLI';
+        if (effectiveTipe === 'TRY_OUT') {
+          const tryoutQs = qb.questions.filter((q) => q.isTryout);
+          if (tryoutQs.length > 0) targetQuestions = tryoutQs;
+        } else {
+          const examQs = qb.questions.filter((q) => q.isExam);
+          if (examQs.length > 0) targetQuestions = examQs;
+        }
+
+        targetQuestions.forEach((q, idx) => {
           const qNum = (idx + 1).toString();
           const studentAns = (dto.jawaban![qNum] || '').toUpperCase().trim();
           const correctOpt = q.options?.find((o) => o.isCorrect);

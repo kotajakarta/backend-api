@@ -28,4 +28,8 @@ export class ScanLjkDto {
   @IsOptional()
   @IsString()
   tahunAjaran?: string;
+
+  @IsOptional()
+  @IsString()
+  tipeUjian?: string;
 }
