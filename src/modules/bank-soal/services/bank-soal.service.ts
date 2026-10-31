@@ -23,6 +23,13 @@ export class BankSoalService {
   ) {}
 
   /**
+   * Helper pengecekan otoritas User Induk / Superadmin Pusat
+   */
+  private isSuperAdminOrGlobal(user: any): boolean {
+    return Boolean(user?.activeRole?.code === 'SUPERADMIN' || user?.scope === 'GLOBAL');
+  }
+
+  /**
    * Cek apakah user memiliki hak akses membaca Bank Soal.
    * RBAC Isolasi Data:
    * - GLOBAL & AUDITOR: bebas melihat seluruh Bank Soal.
@@ -35,7 +42,7 @@ export class BankSoalService {
     if (!user) {
       throw new ForbiddenException('Harap login untuk melihat Bank Soal ini.');
     }
-    if (user.scope === 'GLOBAL' || user.scope === 'AUDITOR') return;
+    if (this.isSuperAdminOrGlobal(user) || user.scope === 'AUDITOR') return;
     if (bank.teacherId === user.id || bank.createdById === user.id) return;
     if (user.scope === 'WILAYAH' && user.wilayahId) {
       if (bank.cabang?.wilayahId === user.wilayahId || bank.assignment?.wilayahId === user.wilayahId) return;
@@ -46,7 +53,7 @@ export class BankSoalService {
       throw new ForbiddenException('Akses ditolak: Bank Soal ini berada di luar cabang Anda.');
     }
     if (['GURU', 'WALI_KELAS'].includes(user.scope)) {
-      if (bank.teacherId === user.id || (user.cabangId && bank.cabangId === user.cabangId)) return;
+      if (bank.teacherId === user.id || bank.assignment?.teacherId === user.id || (user.cabangId && bank.cabangId === user.cabangId)) return;
       throw new ForbiddenException('Akses ditolak: Bank Soal ini bukan milik Anda / di luar cabang Anda.');
     }
     throw new ForbiddenException('Akses ditolak: Bank Soal ini berada di luar otoritas cabang/wilayah Anda.');
@@ -67,8 +74,8 @@ export class BankSoalService {
     if (user.scope === 'GURU' && bank.assignment?.status === AssignmentStatus.DISETUJUI) {
       throw new ForbiddenException('Paket bank soal ini telah disetujui (DISETUJUI) oleh Cabang/Pengawas dan terkunci dari perubahan.');
     }
-    if (user.scope === 'GLOBAL') return;
-    if (bank.teacherId === user.id || bank.createdById === user.id) return;
+    if (this.isSuperAdminOrGlobal(user)) return;
+    if (bank.teacherId === user.id || bank.createdById === user.id || bank.assignment?.teacherId === user.id) return;
     if (user.scope === 'CABANG' && user.cabangId && bank.cabangId === user.cabangId) return;
     throw new ForbiddenException('Akses ditolak: Anda tidak memiliki izin mengedit Bank Soal ini.');
   }
@@ -84,66 +91,131 @@ export class BankSoalService {
       limit?: number;
       onlyMine?: boolean;
       isOfficial?: boolean;
+      hasRandomizedPackages?: boolean;
+      packageType?: 'ALL' | 'TRYOUT' | 'EXAM';
     },
   ) {
     const page = Math.max(1, Number(query.page) || 1);
     const limit = Math.min(100, Math.max(1, Number(query.limit) || 10));
     const skip = (page - 1) * limit;
 
-    const where: any = {};
+    const isGlobalAdmin = this.isSuperAdminOrGlobal(user);
+    const andConditions: any[] = [];
 
     // Filter Search
     if (query.search) {
-      where.OR = [
-        { title: { contains: query.search, mode: 'insensitive' } },
-        { subject: { contains: query.search, mode: 'insensitive' } },
-        { institution: { contains: query.search, mode: 'insensitive' } },
-      ];
+      andConditions.push({
+        OR: [
+          { title: { contains: query.search, mode: 'insensitive' } },
+          { subject: { contains: query.search, mode: 'insensitive' } },
+          { institution: { contains: query.search, mode: 'insensitive' } },
+        ],
+      });
     }
 
     if (query.subject) {
-      where.subject = query.subject;
+      andConditions.push({ subject: query.subject });
     }
 
     if (query.gradeLevel) {
-      where.gradeLevel = query.gradeLevel;
+      andConditions.push({ gradeLevel: query.gradeLevel });
     }
 
     if (query.isOfficial !== undefined) {
-      where.isOfficial = query.isOfficial;
+      andConditions.push({ isOfficial: query.isOfficial });
+    }
+
+    // Filter hasRandomizedPackages (Tryout & Ujian Asli)
+    if (query.hasRandomizedPackages) {
+      if (query.packageType === 'TRYOUT') {
+        andConditions.push({
+          OR: [
+            { totalTryoutQuestions: { gt: 0 } },
+            { questions: { some: { isTryout: true } } },
+          ],
+        });
+      } else if (query.packageType === 'EXAM') {
+        if (isGlobalAdmin) {
+          andConditions.push({
+            OR: [
+              { totalExamQuestions: { gt: 0 } },
+              { questions: { some: { isExam: true } } },
+            ],
+          });
+        } else {
+          andConditions.push({
+            isReleasedToCabang: true,
+            OR: [
+              { totalExamQuestions: { gt: 0 } },
+              { questions: { some: { isExam: true } } },
+            ],
+          });
+        }
+      } else {
+        if (isGlobalAdmin) {
+          andConditions.push({
+            OR: [
+              { totalTryoutQuestions: { gt: 0 } },
+              { totalExamQuestions: { gt: 0 } },
+              { questions: { some: { isTryout: true } } },
+              { questions: { some: { isExam: true } } },
+            ],
+          });
+        } else {
+          andConditions.push({
+            OR: [
+              { totalTryoutQuestions: { gt: 0 } },
+              { questions: { some: { isTryout: true } } },
+              {
+                isReleasedToCabang: true,
+                OR: [
+                  { totalExamQuestions: { gt: 0 } },
+                  { questions: { some: { isExam: true } } },
+                ],
+              },
+            ],
+          });
+        }
+      }
     }
 
     // Filter RBAC / Scope Isolasi Data:
     if (query.onlyMine) {
-      where.teacherId = user?.id;
+      andConditions.push({ teacherId: user?.id });
     } else {
       if (user?.scope === 'GLOBAL' || user?.scope === 'AUDITOR') {
         if (query.cabangId) {
-          where.cabangId = query.cabangId;
+          andConditions.push({ cabangId: query.cabangId });
         }
       } else if (user?.scope === 'WILAYAH' && user?.wilayahId) {
-        where.AND = [
-          {
-            OR: [
-              { cabang: { wilayahId: user.wilayahId } },
-              { assignment: { wilayahId: user.wilayahId } },
-            ],
-          },
-          ...(query.cabangId ? [{ cabangId: query.cabangId }] : []),
-        ];
+        andConditions.push({
+          OR: [
+            { cabang: { wilayahId: user.wilayahId } },
+            { assignment: { wilayahId: user.wilayahId } },
+          ],
+        });
+        if (query.cabangId) {
+          andConditions.push({ cabangId: query.cabangId });
+        }
       } else if (user?.scope === 'CABANG' && user?.cabangId) {
-        where.OR = [
-          { cabangId: user.cabangId },
-          { teacherId: user.id },
-          { assignment: { cabangId: user.cabangId } },
-        ];
+        andConditions.push({
+          OR: [
+            { cabangId: user.cabangId },
+            { teacherId: user.id },
+            { assignment: { cabangId: user.cabangId } },
+          ],
+        });
       } else if (['GURU', 'WALI_KELAS'].includes(user?.scope)) {
-        where.OR = [
-          ...(user?.cabangId ? [{ cabangId: user.cabangId }] : []),
-          { teacherId: user?.id },
-        ];
+        andConditions.push({
+          OR: [
+            ...(user?.cabangId ? [{ cabangId: user.cabangId }] : []),
+            { teacherId: user?.id },
+          ],
+        });
       }
     }
+
+    const where: any = andConditions.length > 0 ? { AND: andConditions } : {};
 
     const [total, items] = await Promise.all([
       this.prisma.questionBank.count({ where }),
@@ -173,8 +245,20 @@ export class BankSoalService {
       }),
     ]);
 
+    const sanitizedItems = isGlobalAdmin
+      ? items
+      : items.map((b) => {
+          if (!b.isReleasedToCabang) {
+            return {
+              ...b,
+              totalExamQuestions: 0,
+            };
+          }
+          return b;
+        });
+
     return {
-      data: items,
+      data: sanitizedItems,
       pagination: {
         page,
         limit,
@@ -205,6 +289,7 @@ export class BankSoalService {
             status: true,
             wilayahId: true,
             cabangId: true,
+            teacherId: true,
           },
         },
         questions: {
@@ -220,6 +305,22 @@ export class BankSoalService {
 
     if (!bank) throw new NotFoundException('Bank Soal tidak ditemukan.');
     this.checkReadAccess(bank, user);
+
+    // Proteksi Embargo: Non-Admin (Wilayah, Cabang, Guru) tidak boleh melihat status/butir soal Ujian Asli sebelum dirilis
+    const isGlobalAdmin = this.isSuperAdminOrGlobal(user);
+    if (!isGlobalAdmin && !bank.isReleasedToCabang) {
+      bank.totalExamQuestions = 0;
+      if (bank.assignment) {
+        bank.assignment.targetExamMcqCount = 0;
+      }
+      if (bank.questions) {
+        bank.questions = bank.questions.map((q) => ({
+          ...q,
+          isExam: false,
+        }));
+      }
+    }
+
     return bank;
   }
 
@@ -400,7 +501,7 @@ export class BankSoalService {
 
     const count = await this.prisma.questionItem.count({ where: { questionBankId: bankId } });
 
-    const isAdmin = user?.scope === 'GLOBAL';
+    const isAdmin = this.isSuperAdminOrGlobal(user);
     const isExam = isAdmin ? Boolean(dto.isExam) : false;
     const isTryout = isAdmin ? Boolean(dto.isTryout) : false;
 
@@ -576,7 +677,7 @@ export class BankSoalService {
       finalOptions = dto.options || [];
     }
 
-    const isAdmin = user?.scope === 'GLOBAL';
+    const isAdmin = this.isSuperAdminOrGlobal(user);
     const resolvedIsExam = isAdmin
       ? (dto.isExam !== undefined ? dto.isExam : existingItem.isExam)
       : existingItem.isExam;
@@ -614,9 +715,24 @@ export class BankSoalService {
         });
       }
 
+      let examCountUpdate: number | undefined;
+      let tryoutCountUpdate: number | undefined;
+      if (isAdmin && (dto.isExam !== undefined || dto.isTryout !== undefined)) {
+        const [eCount, tCount] = await Promise.all([
+          tx.questionItem.count({ where: { questionBankId: bankId, isExam: true } }),
+          tx.questionItem.count({ where: { questionBankId: bankId, isTryout: true } }),
+        ]);
+        examCountUpdate = eCount;
+        tryoutCountUpdate = tCount;
+      }
+
       await tx.questionBank.update({
         where: { id: bankId },
-        data: { updatedAt: new Date() },
+        data: {
+          updatedAt: new Date(),
+          ...(examCountUpdate !== undefined ? { totalExamQuestions: examCountUpdate } : {}),
+          ...(tryoutCountUpdate !== undefined ? { totalTryoutQuestions: tryoutCountUpdate } : {}),
+        },
       });
 
       return tx.questionItem.findUnique({
@@ -847,7 +963,7 @@ export class BankSoalService {
   }
 
   async createProject(dto: CreateProjectDto, user: any) {
-    if (user?.scope !== 'GLOBAL') {
+    if (!this.isSuperAdminOrGlobal(user)) {
       throw new ForbiddenException('Hanya Admin Global yang dapat membuat proyek penugasan bank soal.');
     }
 
@@ -895,7 +1011,7 @@ export class BankSoalService {
   }
 
   async updateProject(id: string, dto: UpdateProjectDto, user: any) {
-    if (user?.scope !== 'GLOBAL') {
+    if (!this.isSuperAdminOrGlobal(user)) {
       throw new ForbiddenException('Hanya Admin Global yang dapat mengubah proyek.');
     }
     const project = await this.prisma.bankSoalProject.findUnique({ where: { id } });
@@ -925,7 +1041,7 @@ export class BankSoalService {
   }
 
   async addAssignmentToProject(projectId: string, dto: CreateAssignmentItemDto, user: any) {
-    if (user?.scope !== 'GLOBAL') {
+    if (!this.isSuperAdminOrGlobal(user)) {
       throw new ForbiddenException('Hanya Admin Global yang dapat menambah penugasan pada proyek.');
     }
     const project = await this.prisma.bankSoalProject.findUnique({ where: { id: projectId } });
@@ -963,7 +1079,7 @@ export class BankSoalService {
   }
 
   async deleteProject(id: string, user: any) {
-    if (user?.scope !== 'GLOBAL') {
+    if (!this.isSuperAdminOrGlobal(user)) {
       throw new ForbiddenException('Hanya Admin Global yang dapat menghapus proyek.');
     }
     // Lepaskan dulu hubungan assignment dengan questionBank agar Bank Soal yang sudah dibuat tidak ikut terhapus
@@ -976,7 +1092,7 @@ export class BankSoalService {
   }
 
   async setOfficialQuestionBank(id: string, user: any, isOfficial = true) {
-    if (user?.scope !== 'GLOBAL') {
+    if (!this.isSuperAdminOrGlobal(user)) {
       throw new ForbiddenException('Hanya Admin Global yang dapat menentukan soal ujian resmi.');
     }
 
@@ -1156,7 +1272,15 @@ export class BankSoalService {
     if (user?.scope === 'GLOBAL') {
       if (dto.wilayahId !== undefined) updateData.wilayahId = dto.wilayahId;
       if (dto.cabangId !== undefined) updateData.cabangId = dto.cabangId;
-      if (dto.teacherId !== undefined) updateData.teacherId = dto.teacherId;
+      if (dto.teacherId !== undefined) {
+        updateData.teacherId = dto.teacherId;
+        if (dto.teacherId && assignment.questionBankId) {
+          await this.prisma.questionBank.update({
+            where: { id: assignment.questionBankId },
+            data: { teacherId: dto.teacherId },
+          });
+        }
+      }
       if (dto.status !== undefined) updateData.status = dto.status;
       if (dto.notes !== undefined) updateData.notes = dto.notes;
     }
@@ -1179,6 +1303,12 @@ export class BankSoalService {
       if (dto.teacherId) {
         updateData.teacherId = dto.teacherId;
         updateData.status = AssignmentStatus.DITUGASKAN;
+        if (assignment.questionBankId) {
+          await this.prisma.questionBank.update({
+            where: { id: assignment.questionBankId },
+            data: { teacherId: dto.teacherId },
+          });
+        }
       }
       if (dto.status) updateData.status = dto.status;
       if (dto.notes !== undefined) updateData.notes = dto.notes;
@@ -1431,8 +1561,13 @@ export class BankSoalService {
 
   // ================= RANDOMIZE QUESTIONS & RELEASE TO CABANG =================
 
-  async randomizeQuestions(bankId: string, mode: 'EXAM' | 'TRYOUT' | 'BOTH', count: number = 25, user: any) {
-    if (user?.scope !== 'GLOBAL') {
+  async randomizeQuestions(
+    bankId: string,
+    mode: 'EXAM' | 'TRYOUT' | 'BOTH' | 'RESET' | 'RESET_TRYOUT' | 'RESET_EXAM',
+    count: number = 25,
+    user: any,
+  ) {
+    if (!this.isSuperAdminOrGlobal(user)) {
       throw new ForbiddenException('Hanya Administrator Pusat yang dapat mengacak dan menetapkan Soal Ujian / Try Out.');
     }
     const bank = await this.prisma.questionBank.findUnique({
@@ -1447,6 +1582,37 @@ export class BankSoalService {
       },
     });
     if (!bank) throw new NotFoundException('Bank Soal tidak ditemukan.');
+
+    // Mode RESET: kembalikan seluruh status acak (Try Out & Ujian Asli) ke false
+    if (mode === 'RESET' || mode === 'RESET_TRYOUT' || mode === 'RESET_EXAM') {
+      return this.prisma.$transaction(async (tx) => {
+        if (mode === 'RESET' || mode === 'RESET_TRYOUT') {
+          await tx.questionItem.updateMany({
+            where: { questionBankId: bankId },
+            data: { isTryout: false },
+          });
+          await tx.questionBank.update({
+            where: { id: bankId },
+            data: { totalTryoutQuestions: 0 },
+          });
+        }
+        if (mode === 'RESET' || mode === 'RESET_EXAM') {
+          await tx.questionItem.updateMany({
+            where: { questionBankId: bankId },
+            data: { isExam: false },
+          });
+          await tx.questionBank.update({
+            where: { id: bankId },
+            data: {
+              totalExamQuestions: 0,
+              isReleasedToCabang: false,
+              releasedAt: null,
+            },
+          });
+        }
+        return this.getQuestionBankDetail(bankId, user);
+      });
+    }
 
     const mcqQuestions = [...bank.questions];
     if (mcqQuestions.length === 0) {
@@ -1491,10 +1657,21 @@ export class BankSoalService {
           data: { totalExamQuestions: examIds.size },
         });
       } else if (mode === 'BOTH') {
-        // Jika 50 soal: 25 Tryout dan 25 Ujian Asli terpisah secara eksklusif
-        const half = Math.min(targetCount, Math.floor(mcqQuestions.length / 2));
-        const tryoutIds = new Set(mcqQuestions.slice(0, half).map((q) => q.id));
-        const examIds = new Set(mcqQuestions.slice(half, half + half).map((q) => q.id));
+        // Acak 25 butir untuk Try Out
+        const tryoutQuestions = [...mcqQuestions];
+        for (let i = tryoutQuestions.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [tryoutQuestions[i], tryoutQuestions[j]] = [tryoutQuestions[j], tryoutQuestions[i]];
+        }
+        const tryoutIds = new Set(tryoutQuestions.slice(0, targetCount).map((q) => q.id));
+
+        // Acak 25 butir untuk Ujian Asli secara independen (soal yang sama diperbolehkan tumpang tindih / overlap)
+        const examQuestions = [...mcqQuestions];
+        for (let i = examQuestions.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [examQuestions[i], examQuestions[j]] = [examQuestions[j], examQuestions[i]];
+        }
+        const examIds = new Set(examQuestions.slice(0, targetCount).map((q) => q.id));
 
         await tx.questionItem.updateMany({
           where: { questionBankId: bankId },
@@ -1526,7 +1703,7 @@ export class BankSoalService {
   }
 
   async releaseToCabang(bankId: string, user: any) {
-    if (user?.scope !== 'GLOBAL') {
+    if (!this.isSuperAdminOrGlobal(user)) {
       throw new ForbiddenException('Hanya Administrator Pusat yang dapat mengirim naskah ujian ke cabang.');
     }
     const bank = await this.prisma.questionBank.findUnique({

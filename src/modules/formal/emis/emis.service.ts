@@ -285,6 +285,19 @@ export class EmisService {
   }
 
   /**
+   * Sanitasi nama/teks hanya menyisakan huruf alfabet (a-z).
+   * Menghilangkan spasi, tanda petik (', ’, `), tanda hubung (-), titik, angka, dan simbol lainnya.
+   * Juga menormalkan karakter beraksen/diakritik Unicode (NFD).
+   */
+  cleanAlphabetOnly(str: any): string {
+    return String(str || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z]/g, '');
+  }
+
+  /**
    * Mengurai nama tingkat/rombel versi EMIS.
    * Contoh input: "Kelas 7 - 7-W2060" -> tingkat: "Kelas 7", rombel: "7-W2060"
    * Contoh input: "Kelas 12 - U2352"   -> tingkat: "Kelas 12", rombel: "U2352"
@@ -331,25 +344,28 @@ export class EmisService {
   }
 
   createMergeKey(nama: any, tempatLahir: any): string {
-    return `${this.normalizeText(nama)}|${this.normalizeText(tempatLahir)}`;
+    const cleanNama = this.cleanAlphabetOnly(nama);
+    const cleanTmpt = this.cleanAlphabetOnly(tempatLahir);
+    if (!cleanNama) return '';
+    return cleanTmpt ? `${cleanNama}|${cleanTmpt}` : cleanNama;
   }
 
   createNameBirthDateKey(nama: any, rawDate: any): string {
-    const normName = this.normalizeText(nama);
+    const normName = this.cleanAlphabetOnly(nama);
     const normDate = this.normalizeDate(rawDate);
     if (!normName || !normDate) return '';
     return `${normName}|${normDate}`;
   }
 
   createCleanNameBirthDateKey(nama: any, rawDate: any): string {
-    const normName = this.normalizeText(nama).replace(/\s+/g, '');
+    const normName = this.cleanAlphabetOnly(nama);
     const normDate = this.normalizeDate(rawDate);
     if (!normName || !normDate) return '';
     return `${normName}|${normDate}`;
   }
 
   createNameRombelKey(nama: any, rawRombel: any): string {
-    const normName = this.normalizeText(nama);
+    const normName = this.cleanAlphabetOnly(nama);
     const normRombel = this.normalizeRombel(rawRombel);
     if (!normName || !normRombel) return '';
     return `${normName}|${normRombel}`;
@@ -456,7 +472,7 @@ export class EmisService {
     const keyPob = this.createMergeKey(nama, tmpt);
     if (keyPob) return `NAME_POB:${keyPob}`;
 
-    const normName = this.normalizeText(nama);
+    const normName = this.cleanAlphabetOnly(nama);
     return normName ? `NAME:${normName}` : '';
   }
 
@@ -848,7 +864,7 @@ export class EmisService {
       if (keyNameBirthPlace) emisByNameBirthPlace.set(keyNameBirthPlace, em);
       if (keyNameRombel) emisByNameRombel.set(keyNameRombel, em);
 
-      const normNama = this.normalizeText(nama);
+      const normNama = this.cleanAlphabetOnly(nama);
       if (normNama) {
         if (!emisByName.has(normNama)) emisByName.set(normNama, []);
         emisByName.get(normNama)!.push(em);
@@ -880,7 +896,7 @@ export class EmisService {
       if (nisn && nisn !== '-' && nisn.length >= 8) vervalByNisn.set(nisn, vv);
       if (keyNameBirthPlace) vervalByNameBirthPlace.set(keyNameBirthPlace, vv);
 
-      const normNama = this.normalizeText(nama);
+      const normNama = this.cleanAlphabetOnly(nama);
       if (normNama) {
         if (!vervalByName.has(normNama)) vervalByName.set(normNama, []);
         vervalByName.get(normNama)!.push(vv);
@@ -957,7 +973,7 @@ export class EmisService {
       const keyNameBirthPlace = this.createMergeKey(namaEsantri, tmptLahirEsantri);
       const keyNameRombel = this.createNameRombelKey(namaEsantri, esantriRombel);
 
-      const normNamaEsantri = this.normalizeText(namaEsantri);
+      const normNamaEsantri = this.cleanAlphabetOnly(namaEsantri);
 
       // --- Matching EMIS (Hirarki: Nama+TglLahir -> NIK -> NISN -> Nama+TmptLahir -> Nama+Rombel -> Nama Persis) ---
       let matchedEmis: any = null;
@@ -1061,7 +1077,7 @@ export class EmisService {
           statusEmis = 'DISKREPANSI';
         }
 
-        if (tmptLahirEsantri && emisTmpt && this.normalizeText(tmptLahirEsantri) !== this.normalizeText(emisTmpt)) {
+        if (tmptLahirEsantri && emisTmpt && this.cleanAlphabetOnly(tmptLahirEsantri) !== this.cleanAlphabetOnly(emisTmpt)) {
           discrepancies.push(`Tempat Lahir Berbeda: eSantri (${tmptLahirEsantri}) vs EMIS (${emisTmpt})`);
         }
 

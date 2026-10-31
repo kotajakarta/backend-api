@@ -214,7 +214,7 @@ async function processLjkImage(
   const sampleBubbleMm = (
     mmX: number,
     mmY: number,
-    radiusMm: number = 1.6,
+    radiusMm: number = 1.8, // 1.8mm radius (3.6mm diameter) untuk bulatan identitas (Cabang, Mapel, NISN, Kelas, Semester)
   ): { fillRatio: number; meanIntensity: number; darkScore: number } => {
     const pt = getPointFromMm(mmX, mmY);
     const nominalCx = Math.round(pt.x);
@@ -330,11 +330,11 @@ async function processLjkImage(
   // 10. Jawaban PG (3 Kolom: Col 1 = Q1-10, Col 2 = Q11-20, Col 3 = Q21-30)
   // Col 1 start A: 31.0mm, Col 2 start A: 70.5mm, Col 3 start A: 110.0mm
   // Option horizontal spacing = 5.5mm
-  // Row 1 cy = 87.5mm, rowSpacing = 4.4mm
+  // Row 1 cy = 87.5mm, rowSpacing = 5.2mm
   const colStartsMm = [31.0, 70.5, 110.0];
   const optSpacingMm = 5.5;
   const qStartMm = 87.5;
-  const qRowSpacingMm = 4.4;
+  const qRowSpacingMm = 5.2;
 
   const options = ['A', 'B', 'C', 'D'];
   const jawaban: Record<string, string> = {};
@@ -351,7 +351,7 @@ async function processLjkImage(
 
     for (let oIdx = 0; oIdx < options.length; oIdx++) {
       const cx = startX + oIdx * optSpacingMm;
-      const res = sampleBubbleMm(cx, cy, 1.6);
+      const res = sampleBubbleMm(cx, cy, 2.0); // 2.0mm radius (4.0mm diameter) untuk bulatan opsi jawaban
       scoredOptions.push({ opt: options[oIdx], ratio: res.fillRatio, intensity: res.meanIntensity, darkScore: res.darkScore });
     }
 

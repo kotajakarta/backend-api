@@ -7,6 +7,10 @@ export class QuestionOptionDto {
   @IsString()
   id?: string;
 
+  @IsOptional()
+  @IsString()
+  questionItemId?: string;
+
   @IsNotEmpty()
   @IsString()
   label!: string; // 'A', 'B', 'C', 'D', 'E'

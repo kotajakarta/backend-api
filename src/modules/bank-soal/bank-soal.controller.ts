@@ -176,6 +176,8 @@ export class BankSoalController {
     @Query('limit') limit?: number,
     @Query('onlyMine') onlyMine?: string,
     @Query('isOfficial') isOfficial?: string,
+    @Query('hasRandomizedPackages') hasRandomizedPackages?: string,
+    @Query('packageType') packageType?: 'ALL' | 'TRYOUT' | 'EXAM',
   ) {
     const user = req.user;
     return this.bankService.getQuestionBanks(user, {
@@ -187,6 +189,8 @@ export class BankSoalController {
       limit,
       onlyMine: onlyMine === 'true',
       isOfficial: isOfficial !== undefined ? isOfficial === 'true' : undefined,
+      hasRandomizedPackages: hasRandomizedPackages === 'true',
+      packageType,
     });
   }
 
@@ -215,7 +219,8 @@ export class BankSoalController {
     const bank = await this.bankService.getQuestionBankDetail(id, req.user);
     const resolvedPackage = packageType || (onlyExam === 'true' ? 'EXAM' : 'ALL');
 
-    if (resolvedPackage === 'EXAM' && !bank.isReleasedToCabang && req.user.scope !== 'GLOBAL') {
+    const isGlobalAdmin = req.user.scope === 'GLOBAL' || req.user.activeRole?.code === 'SUPERADMIN';
+    if (resolvedPackage === 'EXAM' && !bank.isReleasedToCabang && !isGlobalAdmin) {
       throw new ForbiddenException('Naskah Ujian Asli belum dirilis oleh Administrator Pusat ke cabang.');
     }
 
@@ -241,7 +246,7 @@ export class BankSoalController {
   async randomizeQuestions(
     @Req() req: any,
     @Param('id') id: string,
-    @Body() body?: { mode?: 'EXAM' | 'TRYOUT' | 'BOTH'; count?: number },
+    @Body() body?: { mode?: 'EXAM' | 'TRYOUT' | 'BOTH' | 'RESET' | 'RESET_TRYOUT' | 'RESET_EXAM'; count?: number },
   ) {
     const mode = body?.mode || 'BOTH';
     const count = body?.count || 25;
