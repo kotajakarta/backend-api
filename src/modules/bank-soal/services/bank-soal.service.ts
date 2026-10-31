@@ -1,6 +1,7 @@
 import { Injectable, Inject, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import * as path from 'path';
 import * as fs from 'fs';
+import sharp from 'sharp';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
 import { MinioService } from '../../../common/minio/minio.service.js';
 import { CreateQuestionBankDto } from '../dto/create-question-bank.dto.js';
@@ -944,12 +945,30 @@ export class BankSoalService {
     if (!file.mimetype || !file.mimetype.startsWith('image/')) {
       throw new BadRequestException('Hanya berkas gambar (PNG, JPG, JPEG, WebP, GIF) yang diperbolehkan.');
     }
-    const ext = path.extname(file.originalname || '') || '.png';
+
+    let buffer = file.buffer;
+    let mimetype = file.mimetype;
+    let ext = path.extname(file.originalname || '') || '.webp';
+
+    // Server-side compression & webp conversion (jika bukan animated GIF)
+    if (file.mimetype !== 'image/gif') {
+      try {
+        buffer = await sharp(file.buffer)
+          .resize({ width: 900, height: 900, fit: 'inside', withoutEnlargement: true })
+          .webp({ quality: 80, effort: 4 })
+          .toBuffer();
+        mimetype = 'image/webp';
+        ext = '.webp';
+      } catch (err) {
+        // Fallback ke buffer asli jika sharp mengalami kendala
+      }
+    }
+
     const filename = `soal-${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`;
     const objectKey = `bank-soal/${filename}`;
 
     try {
-      const res = await this.minioService.uploadBuffer(objectKey, file.buffer, file.mimetype);
+      const res = await this.minioService.uploadBuffer(objectKey, buffer, mimetype);
       return { url: res.url };
     } catch (err) {
       const uploadDir = path.join(process.cwd(), 'uploads/bank-soal');
@@ -957,7 +976,7 @@ export class BankSoalService {
         fs.mkdirSync(uploadDir, { recursive: true });
       }
       const localPath = path.join(uploadDir, filename);
-      fs.writeFileSync(localPath, file.buffer);
+      fs.writeFileSync(localPath, buffer);
       return { url: `/uploads/bank-soal/${filename}` };
     }
   }

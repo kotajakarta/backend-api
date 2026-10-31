@@ -1,28 +1,306 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional, Inject, Logger } from '@nestjs/common';
+import * as fs from 'fs';
+import * as path from 'path';
+import sharp from 'sharp';
+import { MinioService } from '../../../common/minio/minio.service.js';
 import {
   Document,
   Packer,
   Paragraph,
   TextRun,
+  ImageRun,
   Table,
   TableRow,
   TableCell,
   WidthType,
   BorderStyle,
   AlignmentType,
+  VerticalAlign,
   HeadingLevel,
+  SectionType,
+  Math as DocxMath,
+  MathRun,
+  MathFraction,
+  MathRadical,
+  MathSuperScript,
+  MathSubScript,
 } from 'docx';
 
 @Injectable()
 export class DocxExportService {
-  /**
-   * Mengubah HTML sederhana menjadi array TextRun dengan formatting (Bold, Italic, Code, dll)
-   */
-  private parseHtmlToTextRuns(html: string, baseFont = 'Times New Roman', defaultSize = 22): TextRun[] {
-    if (!html) return [new TextRun({ text: '', font: baseFont, size: defaultSize })];
+  private readonly logger = new Logger(DocxExportService.name);
 
-    // Decode basic entities
-    let text = html
+  constructor(
+    @Optional() @Inject(MinioService) private readonly minioService?: MinioService,
+  ) {}
+
+  /**
+   * Mengambil gambar dan mengubahnya menjadi format PNG teroptimasi & berskala proporsional
+   */
+  private async loadImageBuffer(
+    src: string,
+    isOption = false,
+  ): Promise<{ buffer: Buffer; width: number; height: number } | null> {
+    try {
+      if (!src) return null;
+      let rawBuf: Buffer | null = null;
+
+      if (src.startsWith('data:image/')) {
+        const base64Data = src.split(',')[1];
+        if (base64Data) {
+          rawBuf = Buffer.from(base64Data, 'base64');
+        }
+      } else if (src.startsWith('http://') || src.startsWith('https://')) {
+        try {
+          const u = new URL(src);
+          const pathname = u.pathname;
+          // Cek filesystem lokal terlebih dahulu
+          const localPath = path.resolve(
+            process.cwd(),
+            pathname.startsWith('/') ? pathname.slice(1) : pathname,
+          );
+          if (fs.existsSync(localPath)) {
+            rawBuf = fs.readFileSync(localPath);
+          } else if (this.minioService) {
+            rawBuf = await this.minioService.getObjectBuffer(pathname);
+          }
+
+          if (!rawBuf) {
+            const res = await fetch(src);
+            if (res.ok) {
+              const ab = await res.arrayBuffer();
+              rawBuf = Buffer.from(ab);
+            }
+          }
+        } catch (fetchErr: any) {
+          this.logger.warn(`Gagal fetch gambar remote: ${src} (${fetchErr?.message})`);
+        }
+      } else {
+        // Path lokal atau key MinIO (e.g. /uploads/bank-soal/...)
+        const cleanPath = src.startsWith('/') ? src.slice(1) : src;
+        const localPath = path.resolve(process.cwd(), cleanPath);
+        if (fs.existsSync(localPath)) {
+          rawBuf = fs.readFileSync(localPath);
+        } else if (this.minioService) {
+          rawBuf = await this.minioService.getObjectBuffer(cleanPath);
+        }
+      }
+
+      if (!rawBuf) return null;
+
+      // Konversi buffer gambar ke format PNG dengan sharp untuk kompatibilitas penuh Microsoft Word
+      const img = sharp(rawBuf);
+      const meta = await img.metadata();
+      const pngBuf = await img.png().toBuffer();
+
+      let width = meta.width || 200;
+      let height = meta.height || 150;
+      const maxWidth = isOption ? 140 : 220;
+      const maxHeight = 220;
+
+      if (width > maxWidth) {
+        height = Math.round((height * maxWidth) / width);
+        width = maxWidth;
+      }
+      if (height > maxHeight) {
+        width = Math.round((width * maxHeight) / height);
+        height = maxHeight;
+      }
+
+      return {
+        buffer: pngBuf,
+        width,
+        height,
+      };
+    } catch (err: any) {
+      this.logger.warn(`Gagal memuat gambar '${src}': ${err?.message}`);
+      return null;
+    }
+  }
+
+  /**
+   * Mengurai formula LaTeX matematika menjadi elemen OMML docx (DocxMath)
+   */
+  private parseLatexToMathElements(
+    input: string,
+  ): (MathFraction | MathRadical | MathSuperScript | MathSubScript | MathRun)[] {
+    let str = input.trim();
+    // Hilangkan pembatas formula jika ada
+    str = str
+      .replace(/^\\\[|\\\]$/g, '')
+      .replace(/^\\\(|\\\)$/g, '')
+      .replace(/^\$\$|\$\$$/g, '')
+      .replace(/^\$|\$$/g, '')
+      .trim();
+
+    // Kamus penggantian simbol-simbol matematika umum ke Unicode / simbol standar
+    const symbolMap: [RegExp, string][] = [
+      [/\\times/g, '×'],
+      [/\\div/g, '÷'],
+      [/\\pm/g, '±'],
+      [/\\mp/g, '∓'],
+      [/\\(?:neq|ne)/g, '≠'],
+      [/\\(?:leq|le)/g, '≤'],
+      [/\\(?:geq|ge)/g, '≥'],
+      [/\\approx/g, '≈'],
+      [/\\equiv/g, '≡'],
+      [/\\cdot/g, '·'],
+      [/\\circ|\^\{\\circ\}/g, '°'],
+      [/\\infty/g, '∞'],
+      [/\\(?:rightarrow|to)/g, '→'],
+      [/\\leftarrow/g, '←'],
+      [/\\leftrightarrow/g, '↔'],
+      [/\\Rightarrow/g, '⇒'],
+      [/\\Leftarrow/g, '⇐'],
+      [/\\Leftrightarrow/g, '⇔'],
+      [/\\pi/g, 'π'],
+      [/\\alpha/g, 'α'],
+      [/\\beta/g, 'β'],
+      [/\\gamma/g, 'γ'],
+      [/\\theta/g, 'θ'],
+      [/\\lambda/g, 'λ'],
+      [/\\mu/g, 'μ'],
+      [/\\sigma/g, 'σ'],
+      [/\\Delta/g, 'Δ'],
+      [/\\Omega/g, 'Ω'],
+      [/\\sum/g, '∑'],
+      [/\\int/g, '∫'],
+      [/\\partial/g, '∂'],
+      [/\\in/g, '∈'],
+      [/\\notin/g, '∉'],
+      [/\\subset/g, '⊂'],
+      [/\\subseteq/g, '⊆'],
+      [/\\cup/g, '∪'],
+      [/\\cap/g, '∩'],
+      [/\\emptyset/g, '∅'],
+      [/\\forall/g, '∀'],
+      [/\\exists/g, '∃'],
+      [/\\quad/g, '  '],
+      [/\\qquad/g, '    '],
+      [/\\(?:,|;|:| )/g, ' '],
+      [/\\\{/g, '{'],
+      [/\\\}/g, '}'],
+      [/\\(?:text|mathbf|mathrm|mathit)\{([^}]+)\}/g, '$1'],
+      [/\\(sin|cos|tan|log|ln|lim)/g, '$1'],
+    ];
+
+    for (const [regex, replacement] of symbolMap) {
+      str = str.replace(regex, replacement);
+    }
+
+    const readBraced = (startIndex: number): { text: string; nextIndex: number } => {
+      if (str[startIndex] !== '{') return { text: '', nextIndex: startIndex };
+      let depth = 1;
+      let j = startIndex + 1;
+      while (j < str.length && depth > 0) {
+        if (str[j] === '{') depth++;
+        else if (str[j] === '}') depth--;
+        j++;
+      }
+      return { text: str.slice(startIndex + 1, j - 1), nextIndex: j };
+    };
+
+    const elements: (MathFraction | MathRadical | MathSuperScript | MathSubScript | MathRun)[] = [];
+    let i = 0;
+
+    while (i < str.length) {
+      if (str.startsWith('\\frac', i)) {
+        i += 5;
+        while (i < str.length && str[i] === ' ') i++;
+        const numRes = readBraced(i);
+        i = numRes.nextIndex;
+        while (i < str.length && str[i] === ' ') i++;
+        const denRes = readBraced(i);
+        i = denRes.nextIndex;
+        elements.push(
+          new MathFraction({
+            numerator: this.parseLatexToMathElements(numRes.text),
+            denominator: this.parseLatexToMathElements(denRes.text),
+          }),
+        );
+      } else if (str.startsWith('\\sqrt', i)) {
+        i += 5;
+        while (i < str.length && str[i] === ' ') i++;
+        const radRes = readBraced(i);
+        i = radRes.nextIndex;
+        elements.push(
+          new MathRadical({
+            children: this.parseLatexToMathElements(radRes.text),
+          }),
+        );
+      } else if (str[i] === '^') {
+        i++;
+        let supText = '';
+        if (str[i] === '{') {
+          const res = readBraced(i);
+          supText = res.text;
+          i = res.nextIndex;
+        } else {
+          supText = str[i] || '';
+          i++;
+        }
+        const lastEl = elements.pop();
+        const baseChildren = lastEl ? [lastEl] : [new MathRun(' ')];
+        elements.push(
+          new MathSuperScript({
+            children: baseChildren,
+            superScript: this.parseLatexToMathElements(supText),
+          }),
+        );
+      } else if (str[i] === '_') {
+        i++;
+        let subText = '';
+        if (str[i] === '{') {
+          const res = readBraced(i);
+          subText = res.text;
+          i = res.nextIndex;
+        } else {
+          subText = str[i] || '';
+          i++;
+        }
+        const lastEl = elements.pop();
+        const baseChildren = lastEl ? [lastEl] : [new MathRun(' ')];
+        elements.push(
+          new MathSubScript({
+            children: baseChildren,
+            subScript: this.parseLatexToMathElements(subText),
+          }),
+        );
+      } else {
+        let textRun = '';
+        while (i < str.length && !['\\', '^', '_', '{', '}'].includes(str[i])) {
+          textRun += str[i];
+          i++;
+        }
+        if (textRun) {
+          elements.push(new MathRun(textRun));
+        } else if (str[i] === '{' || str[i] === '}') {
+          i++;
+        } else if (str[i] === '\\') {
+          let cmd = '\\';
+          i++;
+          while (i < str.length && /[a-zA-Z]/.test(str[i])) {
+            cmd += str[i];
+            i++;
+          }
+          elements.push(new MathRun(cmd));
+        }
+      }
+    }
+    return elements;
+  }
+
+  /**
+   * Mengurai blok HTML menjadi runs yang mendukung TextRun, DocxMath, dan ImageRun
+   */
+  private async parseHtmlBlockToRuns(
+    html: string,
+    font: string,
+    size: number,
+    isOption = false,
+  ): Promise<(TextRun | DocxMath | ImageRun)[]> {
+    // Decode entitas HTML umum
+    const cleanHtml = html
       .replace(/&nbsp;/g, ' ')
       .replace(/&amp;/g, '&')
       .replace(/&lt;/g, '<')
@@ -30,23 +308,70 @@ export class DocxExportService {
       .replace(/&quot;/g, '"')
       .replace(/&#39;/g, "'");
 
-    // Replace line breaks
-    text = text.replace(/<br\s*[\/]?>/gi, '\n');
-    text = text.replace(/<\/p>/gi, '\n');
-    text = text.replace(/<p[^>]*>/gi, '');
+    // Tokenizer regex:
+    // 1. Rumus display: $$...$$
+    // 2. Rumus inline: $...$
+    // 3. Tag gambar: <img src="...">
+    // 4. Tag formatting: <b>, <strong>, <i>, <em>, <u>, <code>, <span>
+    const tokenRegex =
+      /(\$\$[\s\S]*?\$\$|\$[^\$]+?\$|<img\s+[^>]*src=["']([^"']+)["'][^>]*>|<\/?(?:b|strong|i|em|u|code|span)[^>]*>)/gi;
+    const parts = cleanHtml.split(tokenRegex);
 
-    // Tokenize text into formatted chunks
-    const runs: TextRun[] = [];
-    const segments = text.split(/(<\/?(?:b|strong|i|em|u|code|span)[^>]*>)/gi);
-
+    const runs: (TextRun | DocxMath | ImageRun)[] = [];
     let isBold = false;
     let isItalic = false;
     let isUnderline = false;
     let isCode = false;
 
-    for (const seg of segments) {
-      if (!seg) continue;
-      const lower = seg.toLowerCase();
+    for (const part of parts) {
+      if (!part) continue;
+
+      // 1. Cek Formula Matematika KaTeX $$...$$
+      if (part.startsWith('$$') && part.endsWith('$$')) {
+        const latex = part.slice(2, -2).trim();
+        if (latex) {
+          const mathElements = this.parseLatexToMathElements(latex);
+          if (mathElements.length > 0) {
+            runs.push(new DocxMath({ children: mathElements }));
+          }
+        }
+        continue;
+      }
+
+      // 2. Cek Formula Matematika KaTeX $...$
+      if (part.startsWith('$') && part.endsWith('$')) {
+        const latex = part.slice(1, -1).trim();
+        if (latex) {
+          const mathElements = this.parseLatexToMathElements(latex);
+          if (mathElements.length > 0) {
+            runs.push(new DocxMath({ children: mathElements }));
+          }
+        }
+        continue;
+      }
+
+      // 3. Cek Tag Gambar <img>
+      const imgMatch = part.match(/<img\s+[^>]*src=["']([^"']+)["'][^>]*>/i);
+      if (imgMatch) {
+        const src = imgMatch[1];
+        const imgData = await this.loadImageBuffer(src, isOption);
+        if (imgData) {
+          runs.push(
+            new ImageRun({
+              type: 'png',
+              data: imgData.buffer,
+              transformation: {
+                width: imgData.width,
+                height: imgData.height,
+              },
+            }),
+          );
+        }
+        continue;
+      }
+
+      // 4. Tag Formatting HTML
+      const lower = part.toLowerCase();
       if (lower.startsWith('<b') || lower.startsWith('<strong')) {
         isBold = true;
       } else if (lower.startsWith('</b') || lower.startsWith('</strong')) {
@@ -63,86 +388,150 @@ export class DocxExportService {
         isCode = true;
       } else if (lower.startsWith('</code')) {
         isCode = false;
-      } else if (seg.startsWith('<') && seg.endsWith('>')) {
-        // Skip other HTML tags
+      } else if (part.startsWith('<') && part.endsWith('>')) {
+        // Tag HTML lainnya dilewati
         continue;
       } else {
-        // Clean remaining tag artifacts
-        const cleanContent = seg.replace(/<[^>]+>/g, '');
-        if (cleanContent) {
+        // 5. Teks Biasa
+        const text = part.replace(/<[^>]+>/g, '');
+        if (text) {
           runs.push(
             new TextRun({
-              text: cleanContent,
+              text,
               bold: isBold,
               italics: isItalic || isCode,
               underline: isUnderline ? {} : undefined,
-              font: isCode ? 'Courier New' : baseFont,
-              size: defaultSize,
+              font: isCode ? 'Courier New' : font,
+              size,
             }),
           );
         }
       }
     }
 
-    if (runs.length === 0) {
-      runs.push(new TextRun({ text: html.replace(/<[^>]+>/g, '').trim(), font: baseFont, size: defaultSize }));
-    }
-
     return runs;
   }
 
-  async generateDocxBuffer(bank: any, includeKey = false, packageType: 'ALL' | 'EXAM' | 'TRYOUT' = 'ALL'): Promise<Buffer> {
-    const children: (Paragraph | Table)[] = [];
+  /**
+   * Mengubah konten HTML lengkap (soal atau opsi) menjadi array Paragraph docx
+   */
+  private async renderContentToParagraphs(
+    html: string,
+    prefixRuns: (TextRun | DocxMath)[],
+    isOption = false,
+    font = 'Times New Roman',
+    size = 21,
+  ): Promise<Paragraph[]> {
+    if (!html) {
+      return [
+        new Paragraph({
+          children: prefixRuns,
+          indent: isOption ? { left: 400, hanging: 240 } : { left: 320, hanging: 320 },
+          spacing: isOption ? { before: 15, after: 20 } : { before: 100, after: 30 },
+        }),
+      ];
+    }
+
+    // Split berdasarkan paragraf <p>...</p> atau line break <br>
+    const normalized = html.replace(/<br\s*[\/]?>/gi, '\n');
+    const blocks = normalized
+      .split(/(?:<\/p>|\n)+/gi)
+      .map((b) => b.replace(/<p[^>]*>/gi, '').trim())
+      .filter((b) => b.length > 0);
+
+    if (blocks.length === 0) {
+      blocks.push(html.replace(/<[^>]+>/g, '').trim());
+    }
+
+    const paragraphs: Paragraph[] = [];
+
+    for (let idx = 0; idx < blocks.length; idx++) {
+      const block = blocks[idx];
+      const runs = await this.parseHtmlBlockToRuns(block, font, size, isOption);
+
+      if (idx === 0) {
+        paragraphs.push(
+          new Paragraph({
+            children: [...prefixRuns, ...runs],
+            indent: isOption ? { left: 400, hanging: 240 } : { left: 320, hanging: 320 },
+            spacing: isOption ? { before: 15, after: 20 } : { before: 100, after: 30 },
+          }),
+        );
+      } else {
+        paragraphs.push(
+          new Paragraph({
+            children: runs,
+            indent: isOption ? { left: 400 } : { left: 320 },
+            spacing: { before: 20, after: 25 },
+          }),
+        );
+      }
+    }
+
+    return paragraphs;
+  }
+
+  /**
+   * Menghasilkan dokumen DOCX lengkap dengan Kop Resmi, Meta Identitas, Layout 2 Kolom, Gambar, dan Rumus Matematika
+   */
+  async generateDocxBuffer(
+    bank: any,
+    includeKey = false,
+    packageType: 'ALL' | 'EXAM' | 'TRYOUT' = 'ALL',
+  ): Promise<Buffer> {
     const font = 'Times New Roman';
 
     let allQuestions = bank.questions || [];
-    let titlePrefix = '';
     if (packageType === 'EXAM') {
       allQuestions = allQuestions.filter((q: any) => q.isExam);
-      titlePrefix = '[NASKAH UJIAN ASLI] ';
     } else if (packageType === 'TRYOUT') {
       allQuestions = allQuestions.filter((q: any) => q.isTryout);
-      titlePrefix = '[NASKAH SIMULASI TRY OUT] ';
     }
 
-    // 1. Kop Lembaga & Judul
-    if (bank.institution) {
-      children.push(
-        new Paragraph({
-          alignment: AlignmentType.CENTER,
-          children: [
-            new TextRun({
-              text: bank.institution.toUpperCase(),
-              bold: true,
-              size: 26,
-              font,
-            }),
-          ],
-        }),
-      );
+    // Tentukan teks kop sesuai data bank soal
+    const institutionText = (bank.institution || 'SATUAN PENDIDIKAN MUADALAH').toUpperCase();
+
+    let semesterText = 'GENAP';
+    if (bank.semester) {
+      semesterText = bank.semester.toUpperCase();
+    } else if (bank.title && bank.title.toUpperCase().includes('GANJIL')) {
+      semesterText = 'GANJIL';
     }
 
-    children.push(
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        children: [
-          new TextRun({
-            text: `${titlePrefix}${(bank.title || 'NASKAH SOAL UJIAN').toUpperCase()}`,
-            bold: true,
-            size: 24,
-            font,
-          }),
-        ],
-        spacing: { after: 150 },
-      }),
-    );
+    const examKindText = packageType === 'TRYOUT' ? 'TRY OUT' : 'UJIAN';
+    const examTitleText = `SOAL ${examKindText} SEMESTER ${semesterText}`;
+    const academicYearText = `TAHUN PELAJARAN ${bank.academicYear || '2025/2026'}`;
 
-    // 2. Meta Info Table (Mata Pelajaran, Kelas, Waktu, Tahun Ajaran)
-    const metaTable = new Table({
+    // Memuat berkas logo Sulaimaniyah untuk kop kiri
+    let logoRun: ImageRun | null = null;
+    try {
+      const logoPath = path.resolve(process.cwd(), 'assets/logo-sulaimaniyah.png');
+      if (fs.existsSync(logoPath)) {
+        const logoBuffer = fs.readFileSync(logoPath);
+        logoRun = new ImageRun({
+          type: 'png',
+          data: logoBuffer,
+          transformation: {
+            width: 65,
+            height: 70,
+          },
+        });
+      }
+    } catch (err: any) {
+      this.logger.warn(`Logo kop tidak dapat dimuat: ${err?.message}`);
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // SECTION 1 (1 Kolom): KOP, Tabel Identitas, Petunjuk Umum
+    // ─────────────────────────────────────────────────────────────
+    const section1Children: (Paragraph | Table)[] = [];
+
+    // 1. Kop Tabel (Logo di kiri, Teks Kop di tengah/kanan)
+    const kopTable = new Table({
       width: { size: 100, type: WidthType.PERCENTAGE },
       borders: {
         top: { style: BorderStyle.NONE },
-        bottom: { style: BorderStyle.SINGLE, size: 12, color: '000000' },
+        bottom: { style: BorderStyle.SINGLE, size: 24, color: '000000' },
         left: { style: BorderStyle.NONE },
         right: { style: BorderStyle.NONE },
         insideHorizontal: { style: BorderStyle.NONE },
@@ -152,50 +541,54 @@ export class DocxExportService {
         new TableRow({
           children: [
             new TableCell({
+              width: { size: 18, type: WidthType.PERCENTAGE },
+              verticalAlign: VerticalAlign.CENTER,
               children: [
-                new Paragraph({
-                  children: [
-                    new TextRun({ text: `Mata Pelajaran : `, bold: true, font, size: 20 }),
-                    new TextRun({ text: bank.subject || '-', font, size: 20 }),
-                  ],
-                }),
+                logoRun
+                  ? new Paragraph({
+                      alignment: AlignmentType.CENTER,
+                      children: [logoRun],
+                    })
+                  : new Paragraph({ children: [] }),
               ],
             }),
             new TableCell({
+              width: { size: 82, type: WidthType.PERCENTAGE },
+              verticalAlign: VerticalAlign.CENTER,
               children: [
                 new Paragraph({
+                  alignment: AlignmentType.CENTER,
                   children: [
-                    new TextRun({ text: `Kelas / Tingkat : `, bold: true, font, size: 20 }),
-                    new TextRun({ text: bank.gradeLevel || '-', font, size: 20 }),
-                  ],
-                }),
-              ],
-            }),
-          ],
-        }),
-        new TableRow({
-          children: [
-            new TableCell({
-              children: [
-                new Paragraph({
-                  children: [
-                    new TextRun({ text: `Tahun Ajaran   : `, bold: true, font, size: 20 }),
                     new TextRun({
-                      text: `${bank.academicYear || '-'} ${bank.semester ? `(${bank.semester})` : ''}`,
+                      text: institutionText,
+                      bold: true,
+                      size: 26, // 13pt
                       font,
-                      size: 20,
                     }),
                   ],
                 }),
-              ],
-            }),
-            new TableCell({
-              children: [
                 new Paragraph({
+                  alignment: AlignmentType.CENTER,
                   children: [
-                    new TextRun({ text: `Alokasi Waktu  : `, bold: true, font, size: 20 }),
-                    new TextRun({ text: bank.timeLimit ? `${bank.timeLimit} Menit` : 'Sesuai Jadwal', font, size: 20 }),
+                    new TextRun({
+                      text: examTitleText,
+                      bold: true,
+                      size: 24, // 12pt
+                      font,
+                    }),
                   ],
+                }),
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  children: [
+                    new TextRun({
+                      text: academicYearText,
+                      bold: true,
+                      size: 22, // 11pt
+                      font,
+                    }),
+                  ],
+                  spacing: { after: 60 },
                 }),
               ],
             }),
@@ -204,91 +597,179 @@ export class DocxExportService {
       ],
     });
 
-    children.push(metaTable);
+    section1Children.push(kopTable);
 
-    if (bank.instructions) {
-      children.push(
-        new Paragraph({
+    // 2. Tabel Identitas Soal (Mata Pelajaran, Kelas, Waktu, Hari/tanggal)
+    const metaTable = new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      borders: {
+        top: { style: BorderStyle.NONE },
+        bottom: { style: BorderStyle.SINGLE, size: 24, color: '000000' },
+        left: { style: BorderStyle.NONE },
+        right: { style: BorderStyle.NONE },
+        insideHorizontal: { style: BorderStyle.NONE },
+        insideVertical: { style: BorderStyle.NONE },
+      },
+      rows: [
+        new TableRow({
           children: [
-            new TextRun({ text: 'Petunjuk Umum: ', bold: true, italics: true, font, size: 18 }),
-            new TextRun({ text: bank.instructions, italics: true, font, size: 18 }),
-          ],
-          spacing: { before: 150, after: 200 },
-        }),
-      );
-    }
-
-    const questions = allQuestions;
-    const mcqQuestions = questions.filter(
-      (q: any) => q.type === 'MCQ_4' || q.type === 'MCQ_5' || q.type === 'COMPLEX_MC' || q.type === 'TRUE_FALSE',
-    );
-    const essayQuestions = questions.filter((q: any) => q.type === 'ESSAY');
-
-    // 3. Bagian Pilihan Ganda
-    if (mcqQuestions.length > 0) {
-      children.push(
-        new Paragraph({
-          heading: HeadingLevel.HEADING_2,
-          children: [
-            new TextRun({
-              text: 'A. PILIHAN GANDA',
-              bold: true,
-              size: 22,
-              font,
+            new TableCell({
+              width: { size: 50, type: WidthType.PERCENTAGE },
+              children: [
+                new Paragraph({
+                  children: [
+                    new TextRun({ text: 'Mata Pelajaran\t: ', bold: false, font, size: 21 }),
+                    new TextRun({ text: bank.subject || '-', bold: false, font, size: 21 }),
+                  ],
+                  spacing: { before: 40, after: 20 },
+                }),
+              ],
+            }),
+            new TableCell({
+              width: { size: 50, type: WidthType.PERCENTAGE },
+              children: [
+                new Paragraph({
+                  children: [
+                    new TextRun({ text: 'Waktu\t\t: ', bold: false, font, size: 21 }),
+                    new TextRun({
+                      text: bank.timeLimit ? `${bank.timeLimit} Menit` : '90 Menit',
+                      bold: false,
+                      font,
+                      size: 21,
+                    }),
+                  ],
+                  spacing: { before: 40, after: 20 },
+                }),
+              ],
             }),
           ],
-          spacing: { before: 200, after: 150 },
         }),
+        new TableRow({
+          children: [
+            new TableCell({
+              width: { size: 50, type: WidthType.PERCENTAGE },
+              children: [
+                new Paragraph({
+                  children: [
+                    new TextRun({ text: 'Kelas\t\t: ', bold: false, font, size: 21 }),
+                    new TextRun({ text: bank.gradeLevel || '-', bold: false, font, size: 21 }),
+                  ],
+                  spacing: { before: 20, after: 40 },
+                }),
+              ],
+            }),
+            new TableCell({
+              width: { size: 50, type: WidthType.PERCENTAGE },
+              children: [
+                new Paragraph({
+                  children: [
+                    new TextRun({ text: 'Hari/tanggal\t: ', bold: false, font, size: 21 }),
+                    new TextRun({ text: '............................................', font, size: 21 }),
+                  ],
+                  spacing: { before: 20, after: 40 },
+                }),
+              ],
+            }),
+          ],
+        }),
+      ],
+    });
+
+    section1Children.push(metaTable);
+
+    // 3. Petunjuk Umum
+    const instructionsText =
+      bank.instructions || 'Berilah tanda silang (X) huruf a, b, c, atau d pada jawaban yang benar!';
+
+    section1Children.push(
+      new Paragraph({
+        children: [
+          new TextRun({
+            text: instructionsText,
+            bold: true,
+            font,
+            size: 20,
+          }),
+        ],
+        spacing: { before: 120, after: 120 },
+      }),
+    );
+
+    // ─────────────────────────────────────────────────────────────
+    // SECTION 2 (2 Kolom): Pilihan Ganda & Soal Ujian (Continuous)
+    // ─────────────────────────────────────────────────────────────
+    const section2Children: (Paragraph | Table)[] = [];
+
+    const mcqQuestions = allQuestions.filter(
+      (q: any) =>
+        q.type === 'MCQ_4' ||
+        q.type === 'MCQ_5' ||
+        q.type === 'COMPLEX_MC' ||
+        q.type === 'TRUE_FALSE',
+    );
+    const essayQuestions = allQuestions.filter((q: any) => q.type === 'ESSAY');
+
+    // Render Butir Soal Pilihan Ganda
+    for (let idx = 0; idx < mcqQuestions.length; idx++) {
+      const q = mcqQuestions[idx];
+      const qNumText = `${idx + 1}. `;
+
+      const questionParagraphs = await this.renderContentToParagraphs(
+        q.contentHtml,
+        [new TextRun({ text: qNumText, bold: true, font, size: 21 })],
+        false,
+        font,
+        21,
       );
 
-      mcqQuestions.forEach((q: any, idx: number) => {
-        const questionRuns = [
-          new TextRun({ text: `${idx + 1}. `, bold: true, font, size: 22 }),
-          ...this.parseHtmlToTextRuns(q.contentHtml, font, 22),
+      section2Children.push(...questionParagraphs);
+
+      // Render Opsi Jawaban (a, b, c, d, e)
+      const options = q.options || [];
+      for (let optIdx = 0; optIdx < options.length; optIdx++) {
+        const opt = options[optIdx];
+        const isCorrectKey = includeKey && opt.isCorrect;
+
+        // Label opsi dalam huruf kecil sesuai naskah asli (a., b., c., d.)
+        const rawLabel = opt.label ? opt.label.trim().toLowerCase() : String.fromCharCode(97 + optIdx);
+        const optLabel = `${rawLabel}. `;
+
+        const optPrefixRuns: (TextRun | DocxMath)[] = [
+          new TextRun({ text: optLabel, bold: false, font, size: 20 }),
         ];
 
-        children.push(
-          new Paragraph({
-            children: questionRuns,
-            spacing: { before: 120, after: 60 },
-          }),
+        const optParagraphs = await this.renderContentToParagraphs(
+          opt.contentHtml,
+          optPrefixRuns,
+          true,
+          font,
+          20,
         );
 
-        // Render Options A, B, C, D, E
-        (q.options || []).forEach((opt: any) => {
-          const isCorrectKey = includeKey && opt.isCorrect;
-          const optRuns = [
-            new TextRun({ text: `${opt.label}. `, bold: true, font, size: 22 }),
-            ...this.parseHtmlToTextRuns(opt.contentHtml, font, 22),
-          ];
-
-          if (isCorrectKey) {
-            optRuns.push(
-              new TextRun({
-                text: '  [KUNCI JAWABAN]',
-                bold: true,
-                color: '2E7D32',
-                font,
-                size: 20,
-              }),
-            );
-          }
-
-          children.push(
-            new Paragraph({
-              indent: { left: 720 }, // 0.5 inch indent
-              children: optRuns,
-              spacing: { after: 40 },
+        if (isCorrectKey && optParagraphs.length > 0) {
+          const lastPara = optParagraphs[optParagraphs.length - 1];
+          (lastPara as any).root = (lastPara as any).root || [];
+          lastPara.addChildElement(
+            new TextRun({
+              text: '  [KUNCI]',
+              bold: true,
+              color: '1E7E34',
+              font,
+              size: 19,
             }),
           );
-        });
-      });
+        }
+
+        section2Children.push(...optParagraphs);
+      }
     }
 
-    // 4. Bagian Soal Esai / Uraian
+    // ─────────────────────────────────────────────────────────────
+    // Bagian Soal Uraian / Esai (jika ada)
+    // ─────────────────────────────────────────────────────────────
     if (essayQuestions.length > 0) {
       const sectionLetter = mcqQuestions.length > 0 ? 'B' : 'A';
-      children.push(
+      section2Children.push(
         new Paragraph({
           heading: HeadingLevel.HEADING_2,
           children: [
@@ -299,111 +780,130 @@ export class DocxExportService {
               font,
             }),
           ],
-          spacing: { before: 300, after: 150 },
+          spacing: { before: 240, after: 120 },
         }),
       );
 
-      essayQuestions.forEach((q: any, idx: number) => {
-        const questionRuns = [
-          new TextRun({ text: `${idx + 1}. `, bold: true, font, size: 22 }),
-          ...this.parseHtmlToTextRuns(q.contentHtml, font, 22),
-        ];
+      for (let idx = 0; idx < essayQuestions.length; idx++) {
+        const q = essayQuestions[idx];
+        const qNumText = `${idx + 1}. `;
 
-        children.push(
-          new Paragraph({
-            children: questionRuns,
-            spacing: { before: 120, after: 80 },
-          }),
+        const essayParagraphs = await this.renderContentToParagraphs(
+          q.contentHtml,
+          [new TextRun({ text: qNumText, bold: true, font, size: 21 })],
+          false,
+          font,
+          21,
         );
 
+        section2Children.push(...essayParagraphs);
+
         if (includeKey && q.answerKey) {
-          children.push(
-            new Paragraph({
-              indent: { left: 720 },
-              children: [
-                new TextRun({
-                  text: 'Pedoman Penskoran / Kunci Jawaban: ',
-                  bold: true,
-                  italics: true,
-                  color: '1565C0',
-                  font,
-                  size: 20,
-                }),
-                ...this.parseHtmlToTextRuns(q.answerKey, font, 20),
-              ],
-              spacing: { after: 120 },
-            }),
+          const keyParagraphs = await this.renderContentToParagraphs(
+            q.answerKey,
+            [
+              new TextRun({
+                text: 'Pedoman Penskoran / Kunci: ',
+                bold: true,
+                italics: true,
+                color: '1565C0',
+                font,
+                size: 20,
+              }),
+            ],
+            true,
+            font,
+            20,
           );
+          section2Children.push(...keyParagraphs);
         } else {
-          // Provide dotted response lines for paper print
-          children.push(
+          // Garis titik-titik lembar jawaban
+          section2Children.push(
             new Paragraph({
               children: [
                 new TextRun({
-                  text: '.........................................................................................................................................................................',
-                  color: '9E9E9E',
+                  text: '.....................................................................................................................',
+                  color: 'B0BEC5',
                   font,
                   size: 18,
                 }),
               ],
-              spacing: { after: 60 },
+              spacing: { after: 40 },
             }),
             new Paragraph({
               children: [
                 new TextRun({
-                  text: '.........................................................................................................................................................................',
-                  color: '9E9E9E',
+                  text: '.....................................................................................................................',
+                  color: 'B0BEC5',
                   font,
                   size: 18,
                 }),
               ],
-              spacing: { after: 120 },
+              spacing: { after: 100 },
             }),
           );
         }
-      });
+      }
     }
 
-    // 5. Lembar Ringkasan Kunci Jawaban (jika includeKey === true)
-    if (includeKey && mcqQuestions.length > 0) {
-      children.push(
-        new Paragraph({
-          heading: HeadingLevel.HEADING_2,
-          children: [
-            new TextRun({
-              text: 'RINGKASAN KUNCI JAWABAN PILIHAN GANDA',
-              bold: true,
-              size: 22,
-              font,
-            }),
-          ],
-          spacing: { before: 400, after: 150 },
-        }),
-      );
+    // ─────────────────────────────────────────────────────────────
+    // SECTION 3 (1 Kolom): Ringkasan Kunci Jawaban (halaman terpisah jika includeKey)
+    // ─────────────────────────────────────────────────────────────
+    const sections: any[] = [
+      {
+        properties: {
+          page: {
+            margin: { top: 720, bottom: 720, left: 1000, right: 1000 },
+          },
+        },
+        children: section1Children,
+      },
+      {
+        properties: {
+          type: SectionType.CONTINUOUS,
+          page: {
+            margin: { top: 720, bottom: 720, left: 1000, right: 1000 },
+          },
+          column: {
+            count: 2,
+            space: 720, // 0.5 inci jarak antar kolom
+          },
+        },
+        children: section2Children,
+      },
+    ];
 
-      // Create a grid of keys (e.g. 5 keys per row)
+    if (includeKey && mcqQuestions.length > 0) {
       const keyRows: TableRow[] = [];
       const itemsPerRow = 5;
+
       for (let i = 0; i < mcqQuestions.length; i += itemsPerRow) {
         const chunk = mcqQuestions.slice(i, i + itemsPerRow);
         const cells = chunk.map((q: any, chunkIdx: number) => {
           const num = i + chunkIdx + 1;
           const correctOpt = (q.options || []).find((o: any) => o.isCorrect);
-          const keyText = correctOpt ? correctOpt.label : '-';
+          const keyText = correctOpt
+            ? (correctOpt.label || '').trim().toLowerCase()
+            : '-';
           return new TableCell({
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
                 children: [
-                  new TextRun({ text: `${num}. `, font, size: 20 }),
-                  new TextRun({ text: keyText, bold: true, color: '1565C0', font, size: 22 }),
+                  new TextRun({ text: `${num}. `, font, size: 21 }),
+                  new TextRun({
+                    text: keyText,
+                    bold: true,
+                    color: '1E7E34',
+                    font,
+                    size: 22,
+                  }),
                 ],
               }),
             ],
           });
         });
 
-        // Fill empty cells if last row has fewer items
         while (cells.length < itemsPerRow) {
           cells.push(new TableCell({ children: [new Paragraph({ children: [] })] }));
         }
@@ -416,22 +916,33 @@ export class DocxExportService {
         rows: keyRows,
       });
 
-      children.push(keyTable);
+      sections.push({
+        properties: {
+          type: SectionType.NEXT_PAGE,
+          page: {
+            margin: { top: 1000, bottom: 1000, left: 1000, right: 1000 },
+          },
+        },
+        children: [
+          new Paragraph({
+            heading: HeadingLevel.HEADING_2,
+            alignment: AlignmentType.CENTER,
+            children: [
+              new TextRun({
+                text: 'LEMBAR KUNCI JAWABAN PILIHAN GANDA',
+                bold: true,
+                size: 24,
+                font,
+              }),
+            ],
+            spacing: { before: 100, after: 200 },
+          }),
+          keyTable,
+        ],
+      });
     }
 
-    const doc = new Document({
-      sections: [
-        {
-          properties: {
-            page: {
-              margin: { top: 1440, bottom: 1440, left: 1440, right: 1440 }, // 1 inch all sides
-            },
-          },
-          children,
-        },
-      ],
-    });
-
+    const doc = new Document({ sections });
     return await Packer.toBuffer(doc);
   }
 }
