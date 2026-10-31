@@ -290,6 +290,7 @@ model KomparasiEmis {
 
   statusEmis          String             @map("status_emis")
   emisId              String?            @map("emis_id")
+  namaEmis            String?            @map("nama_emis")
   nisnEmis            String?            @map("nisn_emis")
   rombelEmis          String?            @map("rombel_emis")
   sourceLembagaEmis   String?            @map("source_lembaga_emis")
@@ -297,6 +298,7 @@ model KomparasiEmis {
 
   statusVerval        String             @map("status_verval")
   vervalPdId          String?            @map("verval_pd_id")
+  namaVerval          String?            @map("nama_verval")
   nisnVerval          String?            @map("nisn_verval")
   residuDetail        Json?              @map("residu_detail")
 
