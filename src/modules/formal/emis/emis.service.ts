@@ -35,6 +35,7 @@ export interface ReconciledStudentItem {
   // Status EMIS
   statusEmis: 'TERDAFTAR' | 'BELUM_TERDAFTAR' | 'DISKREPANSI';
   emisId?: string;
+  namaEmis?: string | null;
   nisnEmis?: string;
   rombelEmis?: string;
   sourceLembagaEmis?: string;
@@ -43,6 +44,7 @@ export interface ReconciledStudentItem {
   // Status Verval
   statusVerval: 'VERVAL_OK' | 'RESIDU_VERVAL' | 'BELUM_TERDAFTAR';
   vervalPdId?: string;
+  namaVerval?: string | null;
   nisnVerval?: string;
   residuDetail?: Record<string, string>;
 
@@ -298,6 +300,25 @@ export class EmisService {
   }
 
   /**
+   * Mengecek apakah ada perbedaan tanda baca/spasi antara nama santri eSantri dan nama target (EMIS/Verval).
+   * Hanya mengembalikan hasDiff: true jika alfabet murninya cocok (cleanAlphabetOnly sama),
+   * namun teks aslinya setelah normalisasi spasi standar berbeda.
+   */
+  checkNamePunctuationDiff(nameA: any, nameB: any): { hasDiff: boolean; cleanMatches: boolean } {
+    if (!nameA || !nameB) return { hasDiff: false, cleanMatches: false };
+    const cleanA = this.cleanAlphabetOnly(nameA);
+    const cleanB = this.cleanAlphabetOnly(nameB);
+    if (!cleanA || !cleanB || cleanA !== cleanB) {
+      return { hasDiff: false, cleanMatches: Boolean(cleanA && cleanB && cleanA === cleanB) };
+    }
+
+    const strA = String(nameA).trim().toLowerCase();
+    const strB = String(nameB).trim().toLowerCase();
+    const hasDiff = strA !== strB;
+    return { hasDiff, cleanMatches: true };
+  }
+
+  /**
    * Mengurai nama tingkat/rombel versi EMIS.
    * Contoh input: "Kelas 7 - 7-W2060" -> tingkat: "Kelas 7", rombel: "7-W2060"
    * Contoh input: "Kelas 12 - U2352"   -> tingkat: "Kelas 12", rombel: "U2352"
@@ -507,6 +528,7 @@ export class EmisService {
           nisnEmis: true,
           nisnEsantri: true,
           nama: true,
+          namaEmis: true,
           tempatLahirEsantri: true,
           tanggalLahirEsantri: true,
           tingkat: true,
@@ -535,7 +557,7 @@ export class EmisService {
             _emis_id: r.emisId,
             nik: r.nikEsantri,
             nisn: r.nisnEmis && r.nisnEmis !== '-' ? r.nisnEmis : r.nisnEsantri,
-            full_name: r.nama,
+            full_name: r.namaEmis || r.nama,
             birth_place: r.tempatLahirEsantri,
             birth_date: r.tanggalLahirEsantri,
             tingkat: r.tingkat,
@@ -593,6 +615,7 @@ export class EmisService {
           nisnVerval: true,
           nisnEsantri: true,
           nama: true,
+          namaVerval: true,
           tempatLahirEsantri: true,
           tanggalLahirEsantri: true,
           jenisKelaminEsantri: true,
@@ -620,7 +643,7 @@ export class EmisService {
             pesertaDidikId: r.vervalPdId || r.id,
             nik: r.nikEsantri || '',
             nisn: r.nisnVerval && r.nisnVerval !== '-' ? r.nisnVerval : (r.nisnEsantri || ''),
-            nama: r.nama,
+            nama: r.namaVerval || r.nama,
             tempatLahir: r.tempatLahirEsantri || '',
             tanggalLahir: r.tanggalLahirEsantri || '',
             namaIbuKandung: '',
@@ -1180,6 +1203,7 @@ export class EmisService {
 
         statusEmis,
         emisId: matchedEmis?._emis_id || matchedEmis?.id,
+        namaEmis: matchedEmis ? String(matchedEmis.full_name || matchedEmis.nama || matchedEmis.name || matchedEmis.list_full_name || '').trim() || null : null,
         nisnEmis: matchedEmis?.nisn || matchedEmis?.list_nisn || '-',
         rombelEmis: matchedEmis?._parsed_rombel || matchedEmis?.la_study_group_name || matchedEmis?.study_group_name || '-',
         sourceLembagaEmis: matchedEmis?._source_lembaga || matchedEmis?.sourceLembagaEmis || undefined,
@@ -1223,6 +1247,7 @@ export class EmisService {
 
         statusVerval,
         vervalPdId: matchedVerval?.pesertaDidikId,
+        namaVerval: matchedVerval ? String(matchedVerval.nama || '').trim() || null : null,
         nisnVerval: matchedVerval?.nisn || '-',
         residuDetail: matchedVerval?.residuDetail,
 
@@ -1292,12 +1317,14 @@ export class EmisService {
         jenisKelaminEsantri: item.jenisKelaminEsantri || null,
         statusEmis: item.statusEmis,
         emisId: item.emisId ? String(item.emisId) : null,
+        namaEmis: item.namaEmis || null,
         nisnEmis: item.nisnEmis || null,
         rombelEmis: item.rombelEmis || null,
         sourceLembagaEmis: item.sourceLembagaEmis || null,
         isEmisMandatoryComplete: Boolean(item.isEmisMandatoryComplete),
         statusVerval: item.statusVerval,
         vervalPdId: item.vervalPdId ? String(item.vervalPdId) : null,
+        namaVerval: item.namaVerval || null,
         nisnVerval: item.nisnVerval || null,
         residuDetail: item.residuDetail ? (item.residuDetail as any) : undefined,
         butuhTindakan: item.butuhTindakan,
@@ -1381,12 +1408,14 @@ export class EmisService {
       jenisKelaminEsantri: d.jenisKelaminEsantri || '-',
       statusEmis: d.statusEmis as any,
       emisId: d.emisId || undefined,
+      namaEmis: d.namaEmis || undefined,
       nisnEmis: d.nisnEmis || '-',
       rombelEmis: d.rombelEmis || '-',
       sourceLembagaEmis: d.sourceLembagaEmis || undefined,
       isEmisMandatoryComplete: Boolean(d.isEmisMandatoryComplete),
       statusVerval: d.statusVerval as any,
       vervalPdId: d.vervalPdId || undefined,
+      namaVerval: d.namaVerval || undefined,
       nisnVerval: d.nisnVerval || '-',
       residuDetail: d.residuDetail as any,
       butuhTindakan: d.butuhTindakan,
@@ -1494,12 +1523,14 @@ export class EmisService {
       jenisKelaminEsantri: d.jenisKelaminEsantri || '-',
       statusEmis: d.statusEmis as any,
       emisId: d.emisId || undefined,
+      namaEmis: d.namaEmis || undefined,
       nisnEmis: d.nisnEmis || '-',
       rombelEmis: d.rombelEmis || '-',
       sourceLembagaEmis: d.sourceLembagaEmis || undefined,
       isEmisMandatoryComplete: Boolean(d.isEmisMandatoryComplete),
       statusVerval: d.statusVerval as any,
       vervalPdId: d.vervalPdId || undefined,
+      namaVerval: d.namaVerval || undefined,
       nisnVerval: d.nisnVerval || '-',
       residuDetail: d.residuDetail as any,
       butuhTindakan: d.butuhTindakan,
