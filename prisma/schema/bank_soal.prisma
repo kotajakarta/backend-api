@@ -129,7 +129,7 @@ model BankSoalAssignment {
   subjectName      String           @map("subject_name")
   gradeLevel       String           @map("grade_level")
   targetMcqCount   Int              @default(40) @map("target_mcq_count")
-  targetEssayCount Int              @default(5) @map("target_essay_count")
+  targetEssayCount Int              @default(0) @map("target_essay_count")
   targetExamMcqCount Int?           @default(0) @map("target_exam_mcq_count")
   timeLimit        Int?             @map("time_limit")
   instructions     String?          @db.Text

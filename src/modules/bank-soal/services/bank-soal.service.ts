@@ -1006,7 +1006,7 @@ export class BankSoalService {
             subjectName: item.subjectName,
             gradeLevel: item.gradeLevel,
             targetMcqCount: item.targetMcqCount ?? 40,
-            targetEssayCount: item.targetEssayCount ?? 5,
+            targetEssayCount: item.targetEssayCount ?? 0,
             targetExamMcqCount: item.targetExamMcqCount ?? 0,
             timeLimit: item.timeLimit || null,
             instructions: item.instructions || null,
@@ -1079,7 +1079,7 @@ export class BankSoalService {
         subjectName: dto.subjectName,
         gradeLevel: dto.gradeLevel,
         targetMcqCount: dto.targetMcqCount ?? 40,
-        targetEssayCount: dto.targetEssayCount ?? 5,
+        targetEssayCount: dto.targetEssayCount ?? 0,
         targetExamMcqCount: dto.targetExamMcqCount ?? 0,
         timeLimit: dto.timeLimit || null,
         instructions: dto.instructions || null,
@@ -1431,20 +1431,8 @@ export class BankSoalService {
         }
       }
 
-      // Validasi kelengkapan butir soal Esai
-      if (assignment.targetEssayCount && assignment.targetEssayCount > 0) {
-        const essayCount = await this.prisma.questionItem.count({
-          where: {
-            questionBankId: qBankId,
-            type: QuestionType.ESSAY,
-          },
-        });
-        if (essayCount < assignment.targetEssayCount) {
-          throw new BadRequestException(
-            `Jumlah butir soal esai belum memenuhi target penugasan (saat ini ${essayCount} dari target ${assignment.targetEssayCount} butir). Silakan lengkapi butir soal terlebih dahulu sebelum mengajukan selesai.`,
-          );
-        }
-      }
+      // Target esai TIDAK divalidasi: penugasan bank soal kini PG-only (editor soal tidak menyediakan
+      // tipe ESSAY), sedangkan penugasan lama masih menyimpan targetEssayCount = 5 dari default lama.
 
       // Validasi kuota butir soal ujian PG (hanya untuk Admin saat mengelola, guru tidak diblokir saat submit selesai)
       if (user?.scope === 'GLOBAL') {
