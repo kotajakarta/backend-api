@@ -311,10 +311,12 @@ export class DocxExportService {
     // Tokenizer regex:
     // 1. Rumus display: $$...$$
     // 2. Rumus inline: $...$
-    // 3. Tag gambar: <img src="...">
+    // 3. Tag gambar: <img ...>
     // 4. Tag formatting: <b>, <strong>, <i>, <em>, <u>, <code>, <span>
+    // CATATAN: Jangan gunakan capturing group bersarang di dalam tokenRegex agar string.split()
+    // tidak menghasilkan token ekstra (misal src file path) yang tercetak sebagai teks.
     const tokenRegex =
-      /(\$\$[\s\S]*?\$\$|\$[^\$]+?\$|<img\s+[^>]*src=["']([^"']+)["'][^>]*>|<\/?(?:b|strong|i|em|u|code|span)[^>]*>)/gi;
+      /(\$\$[\s\S]*?\$\$|\$[^\$]+?\$|<img\b[^>]*>|<\/?(?:b|strong|i|em|u|code|span)[^>]*>)/gi;
     const parts = cleanHtml.split(tokenRegex);
 
     const runs: (TextRun | DocxMath | ImageRun)[] = [];
@@ -351,21 +353,23 @@ export class DocxExportService {
       }
 
       // 3. Cek Tag Gambar <img>
-      const imgMatch = part.match(/<img\s+[^>]*src=["']([^"']+)["'][^>]*>/i);
-      if (imgMatch) {
-        const src = imgMatch[1];
-        const imgData = await this.loadImageBuffer(src, isOption);
-        if (imgData) {
-          runs.push(
-            new ImageRun({
-              type: 'png',
-              data: imgData.buffer,
-              transformation: {
-                width: imgData.width,
-                height: imgData.height,
-              },
-            }),
-          );
+      if (/^<img\b/i.test(part)) {
+        const srcMatch = part.match(/src=["']?([^"'\s>]+)["']?/i);
+        if (srcMatch && srcMatch[1]) {
+          const src = srcMatch[1];
+          const imgData = await this.loadImageBuffer(src, isOption);
+          if (imgData) {
+            runs.push(
+              new ImageRun({
+                type: 'png',
+                data: imgData.buffer,
+                transformation: {
+                  width: imgData.width,
+                  height: imgData.height,
+                },
+              }),
+            );
+          }
         }
         continue;
       }
