@@ -670,12 +670,14 @@ export class BankSoalService {
 
     let finalOptions: QuestionOptionDto[] = [];
     const targetType = dto.type || existingItem.type;
-    if (targetType === QuestionType.MCQ_4) {
-      finalOptions = (dto.options || []).slice(0, 4);
-    } else if (targetType === QuestionType.MCQ_5) {
-      finalOptions = (dto.options || []).slice(0, 5);
-    } else if (targetType === QuestionType.COMPLEX_MC || targetType === QuestionType.TRUE_FALSE) {
-      finalOptions = dto.options || [];
+    if (dto.options !== undefined) {
+      if (targetType === QuestionType.MCQ_4) {
+        finalOptions = (dto.options || []).slice(0, 4);
+      } else if (targetType === QuestionType.MCQ_5) {
+        finalOptions = (dto.options || []).slice(0, 5);
+      } else if (targetType === QuestionType.COMPLEX_MC || targetType === QuestionType.TRUE_FALSE) {
+        finalOptions = dto.options || [];
+      }
     }
 
     const isAdmin = this.isSuperAdminOrGlobal(user);
@@ -699,20 +701,26 @@ export class BankSoalService {
         },
       });
 
-      // Update Options: delete old and recreate cleanly
-      await tx.questionOption.deleteMany({
-        where: { questionItemId: questionId },
-      });
+      // Update Options: HANYA jika dto.options secara eksplisit dikirim (atau diubah menjadi ESSAY)
+      if (dto.options !== undefined) {
+        await tx.questionOption.deleteMany({
+          where: { questionItemId: questionId },
+        });
 
-      if (targetType !== QuestionType.ESSAY && finalOptions.length > 0) {
-        await tx.questionOption.createMany({
-          data: finalOptions.map((opt, idx) => ({
-            questionItemId: questionId,
-            label: opt.label || String.fromCharCode(65 + idx),
-            contentHtml: opt.contentHtml || '',
-            isCorrect: opt.isCorrect ?? false,
-            orderIndex: opt.orderIndex !== undefined ? opt.orderIndex : idx,
-          })),
+        if (targetType !== QuestionType.ESSAY && finalOptions.length > 0) {
+          await tx.questionOption.createMany({
+            data: finalOptions.map((opt, idx) => ({
+              questionItemId: questionId,
+              label: opt.label || String.fromCharCode(65 + idx),
+              contentHtml: opt.contentHtml || '',
+              isCorrect: opt.isCorrect ?? false,
+              orderIndex: opt.orderIndex !== undefined ? opt.orderIndex : idx,
+            })),
+          });
+        }
+      } else if (dto.type === QuestionType.ESSAY) {
+        await tx.questionOption.deleteMany({
+          where: { questionItemId: questionId },
         });
       }
 
