@@ -475,14 +475,14 @@ export class EmisService {
     birthDate?: string | null;
     birthPlace?: string | null;
   }): string {
-    const nik = this.normalizeNik(item.nik);
-    if (nik && nik.length >= 10) return `NIK:${nik}`;
+    const id = String(item.id || '').trim();
+    if (id && /^\d+$/.test(id)) return `ID:${id}`;
 
     const nisn = String(item.nisn || '').replace(/\D/g, '').trim();
     if (nisn && nisn.length >= 8) return `NISN:${nisn}`;
 
-    const id = String(item.id || '').trim();
-    if (id && !id.startsWith('temp-')) return `ID:${id}`;
+    const nik = this.normalizeNik(item.nik);
+    if (nik && nik.length >= 10) return `NIK:${nik}`;
 
     const nama = String(item.nama || '').trim();
     const tgl = String(item.birthDate || '').trim();
@@ -492,6 +492,8 @@ export class EmisService {
     const tmpt = String(item.birthPlace || '').trim();
     const keyPob = this.createMergeKey(nama, tmpt);
     if (keyPob) return `NAME_POB:${keyPob}`;
+
+    if (id && !id.startsWith('temp-')) return `ID:${id}`;
 
     const normName = this.cleanAlphabetOnly(nama);
     return normName ? `NAME:${normName}` : '';
