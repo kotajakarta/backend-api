@@ -164,6 +164,11 @@ export class AccessControlGuard implements CanActivate {
         if (url.includes('/syahriyah') || url.includes('/pembayaran')) {
           throw appError(ForbiddenException, 'AUTH_GURU_KEUANGAN', 'Akses ditolak: Data keuangan dan syahriyah dilindungi dan tidak dapat diakses oleh akun Guru/Wali Kelas');
         }
+        // Pengumuman tidak tersedia untuk akun GURU (tidak ada menu & notifikasi pengumuman bagi guru).
+        // WALI_KELAS tetap boleh membaca pengumuman.
+        if (payload.scope === 'GURU' && url.includes('/pengaturan/pengumuman')) {
+          throw appError(ForbiddenException, 'AUTH_GURU_PENGUMUMAN', 'Akses ditolak: Pengumuman tidak tersedia untuk akun Guru');
+        }
         // Block pengaturan master sistem & sync (kecuali GET pengumuman, akademik, & modules publik)
         const isAllowedPengaturanRead = httpMethod === 'GET' && (
           url.includes('/pengaturan/pengumuman') || 

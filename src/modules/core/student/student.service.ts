@@ -131,12 +131,41 @@ export class StudentService {
     }
   }
 
+  // Input <input type="date"> di browser menerima tahun 5-6 digit (mis. salah ketik "20111").
+  // Postgres menyimpannya, tetapi Prisma membacanya kembali sebagai `Invalid Date` sehingga
+  // data santri tidak bisa dibaca/diedit lagi. Tolak sejak awal dengan 400.
+  private validateTanggal(data: any) {
+    const fields: Record<string, string> = {
+      tanggalLahir: 'Tanggal Lahir',
+      tanggalLahirAyah: 'Tanggal Lahir Ayah',
+      tanggalLahirIbu: 'Tanggal Lahir Ibu',
+    };
+    const tahunIni = new Date().getFullYear();
+    for (const [key, label] of Object.entries(fields)) {
+      const value = data[key];
+      if (value === undefined || value === null || value === '') continue;
+      const tanggal = new Date(value);
+      const tahun = tanggal.getUTCFullYear();
+      if (isNaN(tanggal.getTime()) || tahun < 1900 || tahun > tahunIni) {
+        throw new BadRequestException(`${label} tidak valid. Tahun harus antara 1900 dan ${tahunIni}.`);
+      }
+    }
+  }
+
+  // Ubah nilai tanggal menjadi YYYY-MM-DD untuk audit log; nilai tidak valid dianggap kosong.
+  private formatTanggalAudit(value: unknown): string | null {
+    if (value === null || value === undefined || value === '') return null;
+    const tanggal = value instanceof Date ? value : new Date(String(value));
+    return isNaN(tanggal.getTime()) ? null : tanggal.toISOString().split('T')[0];
+  }
+
   async createStudent(user: any, data: any) {
     if (user && user.scope === 'GURU') {
       throw new ForbiddenException('Akses ditolak: Akun guru tidak memiliki izin menambah data santri.');
     }
     data = sanitizeTurkishDeep(data);
     await this.validateIdentityNumbers(data);
+    this.validateTanggal(data);
 
     const { 
       nisn, nik, noKk, nisLokal, noGlodemy, fullName, tempatLahir, tanggalLahir, jenisKelamin, kewarganegaraan,
@@ -542,6 +571,7 @@ export class StudentService {
     }
     data = sanitizeTurkishDeep(data);
     await this.validateIdentityNumbers(data, id);
+    this.validateTanggal(data);
     const { 
       nisn, nik, noKk, nisLokal, noGlodemy, fullName, tempatLahir, tanggalLahir, jenisKelamin, kewarganegaraan,
       jumlahSaudara, anakKe,
@@ -772,8 +802,8 @@ export class StudentService {
           let newVal = (data as any)[key];
 
           if (key === 'tanggalLahir') {
-            if (oldVal instanceof Date) oldVal = oldVal.toISOString().split('T')[0];
-            if (newVal) newVal = new Date(newVal).toISOString().split('T')[0];
+            oldVal = this.formatTanggalAudit(oldVal);
+            newVal = this.formatTanggalAudit(newVal);
           }
 
           const normalizedOld = oldVal === null || oldVal === undefined ? '' : String(oldVal).trim();

@@ -1,7 +1,8 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, UseGuards, Request, Inject } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, UseGuards, Request, Inject, ForbiddenException } from '@nestjs/common';
 import { FaqService } from './faq.service.js';
 import { AccessControlGuard } from '../../common/guards/access-control.guard.js';
 import { RequireScope, RequirePermission } from '../../common/decorators/access-control.decorator.js';
+import { appError } from '../../common/errors/app-error.js';
 
 @Controller('faq')
 export class FaqController {
@@ -9,7 +10,10 @@ export class FaqController {
 
   @Get()
   @UseGuards(AccessControlGuard)
-  async getAll() {
+  async getAll(@Request() req: any) {
+    if (req.user?.scope === 'GURU' || req.user?.activeRole?.code === 'GURU') {
+      throw appError(ForbiddenException, 'AUTH_GURU_FAQ', 'Akses ditolak: Halaman Bantuan/FAQ tidak tersedia untuk akun Guru');
+    }
     return this.faqService.getAll();
   }
 

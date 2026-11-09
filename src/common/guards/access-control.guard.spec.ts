@@ -390,6 +390,14 @@ describe('AccessControlGuard — kode error untuk frontend (i18n)', () => {
     const t = jwt.sign({ id: 'user-1', scope: 'GURU', divisi: 'ALL' }, JWT_SECRET as string, { issuer: JWT_ISSUER, audience: JWT_AUDIENCE });
     await assert.rejects(() => guard().canActivate(ctx(t, { url: '/api/v1/syahriyah', originalUrl: '/api/v1/syahriyah' })), kode('AUTH_GURU_KEUANGAN'));
   });
+  it('GURU ke pengumuman → AUTH_GURU_PENGUMUMAN', async () => {
+    const t = jwt.sign({ id: 'user-1', scope: 'GURU', divisi: 'ALL' }, JWT_SECRET as string, { issuer: JWT_ISSUER, audience: JWT_AUDIENCE });
+    await assert.rejects(() => guard().canActivate(ctx(t, { url: '/api/v1/pengaturan/pengumuman', originalUrl: '/api/v1/pengaturan/pengumuman' })), kode('AUTH_GURU_PENGUMUMAN'));
+  });
+  it('WALI_KELAS tetap boleh GET pengumuman', async () => {
+    const t = jwt.sign({ id: 'user-1', scope: 'WALI_KELAS', divisi: 'ALL' }, JWT_SECRET as string, { issuer: JWT_ISSUER, audience: JWT_AUDIENCE });
+    assert.equal(await guard().canActivate(ctx(t, { url: '/api/v1/pengaturan/pengumuman', originalUrl: '/api/v1/pengaturan/pengumuman' })), true);
+  });
   it('WALI ke endpoint staf → AUTH_WALI_DITOLAK', async () => {
     await assert.rejects(() => guard().canActivate(ctx(signToken({ scope: 'WALI' }))), kode('AUTH_WALI_DITOLAK'));
   });
