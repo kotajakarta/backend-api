@@ -21,8 +21,4 @@ export class DelegateAssignmentDto {
   @IsOptional()
   @IsString()
   notes?: string;
-
-  @IsOptional()
-  @IsString()
-  questionBankId?: string;
 }

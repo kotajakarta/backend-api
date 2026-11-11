@@ -56,10 +56,6 @@ export class UpdateAssignmentDto {
   @IsOptional()
   @IsString()
   notes?: string;
-
-  @IsOptional()
-  @IsString()
-  questionBankId?: string;
 }
 
 export class ReviewAssignmentDto {

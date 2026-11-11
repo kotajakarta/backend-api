@@ -14,7 +14,18 @@ import { UpdateProjectDto } from '../dto/update-project.dto.js';
 import { UpdateAssignmentDto, ReviewAssignmentDto } from '../dto/update-assignment.dto.js';
 import { DelegateAssignmentDto } from '../dto/delegate-assignment.dto.js';
 import { BatchCreateQuestionsDto } from '../dto/batch-create-questions.dto.js';
-import { QuestionType, AssignmentStatus, ProjectStatus } from '@prisma/client';
+import { QuestionType, AssignmentStatus, ProjectStatus, Prisma } from '@prisma/client';
+import { STATUS_BOLEH_DITAUTKAN, bolehKelolaTugas, cocokMapelTingkat } from './bank-soal-tautan.js';
+
+export interface KandidatPaket {
+  id: string;
+  title: string;
+  subject: string;
+  gradeLevel: string;
+  updatedAt: Date;
+  questionCount: number;
+  cocok: boolean;
+}
 
 @Injectable()
 export class BankSoalService {
@@ -330,12 +341,19 @@ export class BankSoalService {
     if (!teacherId) throw new BadRequestException('ID Pengguna tidak valid.');
 
     let totalExam = dto.totalExamQuestions ?? 0;
-    if (dto.assignmentId && !dto.totalExamQuestions) {
+    if (dto.assignmentId) {
       const asg = await this.prisma.bankSoalAssignment.findUnique({
         where: { id: dto.assignmentId },
-        select: { targetExamMcqCount: true },
+        select: { teacherId: true, cabangId: true, questionBankId: true, targetExamMcqCount: true },
       });
-      if (asg?.targetExamMcqCount) {
+      if (!asg) throw new NotFoundException('Penugasan tidak ditemukan.');
+      if (!bolehKelolaTugas(asg, user)) {
+        throw new ForbiddenException('Anda tidak memiliki akses untuk membuat paket dari tugas ini.');
+      }
+      if (asg.questionBankId) {
+        throw new BadRequestException('Tugas ini sudah tertaut dengan paket bank soal.');
+      }
+      if (!dto.totalExamQuestions && asg.targetExamMcqCount) {
         totalExam = asg.targetExamMcqCount;
       }
     }
@@ -1285,6 +1303,121 @@ export class BankSoalService {
     });
   }
 
+  /**
+   * Daftar paket bank soal milik guru pemegang tugas yang belum tertaut ke tugas mana pun,
+   * untuk ditautkan ke tugas `assignmentId`. Paket dengan mapel & tingkat cocok di urutan atas.
+   */
+  async getLinkCandidates(assignmentId: string, user: any): Promise<KandidatPaket[]> {
+    const assignment = await this.prisma.bankSoalAssignment.findUnique({ where: { id: assignmentId } });
+    if (!assignment) throw new NotFoundException('Penugasan tidak ditemukan.');
+    if (!bolehKelolaTugas(assignment, user)) {
+      throw new ForbiddenException('Anda tidak memiliki akses untuk menautkan paket ke tugas ini.');
+    }
+    if (!assignment.teacherId) return [];
+
+    const banks = await this.prisma.questionBank.findMany({
+      where: { teacherId: assignment.teacherId, assignment: { is: null } },
+      orderBy: { updatedAt: 'desc' },
+      select: {
+        id: true,
+        title: true,
+        subject: true,
+        gradeLevel: true,
+        updatedAt: true,
+        _count: { select: { questions: true } },
+      },
+    });
+
+    return banks
+      .map((b) => ({
+        id: b.id,
+        title: b.title,
+        subject: b.subject,
+        gradeLevel: b.gradeLevel,
+        updatedAt: b.updatedAt,
+        questionCount: b._count.questions,
+        cocok: cocokMapelTingkat(b, assignment),
+      }))
+      .sort((a, b) => Number(b.cocok) - Number(a.cocok) || b.updatedAt.getTime() - a.updatedAt.getTime());
+  }
+
+  /**
+   * Menautkan paket bank soal yang sudah ada (dibuat lewat "Buat Paket Bank Soal") ke tugas,
+   * sehingga tugas bisa diprogres, diajukan selesai, dan direview.
+   */
+  async linkQuestionBank(assignmentId: string, questionBankId: string, user: any) {
+    const assignment = await this.prisma.bankSoalAssignment.findUnique({
+      where: { id: assignmentId },
+      include: { project: { select: { academicYear: true, semester: true } } },
+    });
+    if (!assignment) throw new NotFoundException('Penugasan tidak ditemukan.');
+    if (!bolehKelolaTugas(assignment, user)) {
+      throw new ForbiddenException('Anda tidak memiliki akses untuk menautkan paket ke tugas ini.');
+    }
+    if (!assignment.teacherId) {
+      throw new BadRequestException('Tugas ini belum memiliki guru. Silakan tugaskan guru terlebih dahulu.');
+    }
+    if (assignment.questionBankId) {
+      throw new BadRequestException('Tugas ini sudah tertaut dengan paket bank soal.');
+    }
+    if (!STATUS_BOLEH_DITAUTKAN.includes(assignment.status)) {
+      throw new BadRequestException(
+        `Paket hanya dapat ditautkan saat status tugas DITUGASKAN atau DALAM PROSES (status saat ini: ${assignment.status.replace(/_/g, ' ')}).`,
+      );
+    }
+
+    const bank = await this.prisma.questionBank.findUnique({
+      where: { id: questionBankId },
+      include: { assignment: { select: { id: true } } },
+    });
+    if (!bank) throw new NotFoundException('Bank Soal tidak ditemukan.');
+    if (bank.teacherId !== assignment.teacherId) {
+      throw new ForbiddenException('Paket bank soal ini bukan milik guru pemegang tugas.');
+    }
+    if (bank.assignment) {
+      throw new BadRequestException('Paket bank soal ini sudah tertaut ke tugas lain.');
+    }
+    if (!cocokMapelTingkat(bank, assignment)) {
+      throw new BadRequestException(
+        `Mapel/tingkat paket (${bank.subject} - ${bank.gradeLevel}) tidak sesuai dengan tugas (${assignment.subjectName} - ${assignment.gradeLevel}). Sesuaikan informasi paket terlebih dahulu.`,
+      );
+    }
+
+    // Lengkapi metadata paket yang masih kosong dari data tugas/proyek, tanpa menimpa yang sudah terisi.
+    const lengkapiBank: Prisma.QuestionBankUncheckedUpdateInput = {};
+    if (!bank.academicYear && assignment.project?.academicYear) lengkapiBank.academicYear = assignment.project.academicYear;
+    if (!bank.semester && assignment.project?.semester) lengkapiBank.semester = assignment.project.semester;
+    if (!bank.totalExamQuestions && assignment.targetExamMcqCount) {
+      lengkapiBank.totalExamQuestions = assignment.targetExamMcqCount;
+    }
+    if (!bank.cabangId && assignment.cabangId) lengkapiBank.cabangId = assignment.cabangId;
+
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const updated = await tx.bankSoalAssignment.update({
+          where: { id: assignmentId },
+          data: { questionBankId: bank.id, status: AssignmentStatus.DALAM_PROSES },
+          include: {
+            project: { select: { id: true, title: true } },
+            wilayah: { select: { id: true, name: true } },
+            cabang: { select: { id: true, name: true } },
+            teacher: { select: { id: true, username: true, operatorName: true } },
+            questionBank: { select: { id: true, title: true } },
+          },
+        });
+        if (Object.keys(lengkapiBank).length > 0) {
+          await tx.questionBank.update({ where: { id: bank.id }, data: lengkapiBank });
+        }
+        return updated;
+      });
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        throw new BadRequestException('Paket ini baru saja ditautkan ke tugas lain.');
+      }
+      throw err;
+    }
+  }
+
   async delegateAssignment(assignmentId: string, dto: DelegateAssignmentDto, user: any) {
     const assignment = await this.prisma.bankSoalAssignment.findUnique({
       where: { id: assignmentId },
@@ -1340,14 +1473,10 @@ export class BankSoalService {
       if (dto.status) updateData.status = dto.status;
       if (dto.notes !== undefined) updateData.notes = dto.notes;
     }
-    // 4. Guru -> Perbarui Status / Tautkan Bank Soal
+    // 4. Guru -> Perbarui Status
+    // Penautan paket hanya lewat linkQuestionBank / createQuestionBank yang memvalidasi kepemilikan.
     else if (assignment.teacherId === user.id) {
       if (dto.status) updateData.status = dto.status;
-      if (dto.questionBankId) updateData.questionBankId = dto.questionBankId;
-    }
-
-    if (dto.questionBankId) {
-      updateData.questionBankId = dto.questionBankId;
     }
 
     return this.prisma.bankSoalAssignment.update({
@@ -1413,13 +1542,10 @@ export class BankSoalService {
       throw new ForbiddenException('Anda tidak memiliki akses untuk mengubah tugas ini.');
     }
 
-    if (dto.questionBankId !== undefined) {
-      updateData.questionBankId = dto.questionBankId;
-    }
-
     // Validasi kelengkapan butir soal dan kuota soal ujian saat guru atau penanggung jawab mengajukan SELESAI
+    // (penautan paket hanya lewat linkQuestionBank / createQuestionBank yang memvalidasi kepemilikan)
     if (dto.status === AssignmentStatus.SELESAI) {
-      const qBankId = dto.questionBankId || assignment.questionBankId;
+      const qBankId = assignment.questionBankId;
       if (!qBankId) {
         throw new BadRequestException('Bank soal belum dibuat/ditautkan ke penugasan ini.');
       }

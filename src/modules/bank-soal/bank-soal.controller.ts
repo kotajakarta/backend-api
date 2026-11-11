@@ -30,6 +30,7 @@ import { CreateProjectDto, CreateAssignmentItemDto } from './dto/create-project.
 import { UpdateProjectDto } from './dto/update-project.dto.js';
 import { UpdateAssignmentDto, ReviewAssignmentDto } from './dto/update-assignment.dto.js';
 import { DelegateAssignmentDto } from './dto/delegate-assignment.dto.js';
+import { LinkQuestionBankDto } from './dto/link-question-bank.dto.js';
 import { BatchCreateQuestionsDto } from './dto/batch-create-questions.dto.js';
 import { AssignmentStatus } from '@prisma/client';
 
@@ -135,6 +136,21 @@ export class BankSoalController {
     @Body() dto: DelegateAssignmentDto,
   ) {
     return this.bankService.delegateAssignment(id, dto, req.user);
+  }
+
+  @Get('assignments/:id/link-candidates')
+  async getLinkCandidates(@Req() req: any, @Param('id') id: string) {
+    return this.bankService.getLinkCandidates(id, req.user);
+  }
+
+  @Post('assignments/:id/link-bank')
+  @RequirePermission('BANK_SOAL', 'update')
+  async linkQuestionBank(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() dto: LinkQuestionBankDto,
+  ) {
+    return this.bankService.linkQuestionBank(id, dto.questionBankId, req.user);
   }
 
   @Put('assignments/:id')
