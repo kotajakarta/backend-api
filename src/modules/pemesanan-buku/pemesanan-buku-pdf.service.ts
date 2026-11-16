@@ -224,9 +224,9 @@ function gambarBeritaAcara(doc: PDFDocument, f: Fonts, d: BeritaAcaraData) {
   const grand = d.rows.reduce((s, r) => s + r.total, 0);
   tabel(k, kolom, baris, ['', 'TOTAL', ...totalPer.map(String), String(grand)], 26);
 
-  // Keterangan + tanggal + 3 kolom tanda tangan butuh ±200pt; pindah halaman bila tidak muat.
+  // Keterangan + tanggal + 4 kolom tanda tangan butuh ±210pt; pindah halaman bila tidak muat.
   k.y -= 16;
-  k.pastikan(200);
+  k.pastikan(210);
   for (const line of bungkus(KETERANGAN, f.italic, 8.5, LEBAR)) {
     k.teks(line, M, 8.5, f.italic, MUTED);
     k.y -= 12;
@@ -234,21 +234,22 @@ function gambarBeritaAcara(doc: PDFDocument, f: Fonts, d: BeritaAcaraData) {
   k.y -= 24;
   k.kanan(formatTanggal(d.dicetakPada), 10, f.bold);
   k.y -= 36;
-  const lebarKol = LEBAR / 3;
   const jabatan = [
-    ['Penanggung Jawab Keuangan', 'Wilayah,'],
-    ['Penanggung Jawab Muadalah', 'Wilayah,'],
-    ['Penanggung Jawab Divisi Legal', 'Wilayah,'],
+    ['Penanggung Jawab', 'Divisi Keputrian', 'Wilayah,'],
+    ['Penanggung Jawab', 'Muadalah', 'Wilayah,'],
+    ['Penanggung Jawab', 'Divisi Legal', 'Wilayah,'],
+    ['Penanggung Jawab', 'Divisi Kepesantrenan', 'Wilayah,'],
   ];
+  const lebarKol = LEBAR / jabatan.length;
   const yAwal = k.y;
-  jabatan.forEach((baris2, i) => {
+  jabatan.forEach((barisJabatan, i) => {
     k.y = yAwal;
-    for (const l of baris2) {
-      k.tengah(l, 9.5, f.bold, TEKS, M + i * lebarKol, lebarKol);
-      k.y -= 13;
+    for (const l of barisJabatan) {
+      k.tengah(l, 9, f.bold, TEKS, M + i * lebarKol, lebarKol);
+      k.y -= 12;
     }
     k.y -= 60;
-    k.tengah('( .................................... )', 9, f.reg, MUTED, M + i * lebarKol, lebarKol);
+    k.tengah('( .............................. )', 8.5, f.reg, MUTED, M + i * lebarKol, lebarKol);
   });
   k.y -= 20;
 }

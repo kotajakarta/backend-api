@@ -318,4 +318,109 @@ describe('PemesananBukuService — wilayah', () => {
     assert.equal(res.ttd, null, 'scan dilepas');
     assert.equal(storage.files.size, 0, 'file scan di storage dihapus');
   });
+
+  it('getWilayah pada sesi GENAP: pesanan cabang lama dengan kelas 9 dan 12 disanitasi menjadi 0', async () => {
+    const { svc, prisma } = buatService();
+    prisma.db.sesiPemesananBuku.push({
+      id: 'sesi-genap-wil',
+      tahunAjaran: '2026/2027',
+      semester: 'GENAP',
+      isActive: true,
+      isOpen: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    prisma.db.pemesananBukuCabang.push({
+      id: 'pes-snap-wil',
+      sesiId: 'sesi-genap-wil',
+      cabangId: 'cab-a',
+      wilayahId: 'wil-1',
+      status: 'SUBMITTED_CABANG',
+      nomor: 'PBM/SNAP/WIL1',
+      submittedAt: new Date(),
+      submittedByName: 'Op',
+    });
+    prisma.db.pemesananBukuCabangItem.push(
+      { id: 'iw9', pesananId: 'pes-snap-wil', tingkat: 9, jumlahSantri: 33, jumlahGuru: 2, total: 35 },
+      { id: 'iw10', pesananId: 'pes-snap-wil', tingkat: 10, jumlahSantri: 20, jumlahGuru: 1, total: 21 },
+      { id: 'iw12', pesananId: 'pes-snap-wil', tingkat: 12, jumlahSantri: 18, jumlahGuru: 1, total: 19 },
+    );
+
+    const wil = await svc.getWilayah(W1, 'sesi-genap-wil');
+    const rowCabA = wil.rows.find((r) => r.cabangId === 'cab-a')!;
+    const k9 = rowCabA.items.find((i) => i.tingkat === 9)!;
+    const k12 = rowCabA.items.find((i) => i.tingkat === 12)!;
+    const k10 = rowCabA.items.find((i) => i.tingkat === 10)!;
+
+    assert.equal(k9.total, 0);
+    assert.equal(k12.total, 0);
+    assert.equal(k10.total, 21);
+    assert.equal(rowCabA.total, 21);
+  });
+
+  it('submitWilayah menyimpan snapshot total per tingkat ke pemesananBukuWilayahItem dan getRiwayat dapat membacanya', async () => {
+    const { svc, prisma } = await siapCetak();
+    await svc.uploadTtd(W1, 'sesi-1', file(await png(), 'scan.png'));
+
+    // Submit wilayah
+    const v = await svc.submitWilayah(W1, 'sesi-1');
+    assert.equal(v.status, 'SUBMITTED_WILAYAH');
+
+    // Cek snapshot di database
+    const items = prisma.db.pemesananBukuWilayahItem.filter((i: any) => i.pesananWilayahId === v.pesananId);
+    assert.equal(items.length, 6);
+    const k10 = items.find((i: any) => i.tingkat === 10);
+    assert.ok(k10);
+    assert.ok(k10.total > 0);
+
+    // Cek endpoint getRiwayat
+    const riwayat = await svc.getRiwayat();
+    assert.equal(riwayat.length, 1);
+    assert.equal(riwayat[0].wilayahName, 'Sumbagsel');
+    assert.equal(riwayat[0].nomor, v.nomor);
+    assert.equal(riwayat[0].items.length, 6);
+    assert.equal(riwayat[0].grandTotal, v.grandTotal);
+
+    // Test unlockWilayah membersihkan item snapshot
+    await svc.unlockWilayah(v.pesananId!);
+    const itemsSetelahUnlock = prisma.db.pemesananBukuWilayahItem.filter((i: any) => i.pesananWilayahId === v.pesananId);
+    assert.equal(itemsSetelahUnlock.length, 0);
+  });
+
+  it('unlockCabang oleh wilayah: berhasil untuk cabang di wilayahnya dan mereset scan TTD', async () => {
+    const { svc, prisma, storage } = await siapCetak();
+    await svc.uploadTtd(W1, 'sesi-1', file(await png(), 'scan.png'));
+    assert.equal(storage.files.size, 1);
+
+    const pa = prisma.db.pemesananBukuCabang.find((p: any) => p.cabangId === 'cab-a');
+    assert.equal(pa.status, 'SUBMITTED_CABANG');
+
+    assert.deepEqual(await svc.unlockCabang(pa.id, W1), { success: true });
+    assert.equal(prisma.db.pemesananBukuCabang.find((p: any) => p.id === pa.id).status, 'DRAFT_CABANG');
+    assert.equal(prisma.db.pemesananBukuWilayah[0].ttdFileKey, null);
+    assert.equal(storage.files.size, 0);
+
+    const v = await svc.getWilayah(W1);
+    assert.equal(v.status, 'BELUM');
+    assert.match(v.pemberitahuan?.alasan ?? '', /^Wilayah membuka kunci pesanan cabang Jambi An-Nafiah/);
+  });
+
+  it('unlockCabang oleh wilayah: ditolak untuk cabang di wilayah lain', async () => {
+    const { svc, prisma } = buatService();
+    await svc.submitCabang(userCabang('cab-d'), 'sesi-1');
+    const pd = prisma.db.pemesananBukuCabang.find((p: any) => p.cabangId === 'cab-d');
+    await assert.rejects(
+      svc.unlockCabang(pd.id, W1),
+      /Cabang tidak berada di bawah wilayah Anda/,
+    );
+  });
+
+  it('unlockCabang oleh cabang: ditolak dengan ForbiddenException', async () => {
+    const { svc, prisma } = await siapCetak();
+    const pa = prisma.db.pemesananBukuCabang.find((p: any) => p.cabangId === 'cab-a');
+    await assert.rejects(
+      svc.unlockCabang(pa.id, userCabang('cab-a')),
+      /Akses ditolak/,
+    );
+  });
 });

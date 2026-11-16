@@ -27,6 +27,7 @@ import { PemesananBukuService } from './pemesanan-buku.service.js';
 import { PemesananBukuSesiService } from './pemesanan-buku-sesi.service.js';
 import { CreateSesiDto, SesiBodyDto, UpdateSesiDto } from './dto/sesi.dto.js';
 import { SesuaikanCabangDto } from './dto/sesuaikan-cabang.dto.js';
+import { SesuaikanCabangSendiriDto } from './dto/sesuaikan-cabang-sendiri.dto.js';
 import { MAX_TTD_BYTES } from './pemesanan-buku-file.js';
 
 export function kirimBerkas(
@@ -112,6 +113,12 @@ export class PemesananBukuController {
     return this.service.submitCabang(req.user, body.sesiId);
   }
 
+  @Put('cabang/sesuaikan')
+  @RequirePermission('PEMESANAN_BUKU', 'update')
+  sesuaikanCabangSendiri(@Request() req: any, @Body() dto: SesuaikanCabangSendiriDto) {
+    return this.service.sesuaikanPesananOlehCabang(req.user, dto);
+  }
+
   @Get('cabang/pdf')
   async pdfCabang(
     @Request() req: any,
@@ -177,6 +184,13 @@ export class PemesananBukuController {
     return this.service.sesuaikanPesananCabang(req.user, dto);
   }
 
+  @Post('wilayah/unlock-cabang/:id')
+  @RequireScope('WILAYAH')
+  @RequirePermission('PEMESANAN_BUKU', 'update')
+  unlockCabangOlehWilayah(@Request() req: any, @Param('id') id: string): Promise<{ success: true }> {
+    return this.service.unlockCabang(id, req.user);
+  }
+
   @Get('wilayah/final')
   async finalWilayah(
     @Request() req: any,
@@ -195,11 +209,18 @@ export class PemesananBukuController {
     return this.service.getRekap(sesiId);
   }
 
+  @Get('admin/riwayat')
+  @RequireScope('GLOBAL')
+  @RequirePermission('PEMESANAN_BUKU', 'read')
+  riwayat(@Query('sesiId') sesiId?: string, @Query('q') q?: string) {
+    return this.service.getRiwayat({ sesiId, search: q });
+  }
+
   @Post('admin/unlock-cabang/:id')
   @RequireScope('GLOBAL')
   @RequirePermission('PEMESANAN_BUKU', 'update')
-  unlockCabang(@Param('id') id: string) {
-    return this.service.unlockCabang(id);
+  unlockCabang(@Param('id') id: string, @Request() req?: any): Promise<{ success: true }> {
+    return this.service.unlockCabang(id, req?.user);
   }
 
   @Post('admin/unlock-wilayah/:id')

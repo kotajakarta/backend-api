@@ -15,6 +15,7 @@ const UNIQUE: Record<string, string[][]> = {
   pemesananBukuCabang: [['sesiId', 'cabangId'], ['nomor']],
   pemesananBukuWilayah: [['sesiId', 'wilayahId'], ['nomor']],
   pemesananBukuCabangItem: [['pesananId', 'tingkat']],
+  pemesananBukuWilayahItem: [['pesananWilayahId', 'tingkat']],
 };
 
 export function cocok(row: Row, where?: Row): boolean {
@@ -42,19 +43,30 @@ export function createFakePrisma(seed: Record<string, Row[]> = {}) {
     pemesananBukuCabang: [],
     pemesananBukuCabangItem: [],
     pemesananBukuWilayah: [],
+    pemesananBukuWilayahItem: [],
     cabang: [],
     wilayah: [],
     ...structuredClone(seed),
   };
 
-  const lampirkan = (row: Row, rel?: Row): Row => {
+  const lampirkan = (name: string, row: Row, rel?: Row): Row => {
     const out: Row = { ...row };
     if (!rel) return out;
-    if (rel.items) out.items = db.pemesananBukuCabangItem.filter((i) => i.pesananId === row.id).sort((a, b) => a.tingkat - b.tingkat).map((i) => ({ ...i }));
+    if (rel.items) {
+      if (name === 'pemesananBukuWilayah') {
+        out.items = db.pemesananBukuWilayahItem.filter((i) => i.pesananWilayahId === row.id).sort((a, b) => a.tingkat - b.tingkat).map((i) => ({ ...i }));
+      } else {
+        out.items = db.pemesananBukuCabangItem.filter((i) => i.pesananId === row.id).sort((a, b) => a.tingkat - b.tingkat).map((i) => ({ ...i }));
+      }
+    }
     if (rel.cabang) out.cabang = { ...(db.cabang.find((c) => c.id === row.cabangId) ?? {}) };
     if (rel.wilayah) {
       const w = db.wilayah.find((x) => x.id === row.wilayahId);
       out.wilayah = w ? { ...w } : null;
+    }
+    if (rel.sesi) {
+      const s = db.sesiPemesananBuku.find((x) => x.id === row.sesiId);
+      out.sesi = s ? { ...s } : null;
     }
     return out;
   };
@@ -68,17 +80,18 @@ export function createFakePrisma(seed: Record<string, Row[]> = {}) {
   const model = (name: string) => ({
     findUnique: async ({ where, include, select }: Row) => {
       const r = db[name].find((x) => cocok(x, where));
-      return r ? lampirkan(r, include ?? select) : null;
+      return r ? lampirkan(name, r, include ?? select) : null;
     },
     findFirst: async ({ where, include, select }: Row = {}) => {
       const r = db[name].find((x) => cocok(x, where));
-      return r ? lampirkan(r, include ?? select) : null;
+      return r ? lampirkan(name, r, include ?? select) : null;
     },
     findMany: async ({ where, include, select, orderBy }: Row = {}) => {
       let rows = db[name].filter((x) => cocok(x, where));
       if (orderBy?.name) rows = [...rows].sort((a, b) => String(a.name).localeCompare(String(b.name)));
       if (orderBy?.createdAt === 'desc') rows = [...rows].sort((a, b) => b.createdAt - a.createdAt);
-      return rows.map((r) => lampirkan(r, include ?? select));
+      if (orderBy?.submittedAt === 'desc') rows = [...rows].sort((a, b) => (b.submittedAt?.getTime() ?? 0) - (a.submittedAt?.getTime() ?? 0));
+      return rows.map((r) => lampirkan(name, r, include ?? select));
     },
     count: async ({ where }: Row = {}) => db[name].filter((x) => cocok(x, where)).length,
     create: async ({ data }: Row) => {
@@ -129,6 +142,7 @@ export function createFakePrisma(seed: Record<string, Row[]> = {}) {
     pemesananBukuCabang: model('pemesananBukuCabang'),
     pemesananBukuCabangItem: model('pemesananBukuCabangItem'),
     pemesananBukuWilayah: model('pemesananBukuWilayah'),
+    pemesananBukuWilayahItem: model('pemesananBukuWilayahItem'),
     cabang: model('cabang'),
     wilayah: model('wilayah'),
   };
@@ -183,7 +197,8 @@ export const liveDefault = (): Record<string, RombelRow[]> => ({
 
 /** hitungLive asli memakai relasi kelas/siswaFormal yang tidak didukung fake; ganti dengan data di `live`. */
 export function stubLive(svc: any, live: Record<string, RombelRow[]>) {
-  svc.hitungLive = async (ids: string[]) => new Map(ids.map((id) => [id, hitungPesanan(live[id] ?? [])]));
+  svc.hitungLive = async (ids: string[], semester?: string) =>
+    new Map(ids.map((id) => [id, hitungPesanan(live[id] ?? [], semester)]));
 }
 
 export function buatService(seed: Record<string, Row[]> = seedDasar(), live = liveDefault()) {

@@ -45,7 +45,7 @@ export function itemRingkas(i: ItemRingkas): ItemRingkas {
   return { tingkat: i.tingkat, jumlahSantri: i.jumlahSantri, jumlahGuru: i.jumlahGuru, total: i.total };
 }
 
-export function hitungPesanan(rows: RombelRow[]): HasilHitung {
+export function hitungPesanan(rows: RombelRow[], semester?: string): HasilHitung {
   const santri = new Map<number, number>();
   const rombel = new Map<number, string[]>();
   const rombelBermasalah: RombelBermasalah[] = [];
@@ -59,8 +59,10 @@ export function hitungPesanan(rows: RombelRow[]): HasilHitung {
     santri.set(t, (santri.get(t) ?? 0) + r.jumlahSantri);
     rombel.set(t, [...(rombel.get(t) ?? []), r.name]);
   }
+  const isGenap = typeof semester === 'string' && semester.trim().toUpperCase() === 'GENAP';
   const items: ItemPesanan[] = TINGKAT_LIST.map((t) => {
-    const jumlahSantri = santri.get(t) ?? 0;
+    // Pada semester Genap, kelas 9 dan 12 dikosongkan karena bukunya untuk 1 tahun full (dipesan di semester Ganjil)
+    const jumlahSantri = isGenap && (t === 9 || t === 12) ? 0 : (santri.get(t) ?? 0);
     const jumlahGuru = hitungGuru(jumlahSantri);
     return {
       tingkat: t,

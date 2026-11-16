@@ -255,8 +255,8 @@ export class FormalController {
 
   @Get('kelas/:id/students')
   @UseGuards(AccessControlGuard)
-  getStudentsByKelas(@Param('id') id: string) {
-    return this.formalService.getStudentsByKelas(id);
+  getStudentsByKelas(@Param('id') id: string, @Request() req?: any) {
+    return this.formalService.getStudentsByKelas(id, req?.user);
   }
 
   @Get('guru-mapel-kelas')

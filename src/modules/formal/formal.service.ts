@@ -1070,7 +1070,16 @@ export class FormalService {
     return { success: true, processed: totalProcessed, tingkatTidakDikenali };
   }
 
-  async getStudentsByKelas(kelasId: string) {
+  async getStudentsByKelas(kelasId: string, user?: any) {
+    const kelas = await this.prisma.kelas.findUnique({
+      where: { id: kelasId },
+      include: { cabang: true }
+    });
+    if (!kelas) throw new NotFoundException('Kelas tidak ditemukan');
+    if (user) {
+      this.checkKelasScope(user, kelas);
+    }
+
     return this.prisma.student.findMany({
       where: {
         siswaFormal: {
@@ -1080,8 +1089,22 @@ export class FormalService {
       },
       include: {
         biodata: true,
+        cabang: {
+          select: { id: true, name: true, nameResmi: true }
+        },
         siswaFormal: {
-          include: { kelas: true }
+          include: {
+            kelas: {
+              include: {
+                lembagaMuadalah: {
+                  select: { id: true, name: true, code: true, npsn: true, nspp: true, jenjang: true }
+                },
+                cabang: {
+                  select: { id: true, name: true, nameResmi: true }
+                }
+              }
+            }
+          }
         }
       },
       orderBy: {

@@ -86,10 +86,25 @@ model PemesananBukuWilayah {
   submittedByName String?                @map("submitted_by_name")
   createdAt       DateTime               @default(now()) @map("created_at")
   updatedAt       DateTime               @updatedAt @map("updated_at")
-  sesi            SesiPemesananBuku      @relation(fields: [sesiId], references: [id])
-  wilayah         Wilayah                @relation(fields: [wilayahId], references: [id])
+  sesi            SesiPemesananBuku          @relation(fields: [sesiId], references: [id])
+  wilayah         Wilayah                    @relation(fields: [wilayahId], references: [id])
+  items           PemesananBukuWilayahItem[]
 
   @@unique([sesiId, wilayahId])
   @@map("pemesanan_buku_wilayah")
+  @@schema("formal")
+}
+
+model PemesananBukuWilayahItem {
+  id               String               @id @default(uuid())
+  pesananWilayahId String               @map("pesanan_wilayah_id")
+  tingkat          Int
+  jumlahSantri     Int                  @map("jumlah_santri")
+  jumlahGuru       Int                  @map("jumlah_guru")
+  total            Int
+  pesanan          PemesananBukuWilayah @relation(fields: [pesananWilayahId], references: [id], onDelete: Cascade)
+
+  @@unique([pesananWilayahId, tingkat])
+  @@map("pemesanan_buku_wilayah_item")
   @@schema("formal")
 }

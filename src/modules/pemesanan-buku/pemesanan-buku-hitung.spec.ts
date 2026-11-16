@@ -70,6 +70,48 @@ describe('hitungPesanan', () => {
     assert.deepEqual(hasil.rombelBermasalah, [{ kelasId: 'a', name: 'Kelas Persiapan', tingkat: '', jumlahSantri: 5 }]);
     assert.equal(hasil.totalSantri, 3);
   });
+
+  it('mengosongkan kelas 9 dan 12 pada semester GENAP (buku 1 tahun full)', () => {
+    const rows = [
+      { kelasId: 'a', name: '7A', tingkat: '7', jumlahSantri: 20 },
+      { kelasId: 'b', name: '8A', tingkat: '8', jumlahSantri: 25 },
+      { kelasId: 'c', name: '9A', tingkat: '9', jumlahSantri: 30 },
+      { kelasId: 'd', name: '10A', tingkat: '10', jumlahSantri: 15 },
+      { kelasId: 'e', name: '11A', tingkat: '11', jumlahSantri: 18 },
+      { kelasId: 'f', name: '12A', tingkat: '12', jumlahSantri: 22 },
+    ];
+
+    const hasilGenap = hitungPesanan(rows, 'GENAP');
+    const k9Genap = hasilGenap.items.find((i) => i.tingkat === 9)!;
+    const k12Genap = hasilGenap.items.find((i) => i.tingkat === 12)!;
+    const k7Genap = hasilGenap.items.find((i) => i.tingkat === 7)!;
+
+    assert.equal(k9Genap.jumlahSantri, 0);
+    assert.equal(k9Genap.jumlahGuru, 0);
+    assert.equal(k9Genap.total, 0);
+    assert.deepEqual(k9Genap.rombel, ['9A'], 'Nama rombel tetap dicatat sebagai referensi');
+
+    assert.equal(k12Genap.jumlahSantri, 0);
+    assert.equal(k12Genap.jumlahGuru, 0);
+    assert.equal(k12Genap.total, 0);
+    assert.deepEqual(k12Genap.rombel, ['12A'], 'Nama rombel tetap dicatat sebagai referensi');
+
+    assert.equal(k7Genap.jumlahSantri, 20);
+    assert.equal(k7Genap.jumlahGuru, 1);
+    assert.equal(k7Genap.total, 21);
+
+    // Total santri di genap tidak menghitung 9 dan 12 (20 + 25 + 15 + 18 = 78)
+    assert.equal(hasilGenap.totalSantri, 78);
+
+    // Saat semester GANJIL, 9 dan 12 dihitung normal
+    const hasilGanjil = hitungPesanan(rows, 'GANJIL');
+    const k9Ganjil = hasilGanjil.items.find((i) => i.tingkat === 9)!;
+    const k12Ganjil = hasilGanjil.items.find((i) => i.tingkat === 12)!;
+    assert.equal(k9Ganjil.jumlahSantri, 30);
+    assert.equal(k9Ganjil.total, 31);
+    assert.equal(k12Ganjil.jumlahSantri, 22);
+    assert.equal(k12Ganjil.total, 23);
+  });
 });
 
 describe('kelompokkanRombel', () => {
