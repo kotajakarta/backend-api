@@ -1,0 +1,154 @@
+model AngkatanTurkiye {
+  id         String           @id @default(uuid())
+  tahun      Int              @unique
+  nama       String
+  isActive   Boolean          @default(true) @map("is_active")
+  keterangan String?
+  createdAt  DateTime         @default(now()) @map("created_at")
+  updatedAt  DateTime         @updatedAt @map("updated_at")
+  peserta    PesertaTurkiye[]
+
+  @@map("angkatan_turkiye")
+  @@schema("pesantren")
+}
+
+model PesertaTurkiye {
+  id         String  @id @default(uuid())
+  angkatanId String  @map("angkatan_id")
+  studentId  String? @map("student_id")
+  cabangId   String  @map("cabang_id")
+  wilayahId  String  @map("wilayah_id")
+
+  // 1. Identitas Dasar
+  siraNo       Int?   @map("sira_no")
+  jenisKelamin String @map("jenis_kelamin") // 'L' | 'P'
+
+  // 2. Info Asrama (Yurt Bilgileri)
+  negaraAsal         String  @default("Indonesia") @map("negara_asal")
+  mintikaAsal        String? @map("mintika_asal")
+  yurtAsal           String? @map("yurt_asal")
+  namaGuruPembimbing String? @map("nama_guru_pembimbing")
+  noHpGuruPembimbing String? @map("no_hp_guru_pembimbing")
+  glodemyNo          String? @map("glodemy_no")
+  nik                String?
+
+  // 3. Info Paspor (Pasaport Bilgileri - Identitas Terpisah)
+  namaDepanPaspor      String    @map("nama_depan_paspor")
+  namaBelakangPaspor   String?   @map("nama_belakang_paspor")
+  nomorPaspor          String?   @map("nomor_paspor")
+  tempatLahirPaspor    String?   @map("tempat_lahir_paspor")
+  tanggalLahirPaspor   DateTime? @map("tanggal_lahir_paspor")
+  tanggalTerbitPaspor  DateTime? @map("tanggal_terbit_paspor")
+  tanggalExpiredPaspor DateTime? @map("tanggal_expired_paspor")
+  kantorPenerbitPaspor String?   @map("kantor_penerbit_paspor")
+
+  // 4. Validasi Data Paspor (Pasaport Kontrolu)
+  validasiKursus   Boolean @default(false) @map("validasi_kursus")
+  validasiMintika  Boolean @default(false) @map("validasi_mintika")
+  validasiBolge    Boolean @default(false) @map("validasi_bolge")
+  validasiRikBolge Boolean @default(false) @map("validasi_rik_bolge")
+
+  // 5. Pengurusan Visa (Vize Temini - dikontrol BEASISWA_TURKIYE_VISA)
+  statusVisa      String    @default("BELUM") @map("status_visa")
+  nomorVisa       String?   @map("nomor_visa")
+  masaBerlakuVisa DateTime? @map("masa_berlaku_visa")
+  catatanVisa     String?   @map("catatan_visa")
+
+  // 6. Info Tiket (Bilet Bilgileri - dikontrol BEASISWA_TURKIYE_VISA)
+  statusTiket        String?   @map("status_tiket")
+  maskapai           String?
+  kodePenerbangan    String?   @map("kode_penerbangan")
+  bandaraBerangkat   String?   @map("bandara_berangkat")
+  tanggalBerangkat   DateTime? @map("tanggal_berangkat")
+  jamBerangkat       String?   @map("jam_berangkat")
+  tanggalTiba        DateTime? @map("tanggal_tiba")
+  jamTiba            String?   @map("jam_tiba")
+  bandaraTujuan      String?   @map("bandara_tujuan")
+  statusKedatangan   String?   @map("status_kedatangan")
+  kloterKeberangkatan String?  @map("kloter_keberangkatan")
+
+  // 7. Status Pelajaran (Ders Durumu)
+  levelBahasaTurki String? @map("level_bahasa_turki")
+  levelBahasaArab  String? @map("level_bahasa_arab")
+  statusHafalan    String? @map("status_hafalan")
+  penilaianAkhlak  String? @map("penilaian_akhlak")
+  nilaiUjianTulis  Float?  @map("nilai_ujian_tulis")
+  nilaiUjianLisan  Float?  @map("nilai_ujian_lisan")
+  nilaiUjianTurki  Float?  @map("nilai_ujian_turki")
+
+  // 8. Penyetaraan Ijazah (Muadele)
+  jenisIjazah       String? @map("jenis_ijazah")
+  kelasPenyetaraan  String? @map("kelas_penyetaraan")
+  tingkatIjazah     String? @map("tingkat_ijazah")
+
+  // 9. Penempatan di Turki (Tevziat Bilgileri - dikontrol BEASISWA_TURKIYE_VISA)
+  bolgeTujuan     String? @map("bolge_tujuan")
+  mintikaTujuan   String? @map("mintika_tujuan")
+  yurtTujuan      String? @map("yurt_tujuan")
+  daimiLevelTurki String? @map("daimi_level_turki")
+
+  // 10. Info Keluarga (Aile Bilgileri)
+  noHpPelajar            String? @map("no_hp_pelajar")
+  statusIbu              String? @map("status_ibu")
+  namaIbu                String? @map("nama_ibu")
+  noHpIbu                String? @map("no_hp_ibu")
+  statusAyah             String? @map("status_ayah")
+  namaAyah               String? @map("nama_ayah")
+  noHpAyah               String? @map("no_hp_ayah")
+  statusOrangTuaGabungan String? @map("status_orang_tua_gabungan")
+
+  // 11. Alamat Rumah (Ev Adresi)
+  alamatJalan   String? @map("alamat_jalan")
+  desaKelurahan String? @map("desa_kelurahan")
+  kecamatan     String?
+  kabupatenKota String? @map("kabupaten_kota")
+  provinsi      String?
+  kodePos       String? @map("kode_pos")
+
+  // 12. Surat Izin Orang Tua & Wali (Muvafakatname & Veli Riza)
+  statusKebutuhanMuvafakat   String? @map("status_kebutuhan_muvafakat")
+  statusKelengkapanMuvafakat String? @map("status_kelengkapan_muvafakat")
+  jenisSuratIzinWali         String? @map("jenis_surat_izin_wali")
+
+  // 14 & 15. Non-File Checklist & Tanggal Mulai Kursus
+  hardCopyFotoBiometrik   Boolean   @default(false) @map("hard_copy_foto_biometrik")
+  tanggalMulaiKursusTurki DateTime? @map("tanggal_mulai_kursus_turki")
+
+  // Status Alur Global
+  statusAlur String   @default("DRAFT") @map("status_alur")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  angkatan AngkatanTurkiye @relation(fields: [angkatanId], references: [id], onDelete: Cascade)
+  cabang   Cabang          @relation(fields: [cabangId], references: [id])
+  wilayah  Wilayah         @relation(fields: [wilayahId], references: [id])
+  berkas   BerkasTurkiye[]
+
+  @@unique([angkatanId, studentId])
+  @@index([angkatanId, wilayahId, jenisKelamin])
+  @@index([angkatanId, cabangId])
+  @@map("peserta_turkiye")
+  @@schema("pesantren")
+}
+
+model BerkasTurkiye {
+  id               String    @id @default(uuid())
+  pesertaId        String    @map("peserta_id")
+  jenisBerkas      String    @map("jenis_berkas")
+  fileName         String    @map("file_name")
+  filePath         String    @map("file_path")
+  mimeType         String    @map("mime_type")
+  fileSize         Int       @map("file_size")
+  statusVerifikasi String    @default("MENUNGGU") @map("status_verifikasi")
+  catatanRevisi    String?   @map("catatan_revisi")
+  verifiedById     String?   @map("verified_by_id")
+  verifiedAt       DateTime? @map("verified_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  peserta PesertaTurkiye @relation(fields: [pesertaId], references: [id], onDelete: Cascade)
+
+  @@unique([pesertaId, jenisBerkas])
+  @@map("berkas_turkiye")
+  @@schema("pesantren")
+}

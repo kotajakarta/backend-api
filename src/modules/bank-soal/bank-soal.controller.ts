@@ -219,6 +219,31 @@ export class BankSoalController {
     return this.bankService.createQuestionBank(dto, req.user);
   }
 
+  @Post('bulk-randomize')
+  @RequirePermission('BANK_SOAL', 'update')
+  async bulkRandomizeQuestions(
+    @Req() req: any,
+    @Body()
+    body?: {
+      mode?: 'TRYOUT' | 'EXAM' | 'RESET' | 'RESET_TRYOUT' | 'RESET_EXAM';
+      count?: number;
+    },
+  ) {
+    const mode = body?.mode || 'TRYOUT';
+    const count = body?.count ?? 25;
+    return this.bankService.bulkRandomizeQuestions(mode, count, req.user);
+  }
+
+  @Post('bulk-release')
+  @RequirePermission('BANK_SOAL', 'update')
+  async bulkReleaseToCabang(
+    @Req() req: any,
+    @Body() body?: { packageType?: 'TRYOUT' | 'EXAM' },
+  ) {
+    const packageType = body?.packageType === 'TRYOUT' ? 'TRYOUT' : 'EXAM';
+    return this.bankService.bulkReleaseToCabang(packageType, req.user);
+  }
+
   // ================= DYNAMIC PARAMETER ROUTES (:id) =================
 
   @Get(':id/export-docx')
@@ -238,6 +263,12 @@ export class BankSoalController {
     const isGlobalAdmin = req.user.scope === 'GLOBAL' || req.user.activeRole?.code === 'SUPERADMIN';
     if (resolvedPackage === 'EXAM' && !bank.isReleasedToCabang && !isGlobalAdmin) {
       throw new ForbiddenException('Naskah Ujian Asli belum dirilis oleh Administrator Pusat ke cabang.');
+    }
+    if (resolvedPackage === 'TRYOUT' && !bank.isTryoutReleasedToCabang && !isGlobalAdmin) {
+      throw new ForbiddenException('Naskah Simulasi Try Out belum dirilis oleh Administrator Pusat ke cabang.');
+    }
+    if (resolvedPackage === 'ALL' && !bank.isReleasedToCabang && !bank.isTryoutReleasedToCabang && !isGlobalAdmin) {
+      throw new ForbiddenException('Naskah belum dirilis oleh Administrator Pusat ke cabang.');
     }
 
     const buffer = await this.docxService.generateDocxBuffer(bank, includeKey === 'true', resolvedPackage);
@@ -271,8 +302,12 @@ export class BankSoalController {
 
   @Post(':id/release-to-cabang')
   @RequirePermission('BANK_SOAL', 'update')
-  async releaseToCabang(@Req() req: any, @Param('id') id: string) {
-    return this.bankService.releaseToCabang(id, req.user);
+  async releaseToCabang(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() body?: { packageType?: 'EXAM' | 'TRYOUT' },
+  ) {
+    return this.bankService.releaseToCabang(id, req.user, body?.packageType || 'EXAM');
   }
 
   @Post(':id/duplicate')

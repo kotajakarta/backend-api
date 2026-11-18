@@ -1,0 +1,167 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  ForbiddenException,
+  Get,
+  Inject,
+  Param,
+  Post,
+  Put,
+  Query,
+  Request,
+  Res,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { Response as ExpressResponse } from 'express';
+import { AccessControlGuard } from '../../common/guards/access-control.guard.js';
+import { RequirePermission } from '../../common/decorators/access-control.decorator.js';
+import { BeasiswaTurkiyeService } from './beasiswa-turkiye.service.js';
+import { MAX_BERKAS_TURKIYE_BYTES } from './beasiswa-turkiye.storage.js';
+import {
+  CreateAngkatanDto,
+  UpdateAngkatanDto,
+  UpdateVisaTiketTurkiyeDto,
+  UpsertPesertaTurkiyeDto,
+  VerifikasiBerkasTurkiyeDto,
+} from './dto/beasiswa-turkiye.dto.js';
+
+@Controller('beasiswa-turkiye')
+@UseGuards(AccessControlGuard)
+export class BeasiswaTurkiyeController {
+  constructor(@Inject(BeasiswaTurkiyeService) private readonly service: BeasiswaTurkiyeService) {}
+
+  @Get('angkatan')
+  @RequirePermission('BEASISWA_TURKIYE', 'read')
+  listAngkatan() {
+    return this.service.listAngkatan();
+  }
+
+  @Post('angkatan')
+  @RequirePermission('BEASISWA_TURKIYE', 'create')
+  createAngkatan(@Request() req: { user: { scope: string } }, @Body() dto: CreateAngkatanDto) {
+    if (req.user.scope !== 'GLOBAL') {
+      throw new ForbiddenException('Hanya Admin Pusat yang dapat membuat angkatan baru.');
+    }
+    return this.service.createAngkatan(dto);
+  }
+
+  @Put('angkatan/:id')
+  @RequirePermission('BEASISWA_TURKIYE', 'update')
+  updateAngkatan(
+    @Request() req: { user: { scope: string } },
+    @Param('id') id: string,
+    @Body() dto: UpdateAngkatanDto,
+  ) {
+    if (req.user.scope !== 'GLOBAL') {
+      throw new ForbiddenException('Hanya Admin Pusat yang dapat mengubah angkatan.');
+    }
+    return this.service.updateAngkatan(id, dto);
+  }
+
+  @Get('santri-cabang')
+  @RequirePermission('BEASISWA_TURKIYE', 'read')
+  listSantriCabang(
+    @Request() req: { user: any },
+    @Query('cabangId') cabangId?: string,
+    @Query('search') search?: string,
+  ) {
+    return this.service.listSantriCabang(req.user, cabangId, search);
+  }
+
+  @Get('peserta')
+  @RequirePermission('BEASISWA_TURKIYE', 'read')
+  listPeserta(
+    @Request() req: { user: any },
+    @Query('angkatanId') angkatanId?: string,
+    @Query('statusAlur') statusAlur?: string,
+    @Query('jenisKelamin') jenisKelamin?: string,
+    @Query('bolgeTujuan') bolgeTujuan?: string,
+    @Query('search') search?: string,
+  ) {
+    return this.service.listPeserta(req.user, { angkatanId, statusAlur, jenisKelamin, bolgeTujuan, search });
+  }
+
+  @Get('peserta/:id')
+  @RequirePermission('BEASISWA_TURKIYE', 'read')
+  getPeserta(@Request() req: { user: any }, @Param('id') id: string) {
+    return this.service.getPeserta(req.user, id);
+  }
+
+  @Post('peserta')
+  @RequirePermission('BEASISWA_TURKIYE', 'create')
+  createPeserta(@Request() req: { user: any }, @Body() dto: UpsertPesertaTurkiyeDto) {
+    return this.service.createPeserta(req.user, dto);
+  }
+
+  @Put('peserta/:id')
+  @RequirePermission('BEASISWA_TURKIYE', 'update')
+  updatePeserta(
+    @Request() req: { user: any },
+    @Param('id') id: string,
+    @Body() dto: Partial<UpsertPesertaTurkiyeDto>,
+  ) {
+    return this.service.updatePeserta(req.user, id, dto);
+  }
+
+  @Put('peserta/:id/visa-tiket')
+  @RequirePermission('BEASISWA_TURKIYE_VISA', 'update')
+  updateVisaTiket(
+    @Request() req: { user: any },
+    @Param('id') id: string,
+    @Body() dto: UpdateVisaTiketTurkiyeDto,
+  ) {
+    return this.service.updateVisaTiket(req.user, id, dto);
+  }
+
+  @Delete('peserta/:id')
+  @RequirePermission('BEASISWA_TURKIYE', 'delete')
+  deletePeserta(@Request() req: { user: any }, @Param('id') id: string) {
+    return this.service.deletePeserta(req.user, id);
+  }
+
+  @Post('peserta/:id/berkas/:jenisBerkas')
+  @RequirePermission('BEASISWA_TURKIYE', 'manageFiles')
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: MAX_BERKAS_TURKIYE_BYTES } }),
+  )
+  uploadBerkas(
+    @Request() req: { user: any },
+    @Param('id') id: string,
+    @Param('jenisBerkas') jenisBerkas: string,
+    @UploadedFile() file: { originalname: string; mimetype: string; size: number; buffer: Buffer },
+  ) {
+    return this.service.uploadBerkas(req.user, id, jenisBerkas, file);
+  }
+
+  @Get('peserta/:id/berkas/:jenisBerkas')
+  @RequirePermission('BEASISWA_TURKIYE', 'read')
+  async downloadBerkas(
+    @Request() req: { user: any },
+    @Param('id') id: string,
+    @Param('jenisBerkas') jenisBerkas: string,
+    @Res() res: ExpressResponse,
+  ) {
+    const { berkas, buffer } = await this.service.downloadBerkas(req.user, id, jenisBerkas);
+    const aman = berkas.fileName.replace(/[^A-Za-z0-9._-]+/g, '_');
+    res.setHeader('Content-Type', berkas.mimeType);
+    res.setHeader('Content-Length', String(buffer.length));
+    res.setHeader('Content-Disposition', `inline; filename="${aman}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.end(buffer);
+  }
+
+  @Put('peserta/:id/berkas/:jenisBerkas/verifikasi')
+  @RequirePermission('BEASISWA_TURKIYE', 'update')
+  verifikasiBerkas(
+    @Request() req: { user: any },
+    @Param('id') id: string,
+    @Param('jenisBerkas') jenisBerkas: string,
+    @Body() dto: VerifikasiBerkasTurkiyeDto,
+  ) {
+    return this.service.verifikasiBerkas(req.user, id, jenisBerkas, dto);
+  }
+}

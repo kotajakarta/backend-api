@@ -1,0 +1,543 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { PrismaService } from '../../common/prisma/prisma.service.js';
+import {
+  KODE_BERKAS_KHUSUS_VISA,
+  KODE_BERKAS_VALID,
+} from './beasiswa-turkiye.constants.js';
+import {
+  assertAksesPeserta,
+  hitungPersenKelengkapanVisa,
+  hitungUsia,
+  resolveGenderFilter,
+  type UserKonteksTurkiye,
+} from './beasiswa-turkiye-scope.js';
+import {
+  bacaBerkasTurkiye,
+  hapusBerkasTurkiye,
+  simpanBerkasTurkiye,
+} from './beasiswa-turkiye.storage.js';
+import type {
+  CreateAngkatanDto,
+  UpdateAngkatanDto,
+  UpdateVisaTiketTurkiyeDto,
+  UpsertPesertaTurkiyeDto,
+  VerifikasiBerkasTurkiyeDto,
+} from './dto/beasiswa-turkiye.dto.js';
+
+const toDateOrNull = (val?: string | null): Date | null | undefined => {
+  if (val === undefined) return undefined;
+  if (!val) return null;
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) {
+    throw new BadRequestException(`Format tanggal tidak valid: ${val}`);
+  }
+  return d;
+};
+
+@Injectable()
+export class BeasiswaTurkiyeService {
+  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+
+  private perkayaPeserta<
+    T extends {
+      tanggalLahirPaspor: Date | null;
+      hardCopyFotoBiometrik: boolean;
+      jenisSuratIzinWali: string | null;
+      berkas: { jenisBerkas: string; statusVerifikasi: string }[];
+    },
+  >(p: T) {
+    const kelengkapanVisa = hitungPersenKelengkapanVisa(p, p.berkas);
+    const usia = hitungUsia(p.tanggalLahirPaspor);
+    return { ...p, usia, kelengkapanVisa };
+  }
+
+  async listAngkatan() {
+    return this.prisma.angkatanTurkiye.findMany({
+      orderBy: { tahun: 'desc' },
+      include: { _count: { select: { peserta: true } } },
+    });
+  }
+
+  async createAngkatan(dto: CreateAngkatanDto) {
+    const existing = await this.prisma.angkatanTurkiye.findUnique({
+      where: { tahun: dto.tahun },
+    });
+    if (existing) {
+      throw new ConflictException(`Angkatan tahun ${dto.tahun} sudah ada.`);
+    }
+    return this.prisma.angkatanTurkiye.create({
+      data: {
+        tahun: dto.tahun,
+        nama: dto.nama,
+        isActive: dto.isActive ?? true,
+        keterangan: dto.keterangan ?? null,
+      },
+    });
+  }
+
+  async updateAngkatan(id: string, dto: UpdateAngkatanDto) {
+    const found = await this.prisma.angkatanTurkiye.findUnique({ where: { id } });
+    if (!found) throw new NotFoundException('Angkatan tidak ditemukan.');
+    return this.prisma.angkatanTurkiye.update({
+      where: { id },
+      data: {
+        ...(dto.nama !== undefined ? { nama: dto.nama } : {}),
+        ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
+        ...(dto.keterangan !== undefined ? { keterangan: dto.keterangan } : {}),
+      },
+    });
+  }
+
+  async listSantriCabang(user: UserKonteksTurkiye, cabangIdQuery?: string, search?: string) {
+    const cabangId = user.scope === 'CABANG' ? user.cabangId : cabangIdQuery;
+    const where: Record<string, unknown> = { isActive: true };
+    if (cabangId) {
+      where.cabangId = cabangId;
+    } else if (user.scope === 'WILAYAH' && user.wilayahId) {
+      where.wilayahId = user.wilayahId;
+    }
+    const gender = user.scope === 'WILAYAH' ? resolveGenderFilter(user.activeScopes, user.isGlobalScope) : null;
+    const biodataWhere: Record<string, unknown> = {};
+    if (gender) biodataWhere.jenisKelamin = gender;
+    if (search) {
+      biodataWhere.OR = [
+        { fullName: { contains: search, mode: 'insensitive' } },
+        { nisLokal: { contains: search, mode: 'insensitive' } },
+        { noGlodemy: { contains: search, mode: 'insensitive' } },
+      ];
+    }
+    if (Object.keys(biodataWhere).length > 0) {
+      where.biodata = biodataWhere;
+    }
+
+    const list = await this.prisma.student.findMany({
+      where,
+      take: 30,
+      orderBy: { biodata: { fullName: 'asc' } },
+      select: {
+        id: true,
+        cabangId: true,
+        wilayahId: true,
+        cabang: { select: { id: true, name: true } },
+        biodata: {
+          select: {
+            fullName: true,
+            nisLokal: true,
+            noGlodemy: true,
+            jenisKelamin: true,
+            tempatLahir: true,
+            tanggalLahir: true,
+            nik: true,
+          },
+        },
+      },
+    });
+
+    return list.map((s) => ({
+      id: s.id,
+      nis: s.biodata?.nisLokal ?? null,
+      noGlodemy: s.biodata?.noGlodemy ?? null,
+      name: s.biodata?.fullName ?? '',
+      gender: s.biodata?.jenisKelamin ?? null,
+      birthPlace: s.biodata?.tempatLahir ?? null,
+      birthDate: s.biodata?.tanggalLahir ?? null,
+      nik: s.biodata?.nik ?? null,
+      cabangId: s.cabangId,
+      wilayahId: s.wilayahId,
+      cabang: s.cabang,
+    }));
+  }
+
+  async listPeserta(
+    user: UserKonteksTurkiye,
+    query: { angkatanId?: string; statusAlur?: string; jenisKelamin?: string; bolgeTujuan?: string; search?: string },
+  ) {
+    const where: Record<string, unknown> = {};
+    if (query.angkatanId) where.angkatanId = query.angkatanId;
+    if (query.statusAlur) where.statusAlur = query.statusAlur;
+    if (query.bolgeTujuan) where.bolgeTujuan = { contains: query.bolgeTujuan, mode: 'insensitive' };
+
+    if (user.scope === 'CABANG') {
+      if (!user.cabangId) throw new ForbiddenException('Cabang akun tidak ditemukan.');
+      where.cabangId = user.cabangId;
+      if (query.jenisKelamin) where.jenisKelamin = query.jenisKelamin;
+    } else if (user.scope === 'WILAYAH') {
+      if (!user.wilayahId) throw new ForbiddenException('Wilayah akun tidak ditemukan.');
+      where.wilayahId = user.wilayahId;
+      const scopeGender = resolveGenderFilter(user.activeScopes, user.isGlobalScope);
+      if (scopeGender) {
+        where.jenisKelamin = scopeGender;
+      } else if (query.jenisKelamin) {
+        where.jenisKelamin = query.jenisKelamin;
+      }
+    } else if (user.scope === 'GLOBAL' || user.scope === 'AUDITOR') {
+      if (query.jenisKelamin) where.jenisKelamin = query.jenisKelamin;
+    } else {
+      throw new ForbiddenException('Scope akun tidak diizinkan.');
+    }
+
+    if (query.search) {
+      where.OR = [
+        { namaDepanPaspor: { contains: query.search, mode: 'insensitive' } },
+        { namaBelakangPaspor: { contains: query.search, mode: 'insensitive' } },
+        { nomorPaspor: { contains: query.search, mode: 'insensitive' } },
+        { nik: { contains: query.search, mode: 'insensitive' } },
+        { bolgeTujuan: { contains: query.search, mode: 'insensitive' } },
+        { mintikaTujuan: { contains: query.search, mode: 'insensitive' } },
+        { yurtTujuan: { contains: query.search, mode: 'insensitive' } },
+        { daimiLevelTurki: { contains: query.search, mode: 'insensitive' } },
+      ];
+    }
+
+    const rows = await this.prisma.pesertaTurkiye.findMany({
+      where,
+      orderBy: [{ siraNo: 'asc' }, { createdAt: 'desc' }],
+      include: {
+        angkatan: { select: { id: true, tahun: true, nama: true } },
+        cabang: { select: { id: true, name: true, kode: true } },
+        wilayah: { select: { id: true, name: true } },
+        berkas: true,
+      },
+    });
+
+    return rows.map((r) => this.perkayaPeserta(r));
+  }
+
+  async getPeserta(user: UserKonteksTurkiye, id: string) {
+    const row = await this.prisma.pesertaTurkiye.findUnique({
+      where: { id },
+      include: {
+        angkatan: { select: { id: true, tahun: true, nama: true } },
+        cabang: { select: { id: true, name: true, kode: true } },
+        wilayah: { select: { id: true, name: true } },
+        berkas: true,
+      },
+    });
+    if (!row) throw new NotFoundException('Peserta Beasiswa Turkiye tidak ditemukan.');
+    assertAksesPeserta(user, row);
+    return this.perkayaPeserta(row);
+  }
+
+  async createPeserta(user: UserKonteksTurkiye, dto: UpsertPesertaTurkiyeDto) {
+    const angkatan = await this.prisma.angkatanTurkiye.findUnique({ where: { id: dto.angkatanId } });
+    if (!angkatan) throw new NotFoundException('Angkatan tidak ditemukan.');
+
+    let cabangId = user.scope === 'CABANG' ? user.cabangId : dto.cabangId;
+    if (!cabangId && dto.studentId) {
+      const student = await this.prisma.student.findUnique({ where: { id: dto.studentId } });
+      if (!student) throw new NotFoundException('Santri referensi tidak ditemukan.');
+      cabangId = student.cabangId ?? undefined;
+    }
+    if (!cabangId) throw new BadRequestException('Cabang peserta wajib diisi.');
+
+    const cabang = await this.prisma.cabang.findUnique({ where: { id: cabangId } });
+    if (!cabang || !cabang.wilayahId) {
+      throw new BadRequestException('Cabang atau wilayah cabang tidak valid.');
+    }
+
+    assertAksesPeserta(user, {
+      cabangId: cabang.id,
+      wilayahId: cabang.wilayahId,
+      jenisKelamin: dto.jenisKelamin,
+    });
+
+    if (dto.studentId) {
+      const dup = await this.prisma.pesertaTurkiye.findUnique({
+        where: { angkatanId_studentId: { angkatanId: dto.angkatanId, studentId: dto.studentId } },
+      });
+      if (dup) throw new ConflictException('Santri sudah terdaftar pada angkatan ini.');
+    }
+
+    const created = await this.prisma.pesertaTurkiye.create({
+      data: {
+        angkatanId: dto.angkatanId,
+        studentId: dto.studentId ?? null,
+        cabangId: cabang.id,
+        wilayahId: cabang.wilayahId,
+        siraNo: dto.siraNo ?? null,
+        jenisKelamin: dto.jenisKelamin,
+        negaraAsal: dto.negaraAsal ?? 'Indonesia',
+        mintikaAsal: dto.mintikaAsal ?? null,
+        yurtAsal: dto.yurtAsal ?? cabang.name,
+        namaGuruPembimbing: dto.namaGuruPembimbing ?? null,
+        noHpGuruPembimbing: dto.noHpGuruPembimbing ?? null,
+        glodemyNo: dto.glodemyNo ?? null,
+        nik: dto.nik ?? null,
+        namaDepanPaspor: dto.namaDepanPaspor,
+        namaBelakangPaspor: dto.namaBelakangPaspor ?? null,
+        nomorPaspor: dto.nomorPaspor ?? null,
+        tempatLahirPaspor: dto.tempatLahirPaspor ?? null,
+        tanggalLahirPaspor: toDateOrNull(dto.tanggalLahirPaspor) ?? null,
+        tanggalTerbitPaspor: toDateOrNull(dto.tanggalTerbitPaspor) ?? null,
+        tanggalExpiredPaspor: toDateOrNull(dto.tanggalExpiredPaspor) ?? null,
+        kantorPenerbitPaspor: dto.kantorPenerbitPaspor ?? null,
+        validasiKursus: dto.validasiKursus ?? false,
+        validasiMintika: dto.validasiMintika ?? false,
+        validasiBolge: dto.validasiBolge ?? false,
+        validasiRikBolge: dto.validasiRikBolge ?? false,
+        levelBahasaTurki: dto.levelBahasaTurki ?? null,
+        levelBahasaArab: dto.levelBahasaArab ?? null,
+        statusHafalan: dto.statusHafalan ?? null,
+        penilaianAkhlak: dto.penilaianAkhlak ?? null,
+        nilaiUjianTulis: dto.nilaiUjianTulis ?? null,
+        nilaiUjianLisan: dto.nilaiUjianLisan ?? null,
+        nilaiUjianTurki: dto.nilaiUjianTurki ?? null,
+        jenisIjazah: dto.jenisIjazah ?? null,
+        kelasPenyetaraan: dto.kelasPenyetaraan ?? null,
+        tingkatIjazah: dto.tingkatIjazah ?? null,
+        noHpPelajar: dto.noHpPelajar ?? null,
+        statusIbu: dto.statusIbu ?? null,
+        namaIbu: dto.namaIbu ?? null,
+        noHpIbu: dto.noHpIbu ?? null,
+        statusAyah: dto.statusAyah ?? null,
+        namaAyah: dto.namaAyah ?? null,
+        noHpAyah: dto.noHpAyah ?? null,
+        statusOrangTuaGabungan: dto.statusOrangTuaGabungan ?? null,
+        alamatJalan: dto.alamatJalan ?? null,
+        desaKelurahan: dto.desaKelurahan ?? null,
+        kecamatan: dto.kecamatan ?? null,
+        kabupatenKota: dto.kabupatenKota ?? null,
+        provinsi: dto.provinsi ?? null,
+        kodePos: dto.kodePos ?? null,
+        statusKebutuhanMuvafakat: dto.statusKebutuhanMuvafakat ?? null,
+        statusKelengkapanMuvafakat: dto.statusKelengkapanMuvafakat ?? null,
+        jenisSuratIzinWali: dto.jenisSuratIzinWali ?? null,
+        hardCopyFotoBiometrik: dto.hardCopyFotoBiometrik ?? false,
+        statusAlur: dto.statusAlur ?? 'DRAFT',
+      },
+      include: {
+        angkatan: { select: { id: true, tahun: true, nama: true } },
+        cabang: { select: { id: true, name: true, kode: true } },
+        wilayah: { select: { id: true, name: true } },
+        berkas: true,
+      },
+    });
+    return this.perkayaPeserta(created);
+  }
+
+  async updatePeserta(user: UserKonteksTurkiye, id: string, dto: Partial<UpsertPesertaTurkiyeDto>) {
+    const existing = await this.prisma.pesertaTurkiye.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Peserta tidak ditemukan.');
+    assertAksesPeserta(user, existing);
+
+    const updated = await this.prisma.pesertaTurkiye.update({
+      where: { id },
+      data: {
+        ...(dto.siraNo !== undefined ? { siraNo: dto.siraNo } : {}),
+        ...(dto.jenisKelamin !== undefined ? { jenisKelamin: dto.jenisKelamin } : {}),
+        ...(dto.negaraAsal !== undefined ? { negaraAsal: dto.negaraAsal } : {}),
+        ...(dto.mintikaAsal !== undefined ? { mintikaAsal: dto.mintikaAsal } : {}),
+        ...(dto.yurtAsal !== undefined ? { yurtAsal: dto.yurtAsal } : {}),
+        ...(dto.namaGuruPembimbing !== undefined ? { namaGuruPembimbing: dto.namaGuruPembimbing } : {}),
+        ...(dto.noHpGuruPembimbing !== undefined ? { noHpGuruPembimbing: dto.noHpGuruPembimbing } : {}),
+        ...(dto.glodemyNo !== undefined ? { glodemyNo: dto.glodemyNo } : {}),
+        ...(dto.nik !== undefined ? { nik: dto.nik } : {}),
+        ...(dto.namaDepanPaspor !== undefined ? { namaDepanPaspor: dto.namaDepanPaspor } : {}),
+        ...(dto.namaBelakangPaspor !== undefined ? { namaBelakangPaspor: dto.namaBelakangPaspor } : {}),
+        ...(dto.nomorPaspor !== undefined ? { nomorPaspor: dto.nomorPaspor } : {}),
+        ...(dto.tempatLahirPaspor !== undefined ? { tempatLahirPaspor: dto.tempatLahirPaspor } : {}),
+        ...(dto.tanggalLahirPaspor !== undefined ? { tanggalLahirPaspor: toDateOrNull(dto.tanggalLahirPaspor) } : {}),
+        ...(dto.tanggalTerbitPaspor !== undefined ? { tanggalTerbitPaspor: toDateOrNull(dto.tanggalTerbitPaspor) } : {}),
+        ...(dto.tanggalExpiredPaspor !== undefined ? { tanggalExpiredPaspor: toDateOrNull(dto.tanggalExpiredPaspor) } : {}),
+        ...(dto.kantorPenerbitPaspor !== undefined ? { kantorPenerbitPaspor: dto.kantorPenerbitPaspor } : {}),
+        ...(dto.validasiKursus !== undefined ? { validasiKursus: dto.validasiKursus } : {}),
+        ...(dto.validasiMintika !== undefined ? { validasiMintika: dto.validasiMintika } : {}),
+        ...(dto.validasiBolge !== undefined ? { validasiBolge: dto.validasiBolge } : {}),
+        ...(dto.validasiRikBolge !== undefined ? { validasiRikBolge: dto.validasiRikBolge } : {}),
+        ...(dto.levelBahasaTurki !== undefined ? { levelBahasaTurki: dto.levelBahasaTurki } : {}),
+        ...(dto.levelBahasaArab !== undefined ? { levelBahasaArab: dto.levelBahasaArab } : {}),
+        ...(dto.statusHafalan !== undefined ? { statusHafalan: dto.statusHafalan } : {}),
+        ...(dto.penilaianAkhlak !== undefined ? { penilaianAkhlak: dto.penilaianAkhlak } : {}),
+        ...(dto.nilaiUjianTulis !== undefined ? { nilaiUjianTulis: dto.nilaiUjianTulis } : {}),
+        ...(dto.nilaiUjianLisan !== undefined ? { nilaiUjianLisan: dto.nilaiUjianLisan } : {}),
+        ...(dto.nilaiUjianTurki !== undefined ? { nilaiUjianTurki: dto.nilaiUjianTurki } : {}),
+        ...(dto.jenisIjazah !== undefined ? { jenisIjazah: dto.jenisIjazah } : {}),
+        ...(dto.kelasPenyetaraan !== undefined ? { kelasPenyetaraan: dto.kelasPenyetaraan } : {}),
+        ...(dto.tingkatIjazah !== undefined ? { tingkatIjazah: dto.tingkatIjazah } : {}),
+        ...(dto.noHpPelajar !== undefined ? { noHpPelajar: dto.noHpPelajar } : {}),
+        ...(dto.statusIbu !== undefined ? { statusIbu: dto.statusIbu } : {}),
+        ...(dto.namaIbu !== undefined ? { namaIbu: dto.namaIbu } : {}),
+        ...(dto.noHpIbu !== undefined ? { noHpIbu: dto.noHpIbu } : {}),
+        ...(dto.statusAyah !== undefined ? { statusAyah: dto.statusAyah } : {}),
+        ...(dto.namaAyah !== undefined ? { namaAyah: dto.namaAyah } : {}),
+        ...(dto.noHpAyah !== undefined ? { noHpAyah: dto.noHpAyah } : {}),
+        ...(dto.statusOrangTuaGabungan !== undefined ? { statusOrangTuaGabungan: dto.statusOrangTuaGabungan } : {}),
+        ...(dto.alamatJalan !== undefined ? { alamatJalan: dto.alamatJalan } : {}),
+        ...(dto.desaKelurahan !== undefined ? { desaKelurahan: dto.desaKelurahan } : {}),
+        ...(dto.kecamatan !== undefined ? { kecamatan: dto.kecamatan } : {}),
+        ...(dto.kabupatenKota !== undefined ? { kabupatenKota: dto.kabupatenKota } : {}),
+        ...(dto.provinsi !== undefined ? { provinsi: dto.provinsi } : {}),
+        ...(dto.kodePos !== undefined ? { kodePos: dto.kodePos } : {}),
+        ...(dto.statusKebutuhanMuvafakat !== undefined ? { statusKebutuhanMuvafakat: dto.statusKebutuhanMuvafakat } : {}),
+        ...(dto.statusKelengkapanMuvafakat !== undefined ? { statusKelengkapanMuvafakat: dto.statusKelengkapanMuvafakat } : {}),
+        ...(dto.jenisSuratIzinWali !== undefined ? { jenisSuratIzinWali: dto.jenisSuratIzinWali } : {}),
+        ...(dto.hardCopyFotoBiometrik !== undefined ? { hardCopyFotoBiometrik: dto.hardCopyFotoBiometrik } : {}),
+        ...(dto.statusAlur !== undefined ? { statusAlur: dto.statusAlur } : {}),
+      },
+      include: {
+        angkatan: { select: { id: true, tahun: true, nama: true } },
+        cabang: { select: { id: true, name: true, kode: true } },
+        wilayah: { select: { id: true, name: true } },
+        berkas: true,
+      },
+    });
+    return this.perkayaPeserta(updated);
+  }
+
+  async updateVisaTiket(user: UserKonteksTurkiye, id: string, dto: UpdateVisaTiketTurkiyeDto) {
+    const existing = await this.prisma.pesertaTurkiye.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Peserta tidak ditemukan.');
+    assertAksesPeserta(user, existing);
+
+    const updated = await this.prisma.pesertaTurkiye.update({
+      where: { id },
+      data: {
+        ...(dto.statusVisa !== undefined ? { statusVisa: dto.statusVisa } : {}),
+        ...(dto.nomorVisa !== undefined ? { nomorVisa: dto.nomorVisa } : {}),
+        ...(dto.masaBerlakuVisa !== undefined ? { masaBerlakuVisa: toDateOrNull(dto.masaBerlakuVisa) } : {}),
+        ...(dto.catatanVisa !== undefined ? { catatanVisa: dto.catatanVisa } : {}),
+        ...(dto.statusTiket !== undefined ? { statusTiket: dto.statusTiket } : {}),
+        ...(dto.maskapai !== undefined ? { maskapai: dto.maskapai } : {}),
+        ...(dto.kodePenerbangan !== undefined ? { kodePenerbangan: dto.kodePenerbangan } : {}),
+        ...(dto.bandaraBerangkat !== undefined ? { bandaraBerangkat: dto.bandaraBerangkat } : {}),
+        ...(dto.tanggalBerangkat !== undefined ? { tanggalBerangkat: toDateOrNull(dto.tanggalBerangkat) } : {}),
+        ...(dto.jamBerangkat !== undefined ? { jamBerangkat: dto.jamBerangkat } : {}),
+        ...(dto.tanggalTiba !== undefined ? { tanggalTiba: toDateOrNull(dto.tanggalTiba) } : {}),
+        ...(dto.jamTiba !== undefined ? { jamTiba: dto.jamTiba } : {}),
+        ...(dto.bandaraTujuan !== undefined ? { bandaraTujuan: dto.bandaraTujuan } : {}),
+        ...(dto.statusKedatangan !== undefined ? { statusKedatangan: dto.statusKedatangan } : {}),
+        ...(dto.kloterKeberangkatan !== undefined ? { kloterKeberangkatan: dto.kloterKeberangkatan } : {}),
+        ...(dto.bolgeTujuan !== undefined ? { bolgeTujuan: dto.bolgeTujuan } : {}),
+        ...(dto.mintikaTujuan !== undefined ? { mintikaTujuan: dto.mintikaTujuan } : {}),
+        ...(dto.yurtTujuan !== undefined ? { yurtTujuan: dto.yurtTujuan } : {}),
+        ...(dto.daimiLevelTurki !== undefined ? { daimiLevelTurki: dto.daimiLevelTurki } : {}),
+        ...(dto.tanggalMulaiKursusTurki !== undefined ? { tanggalMulaiKursusTurki: toDateOrNull(dto.tanggalMulaiKursusTurki) } : {}),
+        ...(dto.statusAlur !== undefined ? { statusAlur: dto.statusAlur } : {}),
+      },
+      include: {
+        angkatan: { select: { id: true, tahun: true, nama: true } },
+        cabang: { select: { id: true, name: true, kode: true } },
+        wilayah: { select: { id: true, name: true } },
+        berkas: true,
+      },
+    });
+    return this.perkayaPeserta(updated);
+  }
+
+  async deletePeserta(user: UserKonteksTurkiye, id: string) {
+    const existing = await this.prisma.pesertaTurkiye.findUnique({
+      where: { id },
+      include: { berkas: true },
+    });
+    if (!existing) throw new NotFoundException('Peserta tidak ditemukan.');
+    assertAksesPeserta(user, existing);
+
+    for (const b of existing.berkas) {
+      await hapusBerkasTurkiye(b.filePath);
+    }
+    await this.prisma.pesertaTurkiye.delete({ where: { id } });
+    return { deleted: true };
+  }
+
+  async uploadBerkas(
+    user: UserKonteksTurkiye & { permissions?: Record<string, { canManageFiles?: boolean; canUpdate?: boolean }> },
+    pesertaId: string,
+    jenisBerkas: string,
+    file: { originalname: string; mimetype: string; size: number; buffer: Buffer },
+  ) {
+    if (!KODE_BERKAS_VALID.has(jenisBerkas)) {
+      throw new BadRequestException(`Jenis berkas tidak dikenal: ${jenisBerkas}`);
+    }
+    if (KODE_BERKAS_KHUSUS_VISA.has(jenisBerkas)) {
+      const visaPerm = user.permissions?.BEASISWA_TURKIYE_VISA;
+      if (user.permissions !== undefined && !visaPerm?.canManageFiles && !visaPerm?.canUpdate) {
+        throw new ForbiddenException('Akses ditolak: Berkas ini hanya dapat diunggah oleh pengelola Visa (TURKIYE).');
+      }
+    }
+
+    const peserta = await this.prisma.pesertaTurkiye.findUnique({ where: { id: pesertaId } });
+    if (!peserta) throw new NotFoundException('Peserta tidak ditemukan.');
+    assertAksesPeserta(user, peserta);
+
+    const lama = await this.prisma.berkasTurkiye.findUnique({
+      where: { pesertaId_jenisBerkas: { pesertaId, jenisBerkas } },
+    });
+
+    const { relativePath } = await simpanBerkasTurkiye(pesertaId, jenisBerkas, file);
+    if (lama) {
+      await hapusBerkasTurkiye(lama.filePath);
+    }
+
+    return this.prisma.berkasTurkiye.upsert({
+      where: { pesertaId_jenisBerkas: { pesertaId, jenisBerkas } },
+      update: {
+        fileName: file.originalname,
+        filePath: relativePath,
+        mimeType: file.mimetype,
+        fileSize: file.size,
+        statusVerifikasi: 'MENUNGGU',
+        catatanRevisi: null,
+        verifiedById: null,
+        verifiedAt: null,
+      },
+      create: {
+        pesertaId,
+        jenisBerkas,
+        fileName: file.originalname,
+        filePath: relativePath,
+        mimeType: file.mimetype,
+        fileSize: file.size,
+      },
+    });
+  }
+
+  async downloadBerkas(user: UserKonteksTurkiye, pesertaId: string, jenisBerkas: string) {
+    const peserta = await this.prisma.pesertaTurkiye.findUnique({ where: { id: pesertaId } });
+    if (!peserta) throw new NotFoundException('Peserta tidak ditemukan.');
+    assertAksesPeserta(user, peserta);
+
+    const berkas = await this.prisma.berkasTurkiye.findUnique({
+      where: { pesertaId_jenisBerkas: { pesertaId, jenisBerkas } },
+    });
+    if (!berkas) throw new NotFoundException('Berkas tidak ditemukan.');
+
+    const buffer = await bacaBerkasTurkiye(berkas.filePath);
+    return { berkas, buffer };
+  }
+
+  async verifikasiBerkas(
+    user: UserKonteksTurkiye & { id?: string },
+    pesertaId: string,
+    jenisBerkas: string,
+    dto: VerifikasiBerkasTurkiyeDto,
+  ) {
+    if (user.scope === 'CABANG') {
+      throw new ForbiddenException('Hanya tingkat Wilayah atau Pusat yang dapat memverifikasi berkas.');
+    }
+    const peserta = await this.prisma.pesertaTurkiye.findUnique({ where: { id: pesertaId } });
+    if (!peserta) throw new NotFoundException('Peserta tidak ditemukan.');
+    assertAksesPeserta(user, peserta);
+
+    const berkas = await this.prisma.berkasTurkiye.findUnique({
+      where: { pesertaId_jenisBerkas: { pesertaId, jenisBerkas } },
+    });
+    if (!berkas) throw new NotFoundException('Berkas belum diunggah.');
+
+    return this.prisma.berkasTurkiye.update({
+      where: { id: berkas.id },
+      data: {
+        statusVerifikasi: dto.statusVerifikasi,
+        catatanRevisi: dto.statusVerifikasi === 'REVISI' ? dto.catatanRevisi ?? null : null,
+        verifiedById: user.id ?? null,
+        verifiedAt: new Date(),
+      },
+    });
+  }
+}

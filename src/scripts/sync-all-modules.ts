@@ -75,6 +75,10 @@ export const ALL_SYSTEM_MODULES = [
   { code: 'PORTAL_WALSAN', name: 'Portal Layanan Wali Santri', group: 'Layanan & Laporan', description: 'Layanan permohonan dan portal wali santri' },
   { code: 'PENGUMUMAN_UMUM', name: 'Pengumuman Informasi Umum', group: 'Layanan & Laporan', description: 'Informasi dan pengumuman untuk civitas' },
   { code: 'KALENDER_UMUM', name: 'Kalender Akademik Umum', group: 'Layanan & Laporan', description: 'Kalender hari libur dan jadwal umum' },
+
+  // 9. Beasiswa Turkiye
+  { code: 'BEASISWA_TURKIYE', name: 'Beasiswa Turkiye (Data & Berkas)', group: 'Beasiswa Turkiye', description: 'Pendataan paspor, keluarga, pelajaran, dan berkas persyaratan santri ke Turki' },
+  { code: 'BEASISWA_TURKIYE_VISA', name: 'Beasiswa Turkiye (Visa, Tiket & Penempatan)', group: 'Beasiswa Turkiye', description: 'Pengurusan visa, tiket keberangkatan, dan penempatan di Turki' },
 ];
 
 async function main() {
@@ -92,13 +96,28 @@ async function main() {
   const allDbModules = await prisma.systemModule.findMany();
   console.log(`✅ ${allDbModules.length} modul ditemukan di database.`);
 
+  // Pastikan scope TURKIYE tersedia
+  await prisma.programScope.upsert({
+    where: { code: 'TURKIYE' },
+    update: { name: 'Beasiswa Turkiye', isActive: true },
+    create: {
+      code: 'TURKIYE',
+      name: 'Beasiswa Turkiye',
+      description: 'Scope khusus pengelolaan santri beasiswa pendidikan ke Turki (Putra & Putri + pengurusan visa)',
+      isGlobal: false,
+      isActive: true,
+    },
+  });
+
   // Pastikan program scopes dasar tersedia
   const scopes = await prisma.programScope.findMany();
   console.log(`📋 Ditemukan ${scopes.length} Program Scope.`);
 
   const allScope = scopes.find((s) => s.code === 'ALL');
   const daimiScope = scopes.find((s) => s.code === 'DAIMI');
+  const kizScope = scopes.find((s) => s.code === 'KIZ');
   const muadalahScope = scopes.find((s) => s.code === 'MUADALAH');
+  const turkiyeScope = scopes.find((s) => s.code === 'TURKIYE');
 
   // 1. Setup Scope ALL (Akses penuh ke semua modul)
   if (allScope) {
@@ -125,6 +144,7 @@ async function main() {
     'BAP_KEGIATAN', 'BAP_TEMPLATES', 'REKAP_ABSENSI', 'REKAP_KELENGKAPAN',
     'RIWAYAT_PERUBAHAN', 'SURAT', 'PENGUMUMAN_UMUM', 'KALENDER_UMUM',
     'DATA_CABANG', 'DATA_WILAYAH', 'DATA_NEGARA', 'DATA_YAYASAN',
+    'BEASISWA_TURKIYE',
   ]);
 
   if (daimiScope) {
@@ -193,6 +213,57 @@ async function main() {
       });
     }
     console.log('  ✓ Scope MUADALAH selesai dikonfigurasi.');
+  }
+
+  // 4. Setup Scope KIZ (Putri) — berikan akses BEASISWA_TURKIYE (tanpa BEASISWA_TURKIYE_VISA)
+  if (kizScope) {
+    const modTurkiye = allDbModules.find((m) => m.code === 'BEASISWA_TURKIYE');
+    if (modTurkiye) {
+      await prisma.programScopePermission.upsert({
+        where: { scopeId_moduleId: { scopeId: kizScope.id, moduleId: modTurkiye.id } },
+        update: { canCreate: true, canRead: true, canUpdate: true, canDelete: false, canExport: true, canManageFiles: true },
+        create: { scopeId: kizScope.id, moduleId: modTurkiye.id, canCreate: true, canRead: true, canUpdate: true, canDelete: false, canExport: true, canManageFiles: true },
+      });
+    }
+    console.log('  ✓ Scope KIZ (BEASISWA_TURKIYE) selesai dikonfigurasi.');
+  }
+
+  // 5. Setup Scope TURKIYE (Putra & Putri + Visa/Tiket/Penempatan)
+  const turkiyeAllowedCodes = new Set([
+    'BEASISWA_TURKIYE',
+    'BEASISWA_TURKIYE_VISA',
+    'DATA_SANTRI',
+    'DATA_CABANG',
+    'DATA_WILAYAH',
+  ]);
+  if (turkiyeScope) {
+    console.log('⚙️ Mengonfigurasi hak akses untuk Scope TURKIYE...');
+    for (const mod of allDbModules) {
+      const isAllowed = turkiyeAllowedCodes.has(mod.code);
+      const isTurkiyeMod = mod.code === 'BEASISWA_TURKIYE' || mod.code === 'BEASISWA_TURKIYE_VISA';
+      await prisma.programScopePermission.upsert({
+        where: { scopeId_moduleId: { scopeId: turkiyeScope.id, moduleId: mod.id } },
+        update: {
+          canCreate: isTurkiyeMod,
+          canRead: isAllowed,
+          canUpdate: isTurkiyeMod,
+          canDelete: isTurkiyeMod,
+          canExport: isAllowed,
+          canManageFiles: isTurkiyeMod,
+        },
+        create: {
+          scopeId: turkiyeScope.id,
+          moduleId: mod.id,
+          canCreate: isTurkiyeMod,
+          canRead: isAllowed,
+          canUpdate: isTurkiyeMod,
+          canDelete: isTurkiyeMod,
+          canExport: isAllowed,
+          canManageFiles: isTurkiyeMod,
+        },
+      });
+    }
+    console.log('  ✓ Scope TURKIYE selesai dikonfigurasi.');
   }
 
   console.log('🎉 Selesai! Seluruh modul sistem dan hak akses default program scope telah siap.');

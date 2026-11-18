@@ -18,6 +18,7 @@ model Wilayah {
   pemesananBukuWilayah PemesananBukuWilayah[]
   userAssignments      UserAssignment[]
   yayasanList          Yayasan[]
+  pesertaTurkiye       PesertaTurkiye[]
 
   @@map("wilayah")
   @@schema("core")
@@ -91,6 +92,7 @@ model Cabang {
   bankSoalAssignments      BankSoalAssignment[]
   ljkResults                LjkResult[]
   pemesananBuku             PemesananBukuCabang[]
+  pesertaTurkiye            PesertaTurkiye[]
 
   @@map("cabang")
   @@schema("core")

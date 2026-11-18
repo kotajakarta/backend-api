@@ -53,6 +53,8 @@ model QuestionBank {
   totalTryoutQuestions Int?        @default(0) @map("total_tryout_questions")
   isReleasedToCabang Boolean       @default(false) @map("is_released_to_cabang")
   releasedAt   DateTime?           @map("released_at")
+  isTryoutReleasedToCabang Boolean @default(false) @map("is_tryout_released_to_cabang")
+  tryoutReleasedAt DateTime?       @map("tryout_released_at")
 
   assignment   BankSoalAssignment?
   questions    QuestionItem[]
