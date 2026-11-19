@@ -25,7 +25,11 @@ import {
 } from './beasiswa-turkiye.storage.js';
 import type {
   CreateAngkatanDto,
+  CreateBolgeDto,
+  CreateMintikaDto,
+  CreateYurtDto,
   UpdateAngkatanDto,
+  UpdateNamaPenempatanDto,
   UpdateVisaTiketTurkiyeDto,
   UpsertPesertaTurkiyeDto,
   VerifikasiBerkasTurkiyeDto,
@@ -237,7 +241,10 @@ export class BeasiswaTurkiyeService {
     }
     if (!cabangId) throw new BadRequestException('Cabang peserta wajib diisi.');
 
-    const cabang = await this.prisma.cabang.findUnique({ where: { id: cabangId } });
+    const cabang = await this.prisma.cabang.findUnique({
+      where: { id: cabangId },
+      include: { wilayah: { select: { name: true } } },
+    });
     if (!cabang || !cabang.wilayahId) {
       throw new BadRequestException('Cabang atau wilayah cabang tidak valid.');
     }
@@ -264,7 +271,7 @@ export class BeasiswaTurkiyeService {
         siraNo: dto.siraNo ?? null,
         jenisKelamin: dto.jenisKelamin,
         negaraAsal: dto.negaraAsal ?? 'Indonesia',
-        mintikaAsal: dto.mintikaAsal ?? null,
+        mintikaAsal: dto.mintikaAsal || cabang.wilayah?.name || null,
         yurtAsal: dto.yurtAsal ?? cabang.name,
         namaGuruPembimbing: dto.namaGuruPembimbing ?? null,
         noHpGuruPembimbing: dto.noHpGuruPembimbing ?? null,
@@ -396,13 +403,43 @@ export class BeasiswaTurkiyeService {
     if (!existing) throw new NotFoundException('Peserta tidak ditemukan.');
     assertAksesPeserta(user, existing);
 
+    const isAdmin = user.scope === 'GLOBAL';
+    const touchesAdminVisaOnly =
+      (dto.basvuruDurumu !== undefined && dto.basvuruDurumu !== (existing.basvuruDurumu ?? '')) ||
+      (dto.noReferansVisa !== undefined && dto.noReferansVisa !== (existing.noReferansVisa ?? '')) ||
+      (dto.noPermohonanVisaVps !== undefined && dto.noPermohonanVisaVps !== (existing.noPermohonanVisaVps ?? '')) ||
+      (dto.mulakatSaati !== undefined && dto.mulakatSaati !== (existing.mulakatSaati ?? '')) ||
+      (dto.mulakatDurumu !== undefined && dto.mulakatDurumu !== existing.mulakatDurumu) ||
+      (dto.statusVisa !== undefined && dto.statusVisa !== existing.statusVisa) ||
+      (dto.vizeAlinmaDurumu !== undefined && dto.vizeAlinmaDurumu !== (existing.vizeAlinmaDurumu ?? '')) ||
+      (dto.nomorVisa !== undefined && dto.nomorVisa !== (existing.nomorVisa ?? '')) ||
+      (dto.teslimAlan !== undefined && dto.teslimAlan !== (existing.teslimAlan ?? ''));
+
+    if (!isAdmin && touchesAdminVisaOnly) {
+      throw new ForbiddenException('Pendaftaran/Wawancara Visa dan Hasil/Pengambilan Paspor hanya dapat diubah oleh Admin Pusat.');
+    }
+
     const updated = await this.prisma.pesertaTurkiye.update({
       where: { id },
       data: {
+        ...(dto.basvuruDurumu !== undefined ? { basvuruDurumu: dto.basvuruDurumu } : {}),
+        ...(dto.noReferansVisa !== undefined ? { noReferansVisa: dto.noReferansVisa } : {}),
+        ...(dto.noPermohonanVisaVps !== undefined ? { noPermohonanVisaVps: dto.noPermohonanVisaVps } : {}),
+        ...(dto.mulakatTarihi !== undefined ? { mulakatTarihi: toDateOrNull(dto.mulakatTarihi) } : {}),
+        ...(dto.mulakatSaati !== undefined ? { mulakatSaati: dto.mulakatSaati } : {}),
+        ...(dto.mulakatDurumu !== undefined ? { mulakatDurumu: dto.mulakatDurumu } : {}),
         ...(dto.statusVisa !== undefined ? { statusVisa: dto.statusVisa } : {}),
+        ...(dto.vizeAlinmaDurumu !== undefined ? { vizeAlinmaDurumu: dto.vizeAlinmaDurumu } : {}),
         ...(dto.nomorVisa !== undefined ? { nomorVisa: dto.nomorVisa } : {}),
         ...(dto.masaBerlakuVisa !== undefined ? { masaBerlakuVisa: toDateOrNull(dto.masaBerlakuVisa) } : {}),
+        ...(dto.pasaportTeslimTarihi !== undefined ? { pasaportTeslimTarihi: toDateOrNull(dto.pasaportTeslimTarihi) } : {}),
+        ...(dto.teslimAlan !== undefined ? { teslimAlan: dto.teslimAlan } : {}),
         ...(dto.catatanVisa !== undefined ? { catatanVisa: dto.catatanVisa } : {}),
+        ...(dto.dernekAdi !== undefined ? { dernekAdi: dto.dernekAdi } : {}),
+        ...(dto.dernekAdres !== undefined ? { dernekAdres: dto.dernekAdres } : {}),
+        ...(dto.dernekTelp !== undefined ? { dernekTelp: dto.dernekTelp } : {}),
+        ...(dto.dernekEmail !== undefined ? { dernekEmail: dto.dernekEmail } : {}),
+        ...(dto.arrivalDate !== undefined ? { arrivalDate: toDateOrNull(dto.arrivalDate) } : {}),
         ...(dto.statusTiket !== undefined ? { statusTiket: dto.statusTiket } : {}),
         ...(dto.maskapai !== undefined ? { maskapai: dto.maskapai } : {}),
         ...(dto.kodePenerbangan !== undefined ? { kodePenerbangan: dto.kodePenerbangan } : {}),
@@ -456,6 +493,9 @@ export class BeasiswaTurkiyeService {
       throw new BadRequestException(`Jenis berkas tidak dikenal: ${jenisBerkas}`);
     }
     if (KODE_BERKAS_KHUSUS_VISA.has(jenisBerkas)) {
+      if (jenisBerkas === 'SCAN_VISA' && user.scope !== 'GLOBAL') {
+        throw new ForbiddenException('Akses ditolak: Scan Visa hanya dapat diunggah oleh Admin Pusat.');
+      }
       const visaPerm = user.permissions?.BEASISWA_TURKIYE_VISA;
       if (user.permissions !== undefined && !visaPerm?.canManageFiles && !visaPerm?.canUpdate) {
         throw new ForbiddenException('Akses ditolak: Berkas ini hanya dapat diunggah oleh pengelola Visa (TURKIYE).');
@@ -539,5 +579,69 @@ export class BeasiswaTurkiyeService {
         verifiedAt: new Date(),
       },
     });
+  }
+
+  // ===== Master Penempatan Turki (Bölge -> Mıntıka -> Yurt/Cabang) =====
+  async listPenempatan() {
+    return this.prisma.bolgeTurkiye.findMany({
+      orderBy: { nama: 'asc' },
+      include: {
+        mintika: {
+          orderBy: { nama: 'asc' },
+          include: {
+            yurt: { orderBy: { nama: 'asc' } },
+          },
+        },
+      },
+    });
+  }
+
+  async createBolge(dto: CreateBolgeDto) {
+    const nama = dto.nama.trim();
+    const dup = await this.prisma.bolgeTurkiye.findUnique({ where: { nama } });
+    if (dup) throw new ConflictException(`Bölge "${nama}" sudah ada.`);
+    return this.prisma.bolgeTurkiye.create({ data: { nama } });
+  }
+
+  async updateBolge(id: string, dto: UpdateNamaPenempatanDto) {
+    return this.prisma.bolgeTurkiye.update({ where: { id }, data: { nama: dto.nama.trim() } });
+  }
+
+  async deleteBolge(id: string) {
+    return this.prisma.bolgeTurkiye.delete({ where: { id } });
+  }
+
+  async createMintika(dto: CreateMintikaDto) {
+    const nama = dto.nama.trim();
+    const dup = await this.prisma.mintikaTurkiye.findUnique({
+      where: { bolgeId_nama: { bolgeId: dto.bolgeId, nama } },
+    });
+    if (dup) throw new ConflictException(`Mıntıka "${nama}" sudah ada di Bölge ini.`);
+    return this.prisma.mintikaTurkiye.create({ data: { bolgeId: dto.bolgeId, nama } });
+  }
+
+  async updateMintika(id: string, dto: UpdateNamaPenempatanDto) {
+    return this.prisma.mintikaTurkiye.update({ where: { id }, data: { nama: dto.nama.trim() } });
+  }
+
+  async deleteMintika(id: string) {
+    return this.prisma.mintikaTurkiye.delete({ where: { id } });
+  }
+
+  async createYurt(dto: CreateYurtDto) {
+    const nama = dto.nama.trim();
+    const dup = await this.prisma.yurtTurkiye.findUnique({
+      where: { mintikaId_nama: { mintikaId: dto.mintikaId, nama } },
+    });
+    if (dup) throw new ConflictException(`Cabang/Yurt "${nama}" sudah ada di Mıntıka ini.`);
+    return this.prisma.yurtTurkiye.create({ data: { mintikaId: dto.mintikaId, nama } });
+  }
+
+  async updateYurt(id: string, dto: UpdateNamaPenempatanDto) {
+    return this.prisma.yurtTurkiye.update({ where: { id }, data: { nama: dto.nama.trim() } });
+  }
+
+  async deleteYurt(id: string) {
+    return this.prisma.yurtTurkiye.delete({ where: { id } });
   }
 }

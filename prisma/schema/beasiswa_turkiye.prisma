@@ -49,13 +49,29 @@ model PesertaTurkiye {
   validasiRikBolge Boolean @default(false) @map("validasi_rik_bolge")
 
   // 5. Pengurusan Visa (Vize Temini - dikontrol BEASISWA_TURKIYE_VISA)
-  statusVisa      String    @default("BELUM") @map("status_visa")
-  nomorVisa       String?   @map("nomor_visa")
-  masaBerlakuVisa DateTime? @map("masa_berlaku_visa")
-  catatanVisa     String?   @map("catatan_visa")
+  basvuruDurumu       String?   @map("basvuru_durumu") // 'Yapildi' | 'Yapilmadi'
+  noReferansVisa      String?   @map("no_referans_visa")
+  noPermohonanVisaVps String?   @map("no_permohonan_visa_vps")
+  mulakatTarihi       DateTime? @map("mulakat_tarihi")
+  mulakatSaati        String?   @map("mulakat_saati")
+  mulakatDurumu       Boolean   @default(false) @map("mulakat_durumu")
+  statusVisa          String    @default("BELUM") @map("status_visa") // BELUM | PROSES | DITERIMA | DITOLAK
+  vizeAlinmaDurumu    String?   @map("vize_alinma_durumu") // 'Diambil' | 'Belum'
+  nomorVisa           String?   @map("nomor_visa")
+  masaBerlakuVisa     DateTime? @map("masa_berlaku_visa")
+  pasaportTeslimTarihi DateTime? @map("pasaport_teslim_tarihi")
+  teslimAlan          String?   @map("teslim_alan")
+  catatanVisa         String?   @map("catatan_visa")
 
-  // 6. Info Tiket (Bilet Bilgileri - dikontrol BEASISWA_TURKIYE_VISA)
-  statusTiket        String?   @map("status_tiket")
+  // Data Sponsor Visa (Dernek)
+  dernekAdi   String? @map("dernek_adi")
+  dernekAdres String? @map("dernek_adres")
+  dernekTelp  String? @map("dernek_telp")
+  dernekEmail String? @map("dernek_email")
+
+  // 6. Info Tiket & Kedatangan (Bilet Bilgileri - dikontrol BEASISWA_TURKIYE_VISA)
+  arrivalDate         DateTime? @map("arrival_date")
+  statusTiket         String?   @map("status_tiket")
   maskapai           String?
   kodePenerbangan    String?   @map("kode_penerbangan")
   bandaraBerangkat   String?   @map("bandara_berangkat")
@@ -150,5 +166,43 @@ model BerkasTurkiye {
 
   @@unique([pesertaId, jenisBerkas])
   @@map("berkas_turkiye")
+  @@schema("pesantren")
+}
+
+model BolgeTurkiye {
+  id        String           @id @default(uuid())
+  nama      String           @unique
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+  mintika   MintikaTurkiye[]
+
+  @@map("bolge_turkiye")
+  @@schema("pesantren")
+}
+
+model MintikaTurkiye {
+  id        String        @id @default(uuid())
+  bolgeId   String        @map("bolge_id")
+  nama      String
+  createdAt DateTime      @default(now()) @map("created_at")
+  updatedAt DateTime      @updatedAt @map("updated_at")
+  bolge     BolgeTurkiye  @relation(fields: [bolgeId], references: [id], onDelete: Cascade)
+  yurt      YurtTurkiye[]
+
+  @@unique([bolgeId, nama])
+  @@map("mintika_turkiye")
+  @@schema("pesantren")
+}
+
+model YurtTurkiye {
+  id        String         @id @default(uuid())
+  mintikaId String         @map("mintika_id")
+  nama      String
+  createdAt DateTime       @default(now()) @map("created_at")
+  updatedAt DateTime       @updatedAt @map("updated_at")
+  mintika   MintikaTurkiye @relation(fields: [mintikaId], references: [id], onDelete: Cascade)
+
+  @@unique([mintikaId, nama])
+  @@map("yurt_turkiye")
   @@schema("pesantren")
 }

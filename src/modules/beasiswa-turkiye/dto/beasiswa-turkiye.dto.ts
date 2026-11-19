@@ -128,12 +128,28 @@ export class UpsertPesertaTurkiyeDto {
 
 export class UpdateVisaTiketTurkiyeDto {
   // 5. Pengurusan Visa
+  @IsOptional() @IsString() basvuruDurumu?: string | null;
+  @IsOptional() @IsString() noReferansVisa?: string | null;
+  @IsOptional() @IsString() noPermohonanVisaVps?: string | null;
+  @IsOptional() @IsString() mulakatTarihi?: string | null;
+  @IsOptional() @IsString() mulakatSaati?: string | null;
+  @IsOptional() @IsBoolean() mulakatDurumu?: boolean;
   @IsOptional() @IsString() statusVisa?: string;
+  @IsOptional() @IsString() vizeAlinmaDurumu?: string | null;
   @IsOptional() @IsString() nomorVisa?: string | null;
   @IsOptional() @IsString() masaBerlakuVisa?: string | null;
+  @IsOptional() @IsString() pasaportTeslimTarihi?: string | null;
+  @IsOptional() @IsString() teslimAlan?: string | null;
   @IsOptional() @IsString() catatanVisa?: string | null;
 
-  // 6. Tiket
+  // Data Sponsor Visa (Dernek)
+  @IsOptional() @IsString() dernekAdi?: string | null;
+  @IsOptional() @IsString() dernekAdres?: string | null;
+  @IsOptional() @IsString() dernekTelp?: string | null;
+  @IsOptional() @IsString() dernekEmail?: string | null;
+
+  // 6. Tiket & Kedatangan
+  @IsOptional() @IsString() arrivalDate?: string | null;
   @IsOptional() @IsString() statusTiket?: string | null;
   @IsOptional() @IsString() maskapai?: string | null;
   @IsOptional() @IsString() kodePenerbangan?: string | null;
@@ -167,4 +183,30 @@ export class VerifikasiBerkasTurkiyeDto {
   @IsOptional()
   @IsString()
   catatanRevisi?: string | null;
+}
+
+export class CreateBolgeDto {
+  @IsString()
+  nama!: string;
+}
+
+export class CreateMintikaDto {
+  @IsString()
+  bolgeId!: string;
+
+  @IsString()
+  nama!: string;
+}
+
+export class CreateYurtDto {
+  @IsString()
+  mintikaId!: string;
+
+  @IsString()
+  nama!: string;
+}
+
+export class UpdateNamaPenempatanDto {
+  @IsString()
+  nama!: string;
 }

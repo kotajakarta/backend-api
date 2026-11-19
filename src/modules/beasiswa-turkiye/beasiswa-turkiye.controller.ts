@@ -23,7 +23,11 @@ import { BeasiswaTurkiyeService } from './beasiswa-turkiye.service.js';
 import { MAX_BERKAS_TURKIYE_BYTES } from './beasiswa-turkiye.storage.js';
 import {
   CreateAngkatanDto,
+  CreateBolgeDto,
+  CreateMintikaDto,
+  CreateYurtDto,
   UpdateAngkatanDto,
+  UpdateNamaPenempatanDto,
   UpdateVisaTiketTurkiyeDto,
   UpsertPesertaTurkiyeDto,
   VerifikasiBerkasTurkiyeDto,
@@ -163,5 +167,66 @@ export class BeasiswaTurkiyeController {
     @Body() dto: VerifikasiBerkasTurkiyeDto,
   ) {
     return this.service.verifikasiBerkas(req.user, id, jenisBerkas, dto);
+  }
+
+  // ===== Setting Master Penempatan Turki =====
+  @Get('penempatan')
+  @RequirePermission('BEASISWA_TURKIYE', 'read')
+  listPenempatan() {
+    return this.service.listPenempatan();
+  }
+
+  @Post('penempatan/bolge')
+  @RequirePermission('BEASISWA_TURKIYE_VISA', 'update')
+  createBolge(@Body() dto: CreateBolgeDto) {
+    return this.service.createBolge(dto);
+  }
+
+  @Put('penempatan/bolge/:id')
+  @RequirePermission('BEASISWA_TURKIYE_VISA', 'update')
+  updateBolge(@Param('id') id: string, @Body() dto: UpdateNamaPenempatanDto) {
+    return this.service.updateBolge(id, dto);
+  }
+
+  @Delete('penempatan/bolge/:id')
+  @RequirePermission('BEASISWA_TURKIYE_VISA', 'update')
+  deleteBolge(@Param('id') id: string) {
+    return this.service.deleteBolge(id);
+  }
+
+  @Post('penempatan/mintika')
+  @RequirePermission('BEASISWA_TURKIYE_VISA', 'update')
+  createMintika(@Body() dto: CreateMintikaDto) {
+    return this.service.createMintika(dto);
+  }
+
+  @Put('penempatan/mintika/:id')
+  @RequirePermission('BEASISWA_TURKIYE_VISA', 'update')
+  updateMintika(@Param('id') id: string, @Body() dto: UpdateNamaPenempatanDto) {
+    return this.service.updateMintika(id, dto);
+  }
+
+  @Delete('penempatan/mintika/:id')
+  @RequirePermission('BEASISWA_TURKIYE_VISA', 'update')
+  deleteMintika(@Param('id') id: string) {
+    return this.service.deleteMintika(id);
+  }
+
+  @Post('penempatan/yurt')
+  @RequirePermission('BEASISWA_TURKIYE_VISA', 'update')
+  createYurt(@Body() dto: CreateYurtDto) {
+    return this.service.createYurt(dto);
+  }
+
+  @Put('penempatan/yurt/:id')
+  @RequirePermission('BEASISWA_TURKIYE_VISA', 'update')
+  updateYurt(@Param('id') id: string, @Body() dto: UpdateNamaPenempatanDto) {
+    return this.service.updateYurt(id, dto);
+  }
+
+  @Delete('penempatan/yurt/:id')
+  @RequirePermission('BEASISWA_TURKIYE_VISA', 'update')
+  deleteYurt(@Param('id') id: string) {
+    return this.service.deleteYurt(id);
   }
 }
