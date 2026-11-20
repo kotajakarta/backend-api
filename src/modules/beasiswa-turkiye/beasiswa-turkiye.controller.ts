@@ -27,6 +27,7 @@ import {
   CreateMintikaDto,
   CreateYurtDto,
   UpdateAngkatanDto,
+  UpdateKomparasiPasporDto,
   UpdateNamaPenempatanDto,
   UpdateVisaTiketTurkiyeDto,
   UpsertPesertaTurkiyeDto,
@@ -89,6 +90,12 @@ export class BeasiswaTurkiyeController {
     return this.service.listPeserta(req.user, { angkatanId, statusAlur, jenisKelamin, bolgeTujuan, search });
   }
 
+  @Get('log-aktivitas')
+  @RequirePermission('BEASISWA_TURKIYE', 'read')
+  listLogAktivitas(@Request() req: { user: any }, @Query('angkatanId') angkatanId?: string) {
+    return this.service.listLogAktivitas(req.user, angkatanId);
+  }
+
   @Get('peserta/:id')
   @RequirePermission('BEASISWA_TURKIYE', 'read')
   getPeserta(@Request() req: { user: any }, @Param('id') id: string) {
@@ -109,6 +116,22 @@ export class BeasiswaTurkiyeController {
     @Body() dto: Partial<UpsertPesertaTurkiyeDto>,
   ) {
     return this.service.updatePeserta(req.user, id, dto);
+  }
+
+  @Get('peserta/:id/log-paspor')
+  @RequirePermission('BEASISWA_TURKIYE', 'read')
+  listLogPaspor(@Request() req: { user: any }, @Param('id') id: string) {
+    return this.service.listLogPaspor(req.user, id);
+  }
+
+  @Put('peserta/:id/komparasi-paspor')
+  @RequirePermission('BEASISWA_TURKIYE', 'update')
+  updateKomparasiPaspor(
+    @Request() req: { user: any },
+    @Param('id') id: string,
+    @Body() dto: UpdateKomparasiPasporDto,
+  ) {
+    return this.service.updateKomparasiPaspor(req.user, id, dto);
   }
 
   @Put('peserta/:id/visa-tiket')

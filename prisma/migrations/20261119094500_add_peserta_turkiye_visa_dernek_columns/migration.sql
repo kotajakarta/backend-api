@@ -1,0 +1,15 @@
+ALTER TABLE "pesantren"."peserta_turkiye"
+  ADD COLUMN IF NOT EXISTS "basvuru_durumu" TEXT,
+  ADD COLUMN IF NOT EXISTS "no_referans_visa" TEXT,
+  ADD COLUMN IF NOT EXISTS "no_permohonan_visa_vps" TEXT,
+  ADD COLUMN IF NOT EXISTS "mulakat_tarihi" TIMESTAMP(3),
+  ADD COLUMN IF NOT EXISTS "mulakat_saati" TEXT,
+  ADD COLUMN IF NOT EXISTS "mulakat_durumu" BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS "vize_alinma_durumu" TEXT,
+  ADD COLUMN IF NOT EXISTS "pasaport_teslim_tarihi" TIMESTAMP(3),
+  ADD COLUMN IF NOT EXISTS "teslim_alan" TEXT,
+  ADD COLUMN IF NOT EXISTS "dernek_adi" TEXT,
+  ADD COLUMN IF NOT EXISTS "dernek_adres" TEXT,
+  ADD COLUMN IF NOT EXISTS "dernek_telp" TEXT,
+  ADD COLUMN IF NOT EXISTS "dernek_email" TEXT,
+  ADD COLUMN IF NOT EXISTS "arrival_date" TIMESTAMP(3);

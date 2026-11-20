@@ -210,3 +210,12 @@ export class UpdateNamaPenempatanDto {
   @IsString()
   nama!: string;
 }
+
+export class UpdateKomparasiPasporDto {
+  @IsIn(['COCOK', 'REVISI'])
+  statusKomparasiPaspor!: 'COCOK' | 'REVISI';
+
+  @IsOptional()
+  @IsString()
+  catatanKomparasiPaspor?: string | null;
+}

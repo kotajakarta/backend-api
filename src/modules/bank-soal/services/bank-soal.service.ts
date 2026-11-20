@@ -14,6 +14,7 @@ import { UpdateProjectDto } from '../dto/update-project.dto.js';
 import { UpdateAssignmentDto, ReviewAssignmentDto } from '../dto/update-assignment.dto.js';
 import { DelegateAssignmentDto } from '../dto/delegate-assignment.dto.js';
 import { BatchCreateQuestionsDto } from '../dto/batch-create-questions.dto.js';
+import { BulkDurationDto } from '../dto/bulk-duration.dto.js';
 import { QuestionType, AssignmentStatus, ProjectStatus, Prisma } from '@prisma/client';
 import { STATUS_BOLEH_DITAUTKAN, bolehKelolaTugas, cocokMapelTingkat } from './bank-soal-tautan.js';
 
@@ -432,7 +433,7 @@ export class BankSoalService {
     if (!bank) throw new NotFoundException('Bank Soal tidak ditemukan.');
     this.checkWriteAccess(bank, user);
 
-    return this.prisma.questionBank.update({
+    const updated = await this.prisma.questionBank.update({
       where: { id },
       data: {
         title: dto.title,
@@ -451,6 +452,217 @@ export class BankSoalService {
         cabang: { select: { id: true, name: true } },
       },
     });
+
+    if (dto.timeLimit !== undefined && bank.assignment) {
+      await this.prisma.bankSoalAssignment.update({
+        where: { id: bank.assignment.id },
+        data: { timeLimit: dto.timeLimit },
+      });
+    }
+
+    return updated;
+  }
+
+  async bulkUpdateDuration(dto: BulkDurationDto, user: any) {
+    const where: any = {};
+    if (dto.bankIds && dto.bankIds.length > 0) {
+      where.id = { in: dto.bankIds };
+    }
+    if (dto.academicYear) {
+      where.academicYear = dto.academicYear;
+    }
+
+    if (user?.scope === 'GLOBAL') {
+      // Admin Pusat boleh mengubah semua naskah sesuai filter
+    } else if (user?.scope === 'CABANG') {
+      if (!user.cabangId) throw new ForbiddenException('Cabang akun tidak ditemukan.');
+      where.cabangId = user.cabangId;
+    } else {
+      where.teacherId = user.id;
+    }
+
+    const targets = await this.prisma.questionBank.findMany({
+      where,
+      select: { id: true },
+    });
+    const ids = targets.map((t) => t.id);
+    if (ids.length === 0) {
+      return { updatedCount: 0, timeLimit: dto.timeLimit };
+    }
+
+    await this.prisma.$transaction([
+      this.prisma.questionBank.updateMany({
+        where: { id: { in: ids } },
+        data: { timeLimit: dto.timeLimit },
+      }),
+      this.prisma.bankSoalAssignment.updateMany({
+        where: { questionBankId: { in: ids } },
+        data: { timeLimit: dto.timeLimit },
+      }),
+    ]);
+
+    return { updatedCount: ids.length, timeLimit: dto.timeLimit };
+  }
+
+  async getHealthCheck(user: any) {
+    const where: any = {};
+    if (user?.scope === 'GLOBAL') {
+      // semua bank
+    } else if (user?.scope === 'CABANG') {
+      if (!user.cabangId) throw new ForbiddenException('Cabang akun tidak ditemukan.');
+      where.cabangId = user.cabangId;
+    } else {
+      where.teacherId = user.id;
+    }
+
+    const banks = await this.prisma.questionBank.findMany({
+      where,
+      select: {
+        id: true,
+        title: true,
+        subject: true,
+        gradeLevel: true,
+        academicYear: true,
+        semester: true,
+        questions: {
+          select: {
+            id: true,
+            type: true,
+            answerKey: true,
+            options: { select: { label: true, isCorrect: true } },
+          },
+        },
+      },
+      orderBy: [{ subject: 'asc' }, { gradeLevel: 'asc' }],
+    });
+
+    let healthyCount = 0;
+    let totalMissingKey = 0;
+    let totalIncompleteOptions = 0;
+
+    const results = banks.map((b) => {
+      const mcqs = b.questions.filter(
+        (q) => q.type === QuestionType.MCQ_4 || q.type === QuestionType.MCQ_5,
+      );
+      let missingKeyCount = 0;
+      let incompleteOptionsCount = 0;
+      const keyDist: Record<string, number> = { A: 0, B: 0, C: 0, D: 0 };
+
+      for (const q of mcqs) {
+        if (q.options.length < 4) incompleteOptionsCount++;
+        const correctOpt = q.options.find((o) => o.isCorrect);
+        const key = (correctOpt?.label || q.answerKey || '').trim().toUpperCase();
+        if (!key) {
+          missingKeyCount++;
+        } else if (key in keyDist) {
+          keyDist[key]++;
+        }
+      }
+
+      const isHealthy = mcqs.length > 0 && missingKeyCount === 0 && incompleteOptionsCount === 0;
+      if (isHealthy) healthyCount++;
+      totalMissingKey += missingKeyCount;
+      totalIncompleteOptions += incompleteOptionsCount;
+
+      return {
+        id: b.id,
+        title: b.title,
+        subject: b.subject,
+        gradeLevel: b.gradeLevel,
+        academicYear: b.academicYear,
+        semester: b.semester,
+        mcqCount: mcqs.length,
+        missingKeyCount,
+        incompleteOptionsCount,
+        keyDist,
+        isHealthy,
+      };
+    });
+
+    return {
+      summary: {
+        totalBanks: results.length,
+        healthyCount,
+        issueCount: results.length - healthyCount,
+        totalMissingKey,
+        totalIncompleteOptions,
+      },
+      banks: results,
+    };
+  }
+
+  async cloneAcademicYear(sourceYear: string, targetYear: string, targetSemester: string | undefined, user: any) {
+    if (user?.scope !== 'GLOBAL') {
+      throw new ForbiddenException('Hanya Admin Pusat yang dapat menyalin koleksi bank soal antar Tahun Ajaran.');
+    }
+    const src = (sourceYear || '').trim();
+    const tgt = (targetYear || '').trim();
+    if (!src || !tgt) {
+      throw new BadRequestException('Tahun ajaran sumber dan tujuan wajib diisi.');
+    }
+    if (src === tgt) {
+      throw new BadRequestException('Tahun ajaran tujuan harus berbeda dengan tahun ajaran sumber.');
+    }
+
+    const sources = await this.prisma.questionBank.findMany({
+      where: { academicYear: src },
+      include: {
+        questions: {
+          orderBy: { orderIndex: 'asc' },
+          include: { options: true },
+        },
+      },
+    });
+
+    if (sources.length === 0) {
+      throw new NotFoundException(`Tidak ditemukan bank soal pada TA ${src}.`);
+    }
+
+    let clonedCount = 0;
+    for (const s of sources) {
+      await this.prisma.questionBank.create({
+        data: {
+          title: s.title,
+          subject: s.subject,
+          gradeLevel: s.gradeLevel,
+          timeLimit: s.timeLimit,
+          institution: s.institution,
+          academicYear: tgt,
+          semester: targetSemester || s.semester,
+          instructions: s.instructions,
+          teacherId: user.id,
+          cabangId: s.cabangId,
+          isShared: s.isShared,
+          isOfficial: false,
+          totalExamQuestions: 0,
+          totalTryoutQuestions: 0,
+          isReleasedToCabang: false,
+          isTryoutReleasedToCabang: false,
+          questions: {
+            create: s.questions.map((q) => ({
+              type: q.type,
+              contentHtml: q.contentHtml,
+              answerKey: q.answerKey,
+              weight: q.weight,
+              orderIndex: q.orderIndex,
+              isExam: false,
+              isTryout: false,
+              options: {
+                create: q.options.map((o) => ({
+                  label: o.label,
+                  contentHtml: o.contentHtml,
+                  isCorrect: o.isCorrect,
+                  orderIndex: o.orderIndex,
+                })),
+              },
+            })),
+          },
+        },
+      });
+      clonedCount++;
+    }
+
+    return { clonedCount, sourceYear: src, targetYear: tgt };
   }
 
   async deleteQuestionBank(id: string, user: any) {
@@ -1615,7 +1827,7 @@ export class BankSoalService {
       }
     }
 
-    return this.prisma.bankSoalAssignment.update({
+    const updatedAssignment = await this.prisma.bankSoalAssignment.update({
       where: { id },
       data: updateData,
       include: {
@@ -1626,6 +1838,15 @@ export class BankSoalService {
         questionBank: { select: { id: true, title: true } },
       },
     });
+
+    if (updateData.timeLimit !== undefined && assignment.questionBankId) {
+      await this.prisma.questionBank.update({
+        where: { id: assignment.questionBankId },
+        data: { timeLimit: updateData.timeLimit },
+      });
+    }
+
+    return updatedAssignment;
   }
 
   async deleteAssignment(id: string, user: any) {

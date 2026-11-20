@@ -12,6 +12,7 @@ import {
   Table,
   TableRow,
   TableCell,
+  TableLayoutType,
   WidthType,
   BorderStyle,
   AlignmentType,
@@ -529,39 +530,53 @@ export class DocxExportService {
     // SECTION 1 (1 Kolom): KOP, Tabel Identitas, Petunjuk Umum
     // ─────────────────────────────────────────────────────────────
     const section1Children: (Paragraph | Table)[] = [];
+    // Lebar konten A4 (11906 twips) dikurangi margin kiri/kanan (1000 + 1000) = 9906 twips
+    const contentWidthTwips = 9906;
+    const noCellBorders = {
+      top: { style: BorderStyle.NONE, size: 0, color: 'auto' },
+      bottom: { style: BorderStyle.NONE, size: 0, color: 'auto' },
+      left: { style: BorderStyle.NONE, size: 0, color: 'auto' },
+      right: { style: BorderStyle.NONE, size: 0, color: 'auto' },
+    };
+    const noTableBorders = {
+      ...noCellBorders,
+      insideHorizontal: { style: BorderStyle.NONE, size: 0, color: 'auto' },
+      insideVertical: { style: BorderStyle.NONE, size: 0, color: 'auto' },
+    };
 
-    // 1. Kop Tabel (Logo di kiri, Teks Kop di tengah/kanan)
+    // 1. Kop Tabel 3 Kolom Simetris (Logo kiri, Teks Kop tepat di tengah halaman, Spacer kanan)
     const kopTable = new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      borders: {
-        top: { style: BorderStyle.NONE },
-        bottom: { style: BorderStyle.SINGLE, size: 24, color: '000000' },
-        left: { style: BorderStyle.NONE },
-        right: { style: BorderStyle.NONE },
-        insideHorizontal: { style: BorderStyle.NONE },
-        insideVertical: { style: BorderStyle.NONE },
-      },
+      layout: TableLayoutType.FIXED,
+      width: { size: contentWidthTwips, type: WidthType.DXA },
+      columnWidths: [1400, 7106, 1400],
+      borders: noTableBorders,
       rows: [
         new TableRow({
           children: [
             new TableCell({
-              width: { size: 18, type: WidthType.PERCENTAGE },
+              width: { size: 1400, type: WidthType.DXA },
+              borders: noCellBorders,
               verticalAlign: VerticalAlign.CENTER,
+              margins: { top: 0, bottom: 0, left: 0, right: 80 },
               children: [
                 logoRun
                   ? new Paragraph({
                       alignment: AlignmentType.CENTER,
+                      spacing: { before: 0, after: 0 },
                       children: [logoRun],
                     })
-                  : new Paragraph({ children: [] }),
+                  : new Paragraph({ spacing: { before: 0, after: 0 }, children: [] }),
               ],
             }),
             new TableCell({
-              width: { size: 82, type: WidthType.PERCENTAGE },
+              width: { size: 7106, type: WidthType.DXA },
+              borders: noCellBorders,
               verticalAlign: VerticalAlign.CENTER,
+              margins: { top: 0, bottom: 0, left: 40, right: 40 },
               children: [
                 new Paragraph({
                   alignment: AlignmentType.CENTER,
+                  spacing: { before: 0, after: 20, line: 260 },
                   children: [
                     new TextRun({
                       text: institutionText,
@@ -573,6 +588,7 @@ export class DocxExportService {
                 }),
                 new Paragraph({
                   alignment: AlignmentType.CENTER,
+                  spacing: { before: 0, after: 20, line: 260 },
                   children: [
                     new TextRun({
                       text: examTitleText,
@@ -584,6 +600,7 @@ export class DocxExportService {
                 }),
                 new Paragraph({
                   alignment: AlignmentType.CENTER,
+                  spacing: { before: 0, after: 0, line: 240 },
                   children: [
                     new TextRun({
                       text: academicYearText,
@@ -592,9 +609,14 @@ export class DocxExportService {
                       font,
                     }),
                   ],
-                  spacing: { after: 60 },
                 }),
               ],
+            }),
+            new TableCell({
+              width: { size: 1400, type: WidthType.DXA },
+              borders: noCellBorders,
+              verticalAlign: VerticalAlign.CENTER,
+              children: [new Paragraph({ spacing: { before: 0, after: 0 }, children: [] })],
             }),
           ],
         }),
@@ -603,83 +625,78 @@ export class DocxExportService {
 
     section1Children.push(kopTable);
 
-    // 2. Tabel Identitas Soal (Mata Pelajaran, Kelas, Waktu, Hari/tanggal)
+    // Garis ganda pemisah Kop (penuh selebar area cetak)
+    section1Children.push(
+      new Paragraph({
+        spacing: { before: 40, after: 60, line: 20 },
+        border: {
+          bottom: { style: BorderStyle.DOUBLE, size: 6, space: 1, color: '000000' },
+        },
+        children: [new TextRun({ text: '', size: 4 })],
+      }),
+    );
+
+    // 2. Tabel Identitas Soal (6 kolom presisi tanpa tab agar titik dua sejajar rapi)
+    const createMetaCell = (
+      text: string,
+      widthTwips: number,
+      bold = false,
+      rightPad = 40,
+    ) =>
+      new TableCell({
+        width: { size: widthTwips, type: WidthType.DXA },
+        borders: noCellBorders,
+        verticalAlign: VerticalAlign.CENTER,
+        margins: { top: 25, bottom: 25, left: 0, right: rightPad },
+        children: [
+          new Paragraph({
+            spacing: { before: 0, after: 0, line: 240 },
+            children: [new TextRun({ text, bold, font, size: 21 })],
+          }),
+        ],
+      });
+
     const metaTable = new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      borders: {
-        top: { style: BorderStyle.NONE },
-        bottom: { style: BorderStyle.SINGLE, size: 24, color: '000000' },
-        left: { style: BorderStyle.NONE },
-        right: { style: BorderStyle.NONE },
-        insideHorizontal: { style: BorderStyle.NONE },
-        insideVertical: { style: BorderStyle.NONE },
-      },
+      layout: TableLayoutType.FIXED,
+      width: { size: contentWidthTwips, type: WidthType.DXA },
+      columnWidths: [1700, 220, 3186, 1400, 220, 3180],
+      borders: noTableBorders,
       rows: [
         new TableRow({
           children: [
-            new TableCell({
-              width: { size: 50, type: WidthType.PERCENTAGE },
-              children: [
-                new Paragraph({
-                  children: [
-                    new TextRun({ text: 'Mata Pelajaran\t: ', bold: false, font, size: 21 }),
-                    new TextRun({ text: bank.subject || '-', bold: false, font, size: 21 }),
-                  ],
-                  spacing: { before: 40, after: 20 },
-                }),
-              ],
-            }),
-            new TableCell({
-              width: { size: 50, type: WidthType.PERCENTAGE },
-              children: [
-                new Paragraph({
-                  children: [
-                    new TextRun({ text: 'Waktu\t\t: ', bold: false, font, size: 21 }),
-                    new TextRun({
-                      text: bank.timeLimit ? `${bank.timeLimit} Menit` : '90 Menit',
-                      bold: false,
-                      font,
-                      size: 21,
-                    }),
-                  ],
-                  spacing: { before: 40, after: 20 },
-                }),
-              ],
-            }),
+            createMetaCell('Mata Pelajaran', 1700),
+            createMetaCell(':', 220),
+            createMetaCell(bank.subject || '-', 3186),
+            createMetaCell('Waktu', 1400),
+            createMetaCell(':', 220),
+            createMetaCell(bank.timeLimit ? `${bank.timeLimit} Menit` : '90 Menit', 3180, false, 0),
           ],
         }),
         new TableRow({
           children: [
-            new TableCell({
-              width: { size: 50, type: WidthType.PERCENTAGE },
-              children: [
-                new Paragraph({
-                  children: [
-                    new TextRun({ text: 'Kelas\t\t: ', bold: false, font, size: 21 }),
-                    new TextRun({ text: bank.gradeLevel || '-', bold: false, font, size: 21 }),
-                  ],
-                  spacing: { before: 20, after: 40 },
-                }),
-              ],
-            }),
-            new TableCell({
-              width: { size: 50, type: WidthType.PERCENTAGE },
-              children: [
-                new Paragraph({
-                  children: [
-                    new TextRun({ text: 'Hari/tanggal\t: ', bold: false, font, size: 21 }),
-                    new TextRun({ text: '............................................', font, size: 21 }),
-                  ],
-                  spacing: { before: 20, after: 40 },
-                }),
-              ],
-            }),
+            createMetaCell('Kelas', 1700),
+            createMetaCell(':', 220),
+            createMetaCell(bank.gradeLevel || '-', 3186),
+            createMetaCell('Hari/tanggal', 1400),
+            createMetaCell(':', 220),
+            createMetaCell('............................................', 3180, false, 0),
           ],
         }),
       ],
     });
 
     section1Children.push(metaTable);
+
+    // Garis bawah identitas soal (penuh selebar area cetak)
+    section1Children.push(
+      new Paragraph({
+        spacing: { before: 40, after: 80, line: 20 },
+        border: {
+          bottom: { style: BorderStyle.SINGLE, size: 12, space: 1, color: '000000' },
+        },
+        children: [new TextRun({ text: '', size: 4 })],
+      }),
+    );
 
     // 3. Petunjuk Umum
     const instructionsText =
@@ -857,6 +874,7 @@ export class DocxExportService {
       {
         properties: {
           page: {
+            size: { width: 11906, height: 16838 }, // A4
             margin: { top: 720, bottom: 720, left: 1000, right: 1000 },
           },
         },
@@ -866,6 +884,7 @@ export class DocxExportService {
         properties: {
           type: SectionType.CONTINUOUS,
           page: {
+            size: { width: 11906, height: 16838 }, // A4
             margin: { top: 720, bottom: 720, left: 1000, right: 1000 },
           },
           column: {

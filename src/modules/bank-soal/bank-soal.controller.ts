@@ -14,11 +14,13 @@ import {
   UseInterceptors,
   UploadedFile,
   ForbiddenException,
+  NotFoundException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { AccessControlGuard } from '../../common/guards/access-control.guard.js';
 import { AllowCookieAuth, RequirePermission } from '../../common/decorators/access-control.decorator.js';
+import { createZipBuffer, type ZipEntry } from '../../common/utils/zip-buffer.js';
 import { BankSoalService } from './services/bank-soal.service.js';
 import { DocxExportService } from './services/docx-export.service.js';
 import { CreateQuestionBankDto } from './dto/create-question-bank.dto.js';
@@ -32,6 +34,7 @@ import { UpdateAssignmentDto, ReviewAssignmentDto } from './dto/update-assignmen
 import { DelegateAssignmentDto } from './dto/delegate-assignment.dto.js';
 import { LinkQuestionBankDto } from './dto/link-question-bank.dto.js';
 import { BatchCreateQuestionsDto } from './dto/batch-create-questions.dto.js';
+import { BulkDurationDto } from './dto/bulk-duration.dto.js';
 import { AssignmentStatus } from '@prisma/client';
 
 @Controller('bank-soal')
@@ -242,6 +245,93 @@ export class BankSoalController {
   ) {
     const packageType = body?.packageType === 'TRYOUT' ? 'TRYOUT' : 'EXAM';
     return this.bankService.bulkReleaseToCabang(packageType, req.user);
+  }
+
+  @Post('bulk-duration')
+  @RequirePermission('BANK_SOAL', 'update')
+  async bulkUpdateDuration(@Req() req: any, @Body() dto: BulkDurationDto) {
+    return this.bankService.bulkUpdateDuration(dto, req.user);
+  }
+
+  @Get('health-check')
+  @RequirePermission('BANK_SOAL', 'read')
+  async getHealthCheck(@Req() req: any) {
+    return this.bankService.getHealthCheck(req.user);
+  }
+
+  @Post('clone-academic-year')
+  @RequirePermission('BANK_SOAL', 'create')
+  async cloneAcademicYear(
+    @Req() req: any,
+    @Body() body: { sourceYear: string; targetYear: string; targetSemester?: string },
+  ) {
+    return this.bankService.cloneAcademicYear(body?.sourceYear, body?.targetYear, body?.targetSemester, req.user);
+  }
+
+  @Get('export-zip')
+  @AllowCookieAuth()
+  @RequirePermission('BANK_SOAL', 'export')
+  async exportAllDocxZip(
+    @Req() req: any,
+    @Query('packageType') packageType: 'ALL' | 'EXAM' | 'TRYOUT' = 'ALL',
+    @Query('subject') subject: string | undefined,
+    @Query('gradeLevel') gradeLevel: string | undefined,
+    @Query('search') search: string | undefined,
+    @Query('includeKey') includeKey: string | undefined,
+    @Res() res: Response,
+  ) {
+    const resolvedPkg: 'ALL' | 'EXAM' | 'TRYOUT' =
+      packageType === 'EXAM' || packageType === 'TRYOUT' ? packageType : 'ALL';
+    const isGlobalAdmin = req.user.scope === 'GLOBAL' || req.user.activeRole?.code === 'SUPERADMIN';
+    const listRes = await this.bankService.getQuestionBanks(req.user, {
+      hasRandomizedPackages: true,
+      packageType: resolvedPkg,
+      subject: subject || undefined,
+      gradeLevel: gradeLevel || undefined,
+      search: search || undefined,
+      limit: 100,
+    });
+
+    const entries: ZipEntry[] = [];
+    const usedNames = new Set<string>();
+    const withKey = includeKey === 'true';
+
+    for (const b of listRes.data || []) {
+      const typesToExport: Array<'TRYOUT' | 'EXAM'> = [];
+      if ((resolvedPkg === 'ALL' || resolvedPkg === 'TRYOUT') && (b.totalTryoutQuestions || 0) > 0) {
+        if (isGlobalAdmin || b.isTryoutReleasedToCabang) typesToExport.push('TRYOUT');
+      }
+      if ((resolvedPkg === 'ALL' || resolvedPkg === 'EXAM') && (b.totalExamQuestions || 0) > 0) {
+        if (isGlobalAdmin || b.isReleasedToCabang) typesToExport.push('EXAM');
+      }
+      if (typesToExport.length === 0) continue;
+
+      const detail = await this.bankService.getQuestionBankDetail(b.id, req.user);
+      for (const pkg of typesToExport) {
+        const buf = await this.docxService.generateDocxBuffer(detail, withKey, pkg);
+        const prefix = pkg === 'EXAM' ? 'Ujian_Asli' : 'Tryout';
+        const cleanSubj = (b.subject || 'Mapel').replace(/[^a-zA-Z0-9_-]/g, '_');
+        const cleanGrade = (b.gradeLevel || 'Kelas').replace(/[^a-zA-Z0-9_-]/g, '_');
+        let filename = `${prefix}/${cleanSubj}_${cleanGrade}${withKey ? '_Kunci' : ''}.docx`;
+        let counter = 2;
+        while (usedNames.has(filename)) {
+          filename = `${prefix}/${cleanSubj}_${cleanGrade}_${counter}${withKey ? '_Kunci' : ''}.docx`;
+          counter++;
+        }
+        usedNames.add(filename);
+        entries.push({ name: filename, data: buf });
+      }
+    }
+
+    if (entries.length === 0) {
+      throw new NotFoundException('Tidak ada naskah siap ekspor yang sesuai dengan filter atau izin akses Anda.');
+    }
+
+    const zipBuf = createZipBuffer(entries);
+    const zipFilename = `Naskah_Bank_Soal_${resolvedPkg}${withKey ? '_Kunci' : ''}.zip`;
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${zipFilename}"`);
+    res.end(zipBuf);
   }
 
   // ================= DYNAMIC PARAMETER ROUTES (:id) =================

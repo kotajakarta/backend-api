@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { ForbiddenException } from '@nestjs/common';
 import {
   assertAksesPeserta,
+  hitungDiffPaspor,
   hitungPersenKelengkapanVisa,
   hitungUsia,
   resolveGenderFilter,
@@ -126,5 +127,61 @@ describe('beasiswa-turkiye-scope', () => {
     assert.equal(hitungUsia(null, new Date('2026-11-18')), null);
     assert.equal(hitungUsia(new Date('2008-11-18'), new Date('2026-11-18')), 18);
     assert.equal(hitungUsia(new Date('2008-11-19'), new Date('2026-11-18')), 17);
+  });
+
+  it('hitungDiffPaspor mengembalikan diff field paspor yang berubah dan mengabaikan nilai sama', () => {
+    const sama = hitungDiffPaspor(
+      {
+        namaDepanPaspor: 'AHMAD',
+        namaBelakangPaspor: null,
+        nomorPaspor: 'X123456',
+        tempatLahirPaspor: 'BANDUNG',
+        tanggalLahirPaspor: new Date('2007-05-10T00:00:00.000Z'),
+        tanggalTerbitPaspor: null,
+        tanggalExpiredPaspor: new Date('2030-01-01T00:00:00.000Z'),
+        kantorPenerbitPaspor: 'Kanim Bandung',
+      },
+      {
+        namaDepanPaspor: 'AHMAD',
+        namaBelakangPaspor: '',
+        nomorPaspor: 'X123456',
+        tempatLahirPaspor: 'BANDUNG',
+        tanggalLahirPaspor: new Date('2007-05-10T12:00:00.000Z'),
+        tanggalTerbitPaspor: null,
+        tanggalExpiredPaspor: new Date('2030-01-01T00:00:00.000Z'),
+        kantorPenerbitPaspor: 'Kanim Bandung',
+      },
+    );
+    assert.deepEqual(sama, []);
+
+    const berubah = hitungDiffPaspor(
+      {
+        namaDepanPaspor: 'AHMAD',
+        namaBelakangPaspor: 'FAUZI',
+        nomorPaspor: 'X123456',
+        tempatLahirPaspor: 'BANDUNG',
+        tanggalLahirPaspor: new Date('2007-05-10T00:00:00.000Z'),
+        tanggalTerbitPaspor: null,
+        tanggalExpiredPaspor: null,
+        kantorPenerbitPaspor: null,
+      },
+      {
+        namaDepanPaspor: 'AHMAD',
+        namaBelakangPaspor: 'FAUZI',
+        nomorPaspor: 'X999999',
+        tempatLahirPaspor: 'JAKARTA',
+        tanggalLahirPaspor: new Date('2007-05-11T00:00:00.000Z'),
+        tanggalTerbitPaspor: new Date('2025-02-01T00:00:00.000Z'),
+        tanggalExpiredPaspor: null,
+        kantorPenerbitPaspor: 'Kanim Jakarta',
+      },
+    );
+    assert.deepEqual(berubah, [
+      { field: 'nomorPaspor', label: 'Nomor Paspor', lama: 'X123456', baru: 'X999999' },
+      { field: 'tempatLahirPaspor', label: 'Tempat Lahir Paspor', lama: 'BANDUNG', baru: 'JAKARTA' },
+      { field: 'tanggalLahirPaspor', label: 'Tanggal Lahir Paspor', lama: '2007-05-10', baru: '2007-05-11' },
+      { field: 'tanggalTerbitPaspor', label: 'Tanggal Terbit Paspor', lama: null, baru: '2025-02-01' },
+      { field: 'kantorPenerbitPaspor', label: 'Kantor Imigrasi Penerbit', lama: null, baru: 'Kanim Jakarta' },
+    ]);
   });
 });

@@ -68,6 +68,7 @@ export class AccessControlGuard implements CanActivate {
         where: { id: payload.id },
         select: {
           id: true,
+          username: true,
           scope: true,
           divisi: true,
           staffId: true,
@@ -83,6 +84,7 @@ export class AccessControlGuard implements CanActivate {
 
       req.user = {
         ...payload,
+        username: user.username || payload.username || null,
         scope: user.scope || payload.scope,
         divisi: user.divisi || payload.divisi,
         staffId: user.staffId || payload.staffId || null,

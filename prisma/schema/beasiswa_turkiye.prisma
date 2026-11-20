@@ -132,18 +132,48 @@ model PesertaTurkiye {
 
   // Status Alur Global
   statusAlur String   @default("DRAFT") @map("status_alur")
+  statusKomparasiPaspor  String    @default("BELUM") @map("status_komparasi_paspor") // BELUM | COCOK | REVISI
+  catatanKomparasiPaspor String?   @map("catatan_komparasi_paspor")
+  dikomparasiOleh        String?   @map("dikomparasi_oleh")
+  dikomparasiAt          DateTime? @map("dikomparasi_at")
+
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
 
-  angkatan AngkatanTurkiye @relation(fields: [angkatanId], references: [id], onDelete: Cascade)
-  cabang   Cabang          @relation(fields: [cabangId], references: [id])
-  wilayah  Wilayah         @relation(fields: [wilayahId], references: [id])
-  berkas   BerkasTurkiye[]
+  angkatan  AngkatanTurkiye    @relation(fields: [angkatanId], references: [id], onDelete: Cascade)
+  cabang    Cabang             @relation(fields: [cabangId], references: [id])
+  wilayah   Wilayah            @relation(fields: [wilayahId], references: [id])
+  berkas    BerkasTurkiye[]
+  logPaspor LogPasporTurkiye[]
 
   @@unique([angkatanId, studentId])
   @@index([angkatanId, wilayahId, jenisKelamin])
   @@index([angkatanId, cabangId])
   @@map("peserta_turkiye")
+  @@schema("pesantren")
+}
+
+model LogPasporTurkiye {
+  id           String   @id @default(uuid())
+  pesertaId    String?  @map("peserta_id")
+  angkatanId   String?  @map("angkatan_id")
+  cabangId     String?  @map("cabang_id")
+  wilayahId    String?  @map("wilayah_id")
+  jenisKelamin String?  @map("jenis_kelamin")
+  namaPeserta  String?  @map("nama_peserta")
+  userId       String?  @map("user_id")
+  namaUser     String   @map("nama_user")
+  scopeUser    String   @map("scope_user")
+  aksi         String   // TAMBAH_DATA | UPDATE_DATA | UPDATE_VISA | UPLOAD_BERKAS | VERIFIKASI_BERKAS | KOMPARASI_COCOK | KOMPARASI_REVISI | HAPUS_DATA
+  perubahan    Json?
+  catatan      String?
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  peserta PesertaTurkiye? @relation(fields: [pesertaId], references: [id], onDelete: SetNull)
+
+  @@index([pesertaId, createdAt])
+  @@index([angkatanId, createdAt])
+  @@map("log_paspor_turkiye")
   @@schema("pesantren")
 }
 

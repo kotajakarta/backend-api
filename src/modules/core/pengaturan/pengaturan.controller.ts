@@ -31,6 +31,8 @@ export class PengaturanController {
     data: {
       portalWalsanEnabled?: boolean;
       raporMuadalahEnabled?: boolean;
+      bankSoalEnabled?: boolean;
+      beasiswaTurkiyeEnabled?: boolean;
       cctvProtectionEnabled?: boolean;
       cctvPin?: string;
       walsanCctvEnabled?: boolean;
