@@ -105,6 +105,51 @@ export class TesIqService {
     return this.prisma.tesIqSesi.delete({ where: { id } });
   }
 
+  async getSesiBankForDocxExport(sesiId: string, user: UserKonteksTesIq) {
+    const sesi = await this.prisma.tesIqSesi.findUnique({
+      where: { id: sesiId },
+    });
+    if (!sesi) {
+      throw new NotFoundException('Sesi Tes IQ tidak ditemukan.');
+    }
+
+    const isGlobal = user.scope === 'GLOBAL';
+    if (!isGlobal && !sesi.isPublishedToCabang) {
+      throw new ForbiddenException(
+        'Naskah soal Tes IQ untuk sesi ini belum dibuka oleh Administrator Pusat untuk cabang.',
+      );
+    }
+
+    if (!sesi.questionBankId) {
+      throw new BadRequestException(
+        'Sesi Tes IQ ini belum ditautkan dengan Paket Soal Tes IQ.',
+      );
+    }
+
+    const bank = await this.prisma.questionBank.findUnique({
+      where: { id: sesi.questionBankId },
+      include: {
+        teacher: { select: { id: true, username: true, operatorName: true } },
+        cabang: { select: { id: true, name: true } },
+        groups: {
+          orderBy: { orderIndex: 'asc' },
+        },
+        questions: {
+          orderBy: { orderIndex: 'asc' },
+          include: {
+            options: { orderBy: { orderIndex: 'asc' } },
+          },
+        },
+      },
+    });
+
+    if (!bank) {
+      throw new NotFoundException('Paket Soal Tes IQ tidak ditemukan.');
+    }
+
+    return { sesi, bank };
+  }
+
   // ==========================================
   // 2. TABEL NORMA KONVERSI IQ (ADMIN PUSAT)
   // ==========================================

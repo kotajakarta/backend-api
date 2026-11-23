@@ -3,6 +3,7 @@
   "raporMuadalahEnabled": true,
   "bankSoalEnabled": true,
   "beasiswaTurkiyeEnabled": true,
+  "ljkActiveMode": "TRY_OUT",
   "cctvEnabled": false,
   "cctvProtectionEnabled": false,
   "cctvPinHash": "$2b$10$dax7.Pi4ziNqLcgKNdRD2.HRgsgO7zFKS02ROLHcc5ZV92GklSaPG",

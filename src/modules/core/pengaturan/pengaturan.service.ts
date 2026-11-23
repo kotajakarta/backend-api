@@ -254,6 +254,7 @@ export class PengaturanService {
       raporMuadalahEnabled: true,
       bankSoalEnabled: true,
       beasiswaTurkiyeEnabled: true,
+      ljkActiveMode: 'TRY_OUT' as 'TRY_OUT' | 'UJIAN_ASLI',
       cctvEnabled: isCctvOn,
       cctvProtectionEnabled: isCctvOn,
       cctvPinHash: await bcrypt.hash('123456', 10),
@@ -293,6 +294,7 @@ export class PengaturanService {
       raporMuadalahEnabled: true,
       bankSoalEnabled: true,
       beasiswaTurkiyeEnabled: true,
+      ljkActiveMode: 'TRY_OUT' as 'TRY_OUT' | 'UJIAN_ASLI',
       walsanRaporEnabled: true,
       walsanKehadiranEnabled: true,
       walsanIzinEnabled: true,
@@ -315,6 +317,7 @@ export class PengaturanService {
     raporMuadalahEnabled?: boolean;
     bankSoalEnabled?: boolean;
     beasiswaTurkiyeEnabled?: boolean;
+    ljkActiveMode?: 'TRY_OUT' | 'UJIAN_ASLI';
     cctvProtectionEnabled?: boolean;
     cctvPin?: string;
     walsanCctvEnabled?: boolean;
@@ -331,12 +334,17 @@ export class PengaturanService {
   }) {
     const isCctvOn = isCctvEnabled();
     const current = await this.getModuleSettings();
+    const validLjkMode =
+      data.ljkActiveMode === 'UJIAN_ASLI' || data.ljkActiveMode === 'TRY_OUT'
+        ? data.ljkActiveMode
+        : undefined;
     const updated: any = {
       ...current,
       ...(data.portalWalsanEnabled !== undefined && { portalWalsanEnabled: data.portalWalsanEnabled }),
       ...(data.raporMuadalahEnabled !== undefined && { raporMuadalahEnabled: data.raporMuadalahEnabled }),
       ...(data.bankSoalEnabled !== undefined && { bankSoalEnabled: data.bankSoalEnabled }),
       ...(data.beasiswaTurkiyeEnabled !== undefined && { beasiswaTurkiyeEnabled: data.beasiswaTurkiyeEnabled }),
+      ...(validLjkMode !== undefined && { ljkActiveMode: validLjkMode }),
       ...(data.cctvProtectionEnabled !== undefined && { cctvProtectionEnabled: isCctvOn ? data.cctvProtectionEnabled : false }),
       ...(data.walsanCctvEnabled !== undefined && { walsanCctvEnabled: isCctvOn ? data.walsanCctvEnabled : false }),
       ...(data.walsanRaporEnabled !== undefined && { walsanRaporEnabled: data.walsanRaporEnabled }),

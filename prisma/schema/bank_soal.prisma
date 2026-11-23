@@ -49,6 +49,7 @@ model QuestionBank {
   cabang       Cabang?             @relation(fields: [cabangId], references: [id], onDelete: SetNull)
   isShared     Boolean             @default(false) @map("is_shared")
   isOfficial   Boolean             @default(false) @map("is_official")
+  isTesIq      Boolean             @default(false) @map("is_tes_iq")
   totalExamQuestions Int?          @default(0) @map("total_exam_questions")
   totalTryoutQuestions Int?        @default(0) @map("total_tryout_questions")
   isReleasedToCabang Boolean       @default(false) @map("is_released_to_cabang")
@@ -67,6 +68,7 @@ model QuestionBank {
 
   @@index([teacherId])
   @@index([cabangId])
+  @@index([isTesIq])
   @@index([subject, gradeLevel, academicYear, semester, isOfficial])
   @@map("question_banks")
   @@schema("bank_soal")

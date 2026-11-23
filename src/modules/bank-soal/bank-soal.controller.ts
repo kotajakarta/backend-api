@@ -196,6 +196,7 @@ export class BankSoalController {
     @Query('limit') limit?: number,
     @Query('onlyMine') onlyMine?: string,
     @Query('isOfficial') isOfficial?: string,
+    @Query('isTesIq') isTesIq?: string,
     @Query('hasRandomizedPackages') hasRandomizedPackages?: string,
     @Query('packageType') packageType?: 'ALL' | 'TRYOUT' | 'EXAM',
   ) {
@@ -209,6 +210,7 @@ export class BankSoalController {
       limit,
       onlyMine: onlyMine === 'true',
       isOfficial: isOfficial !== undefined ? isOfficial === 'true' : undefined,
+      isTesIq: isTesIq === 'true',
       hasRandomizedPackages: hasRandomizedPackages === 'true',
       packageType,
     });

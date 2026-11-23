@@ -76,6 +76,74 @@ export class LjkController {
   }
 
   /**
+   * Endpoint ringkasan KPI & opsi filter hasil LJK
+   */
+  @Get('summary')
+  @RequirePermission('RAPOR_MUADALAH', 'read')
+  async getLjkSummary(
+    @Req() req: any,
+    @Query('kodeCabang') kodeCabang?: string,
+    @Query('cabangId') cabangId?: string,
+    @Query('wilayahId') wilayahId?: string,
+    @Query('mapel') mapel?: string,
+    @Query('kelas') kelas?: string,
+    @Query('semester') semester?: string,
+    @Query('tipeUjian') tipeUjian?: string,
+    @Query('questionBankId') questionBankId?: string,
+    @Query('search') search?: string,
+  ) {
+    return this.ljkService.getLjkSummary(
+      { kodeCabang, cabangId, wilayahId, mapel, kelas, semester, tipeUjian, questionBankId, search },
+      req.user,
+    );
+  }
+
+  /**
+   * Endpoint analitik distribusi skor & butir soal LJK
+   */
+  @Get('analytics')
+  @RequirePermission('RAPOR_MUADALAH', 'read')
+  async getLjkAnalytics(
+    @Req() req: any,
+    @Query('questionBankId') questionBankId?: string,
+    @Query('mataPelajaranId') mataPelajaranId?: string,
+    @Query('kelasId') kelasId?: string,
+    @Query('kelas') kelas?: string,
+    @Query('mapel') mapel?: string,
+    @Query('semester') semester?: string,
+    @Query('tipeUjian') tipeUjian?: string,
+    @Query('cabangId') cabangId?: string,
+    @Query('wilayahId') wilayahId?: string,
+  ) {
+    return this.ljkService.getLjkAnalytics(
+      { questionBankId, mataPelajaranId, kelasId, kelas, mapel, semester, tipeUjian, cabangId, wilayahId },
+      req.user,
+    );
+  }
+
+  /**
+   * Endpoint export daftar nilai hasil LJK terfilter
+   */
+  @Get('export')
+  @RequirePermission('RAPOR_MUADALAH', 'read')
+  async exportLjkResults(
+    @Req() req: any,
+    @Query('kodeCabang') kodeCabang?: string,
+    @Query('cabangId') cabangId?: string,
+    @Query('wilayahId') wilayahId?: string,
+    @Query('mapel') mapel?: string,
+    @Query('kelas') kelas?: string,
+    @Query('semester') semester?: string,
+    @Query('tipeUjian') tipeUjian?: string,
+    @Query('search') search?: string,
+  ) {
+    return this.ljkService.exportLjkResults(
+      { kodeCabang, cabangId, wilayahId, mapel, kelas, semester, tipeUjian, search },
+      req.user,
+    );
+  }
+
+  /**
    * Endpoint riwayat hasil LJK
    */
   @Get()
@@ -83,17 +151,37 @@ export class LjkController {
   async getLjkResults(
     @Req() req: any,
     @Query('kodeCabang') kodeCabang?: string,
+    @Query('cabangId') cabangId?: string,
+    @Query('wilayahId') wilayahId?: string,
     @Query('mapel') mapel?: string,
     @Query('kelas') kelas?: string,
     @Query('semester') semester?: string,
     @Query('tipeUjian') tipeUjian?: string,
+    @Query('questionBankId') questionBankId?: string,
     @Query('nisn') nisn?: string,
     @Query('search') search?: string,
+    @Query('sortBy') sortBy?: string,
+    @Query('sortOrder') sortOrder?: string,
     @Query('page') page?: number,
     @Query('limit') limit?: number,
   ) {
     return this.ljkService.getLjkResults(
-      { kodeCabang, mapel, kelas, semester, tipeUjian, nisn, search, page, limit },
+      {
+        kodeCabang,
+        cabangId,
+        wilayahId,
+        mapel,
+        kelas,
+        semester,
+        tipeUjian,
+        questionBankId,
+        nisn,
+        search,
+        sortBy,
+        sortOrder,
+        page,
+        limit,
+      },
       req.user,
     );
   }
@@ -118,6 +206,15 @@ export class LjkController {
     }
 
     throw new BadRequestException('Gambar LJK tidak ditemukan.');
+  }
+
+  /**
+   * Endpoint detail satu lembar LJK beserta kunci jawaban
+   */
+  @Get(':id')
+  @RequirePermission('RAPOR_MUADALAH', 'read')
+  async getLjkResultById(@Param('id') id: string, @Req() req: any) {
+    return this.ljkService.getLjkResultById(id, req.user);
   }
 
   /**

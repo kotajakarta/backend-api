@@ -59,6 +59,7 @@ export class PengaturanController {
       raporMuadalahEnabled?: boolean;
       bankSoalEnabled?: boolean;
       beasiswaTurkiyeEnabled?: boolean;
+      ljkActiveMode?: 'TRY_OUT' | 'UJIAN_ASLI';
       cctvProtectionEnabled?: boolean;
       cctvPin?: string;
       walsanCctvEnabled?: boolean;

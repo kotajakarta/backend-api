@@ -1,10 +1,26 @@
-import { Injectable, Inject, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  Inject,
+  NotFoundException,
+  BadRequestException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
 import { MinioService } from '../../../common/minio/minio.service.js';
+import { getLjkActiveMode } from '../../../common/utils/module-guard.js';
 import { LjkOmrService } from './ljk-omr.service.js';
 import { ScanLjkDto } from './dto/scan-ljk.dto.js';
 import { ConfirmLjkDto } from './dto/confirm-ljk.dto.js';
 import { UpdateLjkDto } from './dto/update-ljk.dto.js';
+import {
+  buildLjkWhereClause,
+  computeLjkSummary,
+  computeLjkAnalytics,
+  type LjkFilterQuery,
+  type LjkScopeUser,
+  type LjkSummaryResult,
+  type LjkAnalyticsResult,
+} from './ljk-query.helper.js';
 import path from 'path';
 
 @Injectable()
@@ -101,7 +117,13 @@ export class LjkService {
       }
     }
 
-    const effectiveTipeUjian = hints.tipeUjian || 'UJIAN_ASLI';
+    const activeLjkMode = getLjkActiveMode();
+    const isGlobalUser = user?.scope === 'GLOBAL';
+    const effectiveTipeUjian: 'TRY_OUT' | 'UJIAN_ASLI' = !isGlobalUser
+      ? activeLjkMode
+      : hints.tipeUjian === 'TRY_OUT' || hints.tipeUjian === 'UJIAN_ASLI'
+        ? hints.tipeUjian
+        : activeLjkMode;
     if (questionBank && questionBank.questions) {
       let targetQuestions = questionBank.questions;
       if (effectiveTipeUjian === 'TRY_OUT') {
@@ -135,9 +157,12 @@ export class LjkService {
       totalSoal: (parsedTotalSoal && [25, 30, 40, 50].includes(parsedTotalSoal)) ? (parsedTotalSoal as 25 | 30 | 40 | 50) : undefined,
     });
 
-    // 3.5. Resolusi Tipe Ujian dari OMR (prioritas utama dari kertas LJK, fallback ke hint UI / UJIAN_ASLI)
-    const detectedTipeUjian: 'TRY_OUT' | 'UJIAN_ASLI' =
-      omrResult.tipeUjian || (hints.tipeUjian === 'TRY_OUT' ? 'TRY_OUT' : 'UJIAN_ASLI');
+    // 3.5. Resolusi Tipe Ujian:
+    // Non-Global (Cabang/Wilayah/Wali Kelas) selalu mengikuti mode aktif dari Pusat (ljkActiveMode).
+    // Global Admin: prioritas OMR jika terdeteksi, fallback ke hint UI atau activeLjkMode.
+    const detectedTipeUjian: 'TRY_OUT' | 'UJIAN_ASLI' = !isGlobalUser
+      ? activeLjkMode
+      : omrResult.tipeUjian || effectiveTipeUjian;
 
     const buildAnswerKeyFromBank = (bank: any, tipe: 'TRY_OUT' | 'UJIAN_ASLI'): Record<string, string> => {
       const built: Record<string, string> = {};
@@ -508,6 +533,15 @@ export class LjkService {
       }
     }
 
+    // Resolusi final tipeUjian: non-Global selalu dikunci mengikuti mode aktif Pusat (ljkActiveMode)
+    const activeLjkMode = getLjkActiveMode();
+    const isGlobalUser = user?.scope === 'GLOBAL';
+    const resolvedTipeUjian: 'TRY_OUT' | 'UJIAN_ASLI' = !isGlobalUser
+      ? activeLjkMode
+      : dto.tipeUjian === 'TRY_OUT' || dto.tipeUjian === 'UJIAN_ASLI'
+        ? dto.tipeUjian
+        : activeLjkMode;
+
     if (dto.questionBankId && (skor === undefined || skor === null)) {
       const qb = await this.prisma.questionBank.findUnique({
         where: { id: dto.questionBankId },
@@ -525,7 +559,7 @@ export class LjkService {
         let kosong = 0;
 
         let targetQuestions = qb.questions;
-        if (dto.tipeUjian === 'TRY_OUT') {
+        if (resolvedTipeUjian === 'TRY_OUT') {
           const tryoutQs = qb.questions.filter((q: any) => q.isTryout);
           if (tryoutQs.length > 0) targetQuestions = tryoutQs;
         } else {
@@ -577,7 +611,7 @@ export class LjkService {
         fileUrl: dto.fileUrl,
         confidence: dto.confidence,
         status: dto.status || 'VERIFIED',
-        tipeUjian: dto.tipeUjian || 'UJIAN_ASLI',
+        tipeUjian: resolvedTipeUjian,
         questionBankId: dto.questionBankId,
         createdById: user?.id,
       },
@@ -595,7 +629,7 @@ export class LjkService {
     // 5. Otomatis Sinkronisasi ke Nilai Formal e-Rapor Siswa (KHUSUS UJIAN ASLI — TRY OUT tidak pernah masuk e-Rapor)
     let syncedToRapor = false;
     let syncedNilaiId: string | null = null;
-    const isTryOut = (dto.tipeUjian || 'UJIAN_ASLI') === 'TRY_OUT';
+    const isTryOut = resolvedTipeUjian === 'TRY_OUT';
     const shouldSync = !isTryOut && dto.syncToNilaiRapor !== false;
 
     if (shouldSync && studentId && mataPelajaranId && (kelasId || studentRegisteredKelasId) && skor !== undefined && skor !== null) {
@@ -729,100 +763,72 @@ export class LjkService {
     };
   }
 
-  /**
-   * Membangun filter Prisma untuk kolom kelas yang memiliki variasi format
-   * (mis. "7", "Kelas 7", "11-U2095", atau relasi kelasRel.tingkat)
-   */
-  buildKelasWhereClause(kelasQuery: string): Record<string, unknown> {
-    const trimmed = kelasQuery.trim();
-    const tingkatMatch = trimmed.match(/^(?:kelas\s*)?(\d{1,2})$/i);
-    if (tingkatMatch) {
-      const tingkat = tingkatMatch[1];
-      return {
-        OR: [
-          { kelas: { equals: tingkat, mode: 'insensitive' } },
-          { kelas: { equals: `Kelas ${tingkat}`, mode: 'insensitive' } },
-          { kelas: { startsWith: `${tingkat}-`, mode: 'insensitive' } },
-          { kelas: { startsWith: `${tingkat} `, mode: 'insensitive' } },
-          { kelas: { startsWith: `Kelas ${tingkat} `, mode: 'insensitive' } },
-          { kelas: { startsWith: `Kelas ${tingkat}-`, mode: 'insensitive' } },
-          { kelasRel: { tingkat } },
-        ],
-      };
+  private assertRecordScopeAccess(
+    record: { cabangId: string | null; cabang?: { wilayahId?: string | null } | null },
+    user?: LjkScopeUser | null,
+  ): void {
+    if ((user?.scope === 'CABANG' || user?.scope === 'WALI_KELAS') && user.cabangId) {
+      if (record.cabangId !== user.cabangId) {
+        throw new ForbiddenException('Anda tidak memiliki akses ke data LJK cabang lain.');
+      }
+    } else if (user?.scope === 'WILAYAH' && user.wilayahId) {
+      if (record.cabang?.wilayahId && record.cabang.wilayahId !== user.wilayahId) {
+        throw new ForbiddenException('Anda tidak memiliki akses ke data LJK wilayah lain.');
+      }
+    }
+  }
+
+  private async extractQuestionBankAnswerKey(
+    questionBankId: string | null | undefined,
+    tipeUjian?: string | null,
+  ): Promise<Record<string, string>> {
+    if (!questionBankId) return {};
+    const qb = await this.prisma.questionBank.findUnique({
+      where: { id: questionBankId },
+      include: {
+        questions: {
+          orderBy: { orderIndex: 'asc' },
+          include: { options: true },
+        },
+      },
+    });
+    if (!qb || qb.questions.length === 0) return {};
+
+    let targetQuestions = qb.questions;
+    if (tipeUjian === 'TRY_OUT') {
+      const tryoutQs = qb.questions.filter((q) => q.isTryout);
+      if (tryoutQs.length > 0) targetQuestions = tryoutQs;
+    } else {
+      const examQs = qb.questions.filter((q) => q.isExam);
+      if (examQs.length > 0) targetQuestions = examQs;
     }
 
-    return {
-      OR: [
-        { kelas: { equals: trimmed, mode: 'insensitive' } },
-        { kelas: { contains: trimmed, mode: 'insensitive' } },
-      ],
-    };
+    const answerKey: Record<string, string> = {};
+    targetQuestions.slice(0, 25).forEach((q, idx) => {
+      const qNum = (idx + 1).toString();
+      const correctOpt = q.options?.find((o) => o.isCorrect);
+      const label = (correctOpt?.label || q.answerKey || '').toUpperCase().trim();
+      if (label) answerKey[qNum] = label;
+    });
+    return answerKey;
   }
 
   /**
-   * Mengambil riwayat hasil koreksi LJK dengan filter & pagination
+   * Mengambil riwayat hasil koreksi LJK dengan filter, sorting & pagination
    */
-  async getLjkResults(
-    query: {
-      kodeCabang?: string;
-      mapel?: string;
-      kelas?: string;
-      semester?: string;
-      tipeUjian?: string;
-      nisn?: string;
-      search?: string;
-      page?: number;
-      limit?: number;
-    },
-    user: any,
-  ) {
+  async getLjkResults(query: LjkFilterQuery, user: LjkScopeUser) {
     const page = Math.max(1, Number(query.page) || 1);
     const limit = Math.min(100, Math.max(1, Number(query.limit) || 20));
     const skip = (page - 1) * limit;
 
-    const andConditions: Record<string, unknown>[] = [];
-
-    // Enforce scope tenant selalu berlaku terlebih dahulu (cegah bypass lewat query param)
-    if ((user?.scope === 'CABANG' || user?.scope === 'WALI_KELAS') && user.cabangId) {
-      andConditions.push({ cabangId: user.cabangId });
-    } else if (user?.scope === 'WILAYAH' && user.wilayahId) {
-      andConditions.push({ cabang: { wilayahId: user.wilayahId } });
-    }
-
-    if (query.kodeCabang) {
-      andConditions.push({ kodeCabang: query.kodeCabang });
-    }
-
-    if (query.mapel) {
-      andConditions.push({ mapel: { contains: query.mapel, mode: 'insensitive' } });
-    }
-    if (query.kelas) {
-      andConditions.push(this.buildKelasWhereClause(query.kelas));
-    }
-    if (query.semester) {
-      andConditions.push({ semester: { equals: query.semester, mode: 'insensitive' } });
-    }
-    if (query.tipeUjian === 'TRY_OUT' || query.tipeUjian === 'UJIAN_ASLI') {
-      andConditions.push({ tipeUjian: query.tipeUjian });
-    }
-    if (query.nisn) {
-      andConditions.push({ nisn: { contains: query.nisn } });
-    }
-
-    if (query.search?.trim()) {
-      const q = query.search.trim();
-      andConditions.push({
-        OR: [
-          { nisn: { contains: q, mode: 'insensitive' } },
-          { kodeCabang: { contains: q, mode: 'insensitive' } },
-          { mapel: { contains: q, mode: 'insensitive' } },
-          { cabang: { name: { contains: q, mode: 'insensitive' } } },
-          { student: { biodata: { fullName: { contains: q, mode: 'insensitive' } } } },
-        ],
-      });
-    }
-
-    const where = andConditions.length > 0 ? { AND: andConditions } : {};
+    const where = buildLjkWhereClause(query, user);
+    const sortDir: 'asc' | 'desc' = query.sortOrder === 'asc' ? 'asc' : 'desc';
+    const orderBy =
+      query.sortBy === 'skor'
+        ? [{ skor: sortDir }, { createdAt: 'desc' as const }]
+        : query.sortBy === 'nisn'
+          ? [{ nisn: sortDir }, { createdAt: 'desc' as const }]
+          : [{ createdAt: sortDir }];
 
     const [total, items] = await Promise.all([
       this.prisma.ljkResult.count({ where }),
@@ -830,9 +836,9 @@ export class LjkService {
         where,
         skip,
         take: limit,
-        orderBy: { createdAt: 'desc' },
+        orderBy,
         include: {
-          cabang: { select: { id: true, name: true, kode: true } },
+          cabang: { select: { id: true, name: true, kode: true, wilayahId: true } },
           student: {
             include: {
               biodata: { select: { fullName: true, nisn: true } },
@@ -855,13 +861,145 @@ export class LjkService {
   }
 
   /**
+   * Mengambil ringkasan KPI hasil LJK dan daftar mata pelajaran tersedia sesuai filter
+   */
+  async getLjkSummary(query: LjkFilterQuery, user: LjkScopeUser): Promise<LjkSummaryResult> {
+    const where = buildLjkWhereClause(query, user);
+    // Daftar mapel diambil tanpa filter mapel agar dropdown tetap lengkap
+    const mapelWhere = buildLjkWhereClause({ ...query, mapel: undefined }, user);
+
+    const [rows, mapelGroups] = await Promise.all([
+      this.prisma.ljkResult.findMany({
+        where,
+        select: { skor: true },
+      }),
+      this.prisma.ljkResult.findMany({
+        where: mapelWhere,
+        distinct: ['mapel'],
+        select: { mapel: true },
+        orderBy: { mapel: 'asc' },
+      }),
+    ]);
+
+    const availableMapels = mapelGroups
+      .map((m) => m.mapel?.trim())
+      .filter((m): m is string => Boolean(m));
+
+    return computeLjkSummary(rows, availableMapels);
+  }
+
+  /**
+   * Mengambil analitik distribusi skor dan tingkat kesulitan per butir soal
+   */
+  async getLjkAnalytics(query: LjkFilterQuery, user: LjkScopeUser): Promise<LjkAnalyticsResult> {
+    const where = buildLjkWhereClause(query, user);
+    const rows = await this.prisma.ljkResult.findMany({
+      where,
+      select: {
+        skor: true,
+        jawaban: true,
+        totalSoal: true,
+        mapel: true,
+        kelas: true,
+        semester: true,
+        tipeUjian: true,
+        questionBankId: true,
+      },
+      take: 5000,
+    });
+
+    // Tentukan questionBankId: dari query atau bank soal dominan di hasil filter
+    let targetBankId = query.questionBankId || null;
+    if (!targetBankId && rows.length > 0) {
+      const bankCounts = new Map<string, number>();
+      for (const r of rows) {
+        if (r.questionBankId) {
+          bankCounts.set(r.questionBankId, (bankCounts.get(r.questionBankId) || 0) + 1);
+        }
+      }
+      let bestCount = 0;
+      for (const [id, cnt] of bankCounts.entries()) {
+        if (cnt > bestCount) {
+          bestCount = cnt;
+          targetBankId = id;
+        }
+      }
+    }
+
+    const effectiveTipe = query.tipeUjian || rows[0]?.tipeUjian || 'UJIAN_ASLI';
+    const answerKey = await this.extractQuestionBankAnswerKey(targetBankId, effectiveTipe);
+
+    return computeLjkAnalytics(rows, answerKey, {
+      mapel: query.mapel || (rows.length > 0 ? rows[0].mapel : ''),
+      kelas: query.kelas || '',
+      semester: query.semester || '',
+    });
+  }
+
+  /**
+   * Mengambil data terfilter untuk export Excel (maks 5.000 baris)
+   */
+  async exportLjkResults(query: LjkFilterQuery, user: LjkScopeUser) {
+    const where = buildLjkWhereClause(query, user);
+    const items = await this.prisma.ljkResult.findMany({
+      where,
+      take: 5000,
+      orderBy: [{ cabang: { name: 'asc' } }, { kelas: 'asc' }, { mapel: 'asc' }, { createdAt: 'desc' }],
+      include: {
+        cabang: { select: { id: true, name: true, kode: true } },
+        student: {
+          include: {
+            biodata: { select: { fullName: true, nisn: true } },
+          },
+        },
+        questionBank: { select: { id: true, title: true } },
+      },
+    });
+
+    return {
+      total: items.length,
+      data: items,
+    };
+  }
+
+  /**
+   * Mengambil detail satu lembar LJK beserta kunci jawaban resmi (tervalidasi scope tenant)
+   */
+  async getLjkResultById(id: string, user: LjkScopeUser) {
+    const item = await this.prisma.ljkResult.findUnique({
+      where: { id },
+      include: {
+        cabang: { select: { id: true, name: true, kode: true, wilayahId: true } },
+        student: {
+          include: {
+            biodata: { select: { fullName: true, nisn: true } },
+          },
+        },
+        questionBank: { select: { id: true, title: true, isOfficial: true } },
+      },
+    });
+
+    if (!item) throw new NotFoundException('Data LJK tidak ditemukan.');
+    this.assertRecordScopeAccess(item, user);
+
+    const answerKey = await this.extractQuestionBankAnswerKey(item.questionBankId, item.tipeUjian);
+
+    return {
+      ...item,
+      answerKey: Object.keys(answerKey).length > 0 ? answerKey : undefined,
+    };
+  }
+
+  /**
    * Mengupdate data koreksi LJK jika ada perbaikan manual
    */
-  async updateLjkResult(id: string, dto: UpdateLjkDto, user: any) {
+  async updateLjkResult(id: string, dto: UpdateLjkDto, user: LjkScopeUser) {
     const existing = await this.prisma.ljkResult.findUnique({
       where: { id },
+      include: { cabang: { select: { wilayahId: true } } },
     });
     if (!existing) throw new NotFoundException('Data LJK tidak ditemukan.');
+    this.assertRecordScopeAccess(existing, user);
 
     const updateData: any = { ...dto };
 
@@ -939,9 +1077,13 @@ export class LjkService {
   /**
    * Menghapus data koreksi LJK
    */
-  async deleteLjkResult(id: string, user: any) {
-    const existing = await this.prisma.ljkResult.findUnique({ where: { id } });
+  async deleteLjkResult(id: string, user: LjkScopeUser) {
+    const existing = await this.prisma.ljkResult.findUnique({
+      where: { id },
+      include: { cabang: { select: { wilayahId: true } } },
+    });
     if (!existing) throw new NotFoundException('Data LJK tidak ditemukan.');
+    this.assertRecordScopeAccess(existing, user);
 
     await this.prisma.ljkResult.delete({ where: { id } });
     return { success: true, message: 'Data LJK berhasil dihapus.' };

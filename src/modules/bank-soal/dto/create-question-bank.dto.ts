@@ -39,6 +39,10 @@ export class CreateQuestionBankDto {
   isShared?: boolean;
 
   @IsOptional()
+  @IsBoolean()
+  isTesIq?: boolean;
+
+  @IsOptional()
   @IsInt()
   @Min(0)
   totalExamQuestions?: number;

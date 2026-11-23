@@ -10,13 +10,16 @@ import {
   Put,
   Query,
   Request,
+  Res,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AccessControlGuard } from '../../common/guards/access-control.guard.js';
 import { RequirePermission, RequireScope } from '../../common/decorators/access-control.decorator.js';
+import { DocxExportService } from '../bank-soal/services/docx-export.service.js';
 import { TesIqService, type UserKonteksTesIq } from './tes-iq.service.js';
 import {
   ConfirmTesIqBulkDto,
@@ -27,13 +30,39 @@ import {
 @Controller('tes-iq')
 @UseGuards(AccessControlGuard)
 export class TesIqController {
-  constructor(@Inject(TesIqService) private readonly service: TesIqService) {}
+  constructor(
+    @Inject(TesIqService) private readonly service: TesIqService,
+    @Inject(DocxExportService) private readonly docxService: DocxExportService,
+  ) {}
 
   // ===== Sesi Tes IQ =====
   @Get('sesi')
   @RequirePermission('TES_IQ', 'read')
   listSesi(@Request() req: { user: UserKonteksTesIq }) {
     return this.service.listSesi(req.user);
+  }
+
+  @Get('sesi/:sesiId/export-docx')
+  @RequirePermission('TES_IQ', 'read')
+  async exportSesiSoalDocx(
+    @Request() req: { user: UserKonteksTesIq },
+    @Param('sesiId') sesiId: string,
+    @Query('includeKey') includeKey: string | undefined,
+    @Res() res: Response,
+  ) {
+    const { sesi, bank } = await this.service.getSesiBankForDocxExport(sesiId, req.user);
+    // Kunci jawaban HANYA boleh diunduh oleh Admin Global; cabang selalu tanpa kunci
+    const allowKey = req.user.scope === 'GLOBAL' && includeKey === 'true';
+    const buffer = await this.docxService.generateDocxBuffer(bank, allowKey, 'ALL');
+    const safeName = (sesi.nama || bank.title || 'naskah-tes-iq')
+      .replace(/[^a-zA-Z0-9_-]+/g, '_')
+      .slice(0, 60);
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    );
+    res.setHeader('Content-Disposition', `attachment; filename="${safeName}.docx"`);
+    res.send(buffer);
   }
 
   @Post('sesi')

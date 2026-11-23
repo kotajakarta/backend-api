@@ -107,6 +107,7 @@ export class BankSoalService {
       limit?: number;
       onlyMine?: boolean;
       isOfficial?: boolean;
+      isTesIq?: boolean;
       hasRandomizedPackages?: boolean;
       packageType?: 'ALL' | 'TRYOUT' | 'EXAM';
     },
@@ -116,7 +117,10 @@ export class BankSoalService {
     const skip = (page - 1) * limit;
 
     const isGlobalAdmin = this.isSuperAdminOrGlobal(user);
-    const andConditions: any[] = [];
+    const andConditions: any[] = [
+      // Isolasi penuh antara Bank Soal mata pelajaran biasa (false) dan Soal Tes IQ (true)
+      { isTesIq: Boolean(query.isTesIq) },
+    ];
 
     // Filter Search
     if (query.search) {
@@ -392,6 +396,10 @@ export class BankSoalService {
       }
     }
 
+    if (dto.isTesIq && !this.isSuperAdminOrGlobal(user)) {
+      throw new ForbiddenException('Hanya Administrator Pusat yang dapat membuat paket Soal Tes IQ.');
+    }
+
     return this.prisma.$transaction(async (tx) => {
       const bank = await tx.questionBank.create({
         data: {
@@ -404,6 +412,7 @@ export class BankSoalService {
           semester: dto.semester || null,
           instructions: dto.instructions || null,
           isShared: dto.isShared ?? false,
+          isTesIq: Boolean(dto.isTesIq),
           totalExamQuestions: totalExam,
           teacherId,
           cabangId: user?.cabangId || null,
@@ -2382,6 +2391,7 @@ export class BankSoalService {
 
     const baseWhere: any = {
       ...activeYearFilter,
+      isTesIq: false,
       assignment: {
         status: AssignmentStatus.DISETUJUI,
       },
@@ -2389,7 +2399,7 @@ export class BankSoalService {
 
     if (mode === 'RESET' || mode === 'RESET_TRYOUT' || mode === 'RESET_EXAM') {
       const targetBanks = await this.prisma.questionBank.findMany({
-        where: activeYearFilter,
+        where: { ...activeYearFilter, isTesIq: false },
         select: { id: true },
       });
       const bankIds = targetBanks.map((b) => b.id);
@@ -2551,6 +2561,7 @@ export class BankSoalService {
     if (packageType === 'TRYOUT') {
       const where: any = {
         AND: [
+          { isTesIq: false },
           activeYearFilter,
           {
             OR: [
@@ -2651,7 +2662,7 @@ export class BankSoalService {
   }
 
   async getFilterOptions(user: any) {
-    const where: any = {};
+    const where: any = { isTesIq: false };
     if (user?.scope === 'CABANG' && user.cabangId) {
       where.OR = [
         { cabangId: user.cabangId },

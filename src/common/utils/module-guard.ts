@@ -57,3 +57,28 @@ export function assertModuleEnabled(
   }
 }
 
+export type LjkActiveMode = 'TRY_OUT' | 'UJIAN_ASLI';
+
+/**
+ * Membaca mode aktif scan LJK dari uploads/module-settings.json.
+ * Default: 'TRY_OUT' agar tidak salah masuk ke e-Rapor sebelum musim ujian resmi diaktifkan Pusat.
+ */
+export function getLjkActiveMode(): LjkActiveMode {
+  const filePath = path.join(process.cwd(), 'uploads', 'module-settings.json');
+  if (fs.existsSync(filePath)) {
+    try {
+      const raw = fs.readFileSync(filePath, 'utf-8');
+      const settings = JSON.parse(raw);
+      if (settings?.ljkActiveMode === 'UJIAN_ASLI') {
+        return 'UJIAN_ASLI';
+      }
+      if (settings?.ljkActiveMode === 'TRY_OUT') {
+        return 'TRY_OUT';
+      }
+    } catch {
+      // Fallback ke default TRY_OUT
+    }
+  }
+  return 'TRY_OUT';
+}
+
