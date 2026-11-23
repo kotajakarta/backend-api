@@ -7,10 +7,12 @@ export interface OmrExtractionResult {
   nisn: string;
   kelas: string;
   semester: string;
+  tipeUjian?: 'TRY_OUT' | 'UJIAN_ASLI' | null;
   mapel: string;
   jawaban: Record<string, string>;
   confidence: number;
   ambiguities: number[];
+  multiMarkedQuestions?: number[];
   totalSoal: number;
   jumlahBenar?: number;
   jumlahSalah?: number;

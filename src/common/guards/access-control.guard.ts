@@ -82,14 +82,19 @@ export class AccessControlGuard implements CanActivate {
         throw appError(UnauthorizedException, 'AUTH_SESI_TIDAK_VALID', 'Session invalid');
       }
 
+      const hasEnterpriseAssignment = Boolean(payload.activeAssignmentId);
       req.user = {
         ...payload,
         username: user.username || payload.username || null,
-        scope: user.scope || payload.scope,
-        divisi: user.divisi || payload.divisi,
+        scope: hasEnterpriseAssignment ? (payload.scope || user.scope) : (user.scope || payload.scope),
+        divisi: hasEnterpriseAssignment ? (payload.divisi || user.divisi) : (user.divisi || payload.divisi),
         staffId: user.staffId || payload.staffId || null,
-        cabangId: user.cabangId || user.staff?.cabangId || payload.cabangId || null,
-        wilayahId: user.wilayahId || user.staff?.wilayahId || payload.wilayahId || null,
+        cabangId: hasEnterpriseAssignment
+          ? (payload.cabangId ?? null)
+          : (user.cabangId || user.staff?.cabangId || payload.cabangId || null),
+        wilayahId: hasEnterpriseAssignment
+          ? (payload.wilayahId ?? null)
+          : (user.wilayahId || user.staff?.wilayahId || payload.wilayahId || null),
         operatorName: user.operatorName || user.staff?.name || payload.operatorName || null,
       };
 

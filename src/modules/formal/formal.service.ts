@@ -899,134 +899,265 @@ export class FormalService {
     return String(num);
   }
 
-  async prosesKenaikanKelasMassal(payload: {
-    kelasAsalId: string;
-    tahunAjaranLama: string;
-    semesterLama: string;
-    tahunAjaranBaru: string;
-    semesterBaru: string;
-    students: {
-      studentId: string;
-      statusAkhir: string;
-    }[];
-  }, user: any) {
-    // NOTE: sengaja TIDAK dibungkus $transaction — loop atas payload.students
-    // (dari request body, bisa berupa seluruh isi satu kelas) melakukan sampai
-    // ~6 query berurutan per siswa; membungkusnya dalam satu transaksi interaktif
-    // menahan satu koneksi DB selama seluruh loop, pola yang pernah menyebabkan
-    // transaksi lain menggantung >100 detik dan menghabiskan connection pool.
-    // Tiap siswa adalah record independen, tidak butuh atomicity lintas siswa.
+  private static readonly FINALIZED_KENAIKAN_STATUS = new Set<string>([
+    'NAIK_KELAS',
+    'NAIK_TINGKAT',
+    'TINGGAL_KELAS',
+    'TINGGAL_TINGKAT',
+    'LULUS',
+    'PINDAH',
+    'DROP_OUT',
+  ]);
+
+  private assertCanProcessKelasKenaikan(
+    kelas: {
+      id: string;
+      cabangId?: string | null;
+      waliKelasId?: string | null;
+      cabang?: { id: string; wilayahId?: string | null } | null;
+    },
+    user: any,
+  ): void {
+    if (!user) {
+      throw new ForbiddenException('Akses ditolak: Pengguna tidak terautentikasi.');
+    }
+    if (user.scope === 'GLOBAL') return;
+
+    if (user.scope === 'WILAYAH') {
+      if (!user.wilayahId || kelas.cabang?.wilayahId !== user.wilayahId) {
+        throw new ForbiddenException(
+          'Akses ditolak: Anda hanya dapat memproses kenaikan kelas pada cabang di wilayah Anda.',
+        );
+      }
+      return;
+    }
+
+    if (user.scope === 'CABANG') {
+      if (!user.cabangId || kelas.cabangId !== user.cabangId) {
+        throw new ForbiddenException(
+          'Akses ditolak: Anda hanya dapat memproses kenaikan kelas pada cabang Anda sendiri.',
+        );
+      }
+      return;
+    }
+
+    if (user.scope === 'WALI_KELAS') {
+      if (!user.staffId || kelas.waliKelasId !== user.staffId) {
+        throw new ForbiddenException(
+          'Akses ditolak: Wali kelas hanya dapat memproses kenaikan untuk kelas ampuannya.',
+        );
+      }
+      return;
+    }
+
+    throw new ForbiddenException(
+      'Akses ditolak: Scope pengguna Anda tidak memiliki izin memproses kenaikan kelas.',
+    );
+  }
+
+  async prosesKenaikanKelasMassal(
+    payload: {
+      kelasAsalId: string;
+      tahunAjaranLama: string;
+      semesterLama: string;
+      tahunAjaranBaru: string;
+      semesterBaru: string;
+      students: {
+        studentId: string;
+        statusAkhir: string;
+      }[];
+    },
+    user: any,
+  ) {
+    const kelasAsal = await this.prisma.kelas.findUnique({
+      where: { id: payload.kelasAsalId },
+      include: {
+        cabang: { select: { id: true, wilayahId: true } },
+      },
+    });
+    if (!kelasAsal) {
+      throw new NotFoundException('Kelas asal tidak ditemukan.');
+    }
+
+    // 1. Validasi otorisasi & isolasi tenant (Anti-IDOR)
+    this.assertCanProcessKelasKenaikan(kelasAsal, user);
+
+    // Deduplikasi studentId agar request dengan duplikat tidak memproses siswa yang sama 2x
+    const uniqueStudentMap = new Map<string, { studentId: string; statusAkhir: string }>();
+    for (const st of payload.students || []) {
+      if (st?.studentId) {
+        uniqueStudentMap.set(st.studentId, st);
+      }
+    }
+    const uniqueStudents = Array.from(uniqueStudentMap.values());
+
+    // Transaksi dilakukan per-siswa (atomik per siswa, cepat, tidak menahan connection pool lama)
     let successCount = 0;
     const tingkatTidakDikenali: string[] = [];
-    const kelasAsal = await this.prisma.kelas.findUnique({ where: { id: payload.kelasAsalId } });
+    const skippedAlreadyProcessed: string[] = [];
+    const skippedNotInClass: string[] = [];
 
-    for (const st of payload.students) {
-      // 1. Update Riwayat Lama (jika ada)
-      const oldRiwayat = await this.prisma.riwayatKelasFormal.findUnique({
-        where: {
-          studentId_tahunAjaran_semester: {
-            studentId: st.studentId,
-            tahunAjaran: payload.tahunAjaranLama,
-            semester: payload.semesterLama
-          }
-        }
-      });
+    for (const st of uniqueStudents) {
+      const [oldRiwayat, siswaFormal] = await Promise.all([
+        this.prisma.riwayatKelasFormal.findUnique({
+          where: {
+            studentId_tahunAjaran_semester: {
+              studentId: st.studentId,
+              tahunAjaran: payload.tahunAjaranLama,
+              semester: payload.semesterLama,
+            },
+          },
+        }),
+        this.prisma.siswaFormal.findUnique({
+          where: { studentId: st.studentId },
+          include: {
+            student: { select: { id: true, cabangId: true } },
+          },
+        }),
+      ]);
 
-      if (oldRiwayat) {
-        await this.prisma.riwayatKelasFormal.update({
-          where: { id: oldRiwayat.id },
-          data: { statusAkhir: st.statusAkhir }
-        });
-      } else {
-        // Buat riwayat lama jika belum ada (jaga-jaga)
-        await this.prisma.riwayatKelasFormal.create({
-          data: {
-            studentId: st.studentId,
-            kelasId: payload.kelasAsalId,
-            tahunAjaran: payload.tahunAjaranLama,
-            semester: payload.semesterLama,
-            statusAkhir: st.statusAkhir
-          }
-        });
+      const inTargetClass = Boolean(siswaFormal && siswaFormal.kelasId === payload.kelasAsalId);
+
+      // 2. Idempotency Guard: jika riwayat periode ini sudah memiliki status kenaikan final
+      //    dan siswa sudah dilepas dari kelas asal, lewati agar tidak naik tingkat ganda
+      if (
+        oldRiwayat?.statusAkhir &&
+        FormalService.FINALIZED_KENAIKAN_STATUS.has(oldRiwayat.statusAkhir) &&
+        !inTargetClass
+      ) {
+        skippedAlreadyProcessed.push(st.studentId);
+        continue;
       }
 
-      // 2. Fetch current SiswaFormal to get tingkat
-      const siswaFormal = await this.prisma.siswaFormal.findUnique({
-        where: { studentId: st.studentId }
-      });
+      // 3. Validasi keanggotaan kelas & tenant cabang per siswa (Anti-IDOR lintas siswa/cabang)
+      const sameCabang =
+        !kelasAsal.cabangId ||
+        !siswaFormal?.student?.cabangId ||
+        siswaFormal.student.cabangId === kelasAsal.cabangId;
 
-      const currentTingkat = siswaFormal?.tingkat || kelasAsal?.tingkat || '7';
+      if (!inTargetClass || !sameCabang) {
+        skippedNotInClass.push(st.studentId);
+        continue;
+      }
+
+      const currentTingkat = siswaFormal?.tingkat || kelasAsal.tingkat || '7';
       const currentTingkatNum = this.parseTingkatToNumber(currentTingkat);
       let nextTingkat = currentTingkat;
       let isLulus = st.statusAkhir === 'LULUS';
 
       if (st.statusAkhir === 'NAIK_KELAS' || st.statusAkhir === 'NAIK_TINGKAT') {
         if (currentTingkatNum !== null) {
-           if (currentTingkatNum >= 12) {
-              isLulus = true;
-           } else {
-              nextTingkat = this.formatTingkatLikeInput(currentTingkat, currentTingkatNum + 1);
-           }
+          if (currentTingkatNum >= 12) {
+            isLulus = true;
+          } else {
+            nextTingkat = this.formatTingkatLikeInput(currentTingkat, currentTingkatNum + 1);
+          }
         } else {
-          // Format tingkat tidak dikenali (bukan angka atau angka Romawi I-XII) - jangan diam-diam
-          // dianggap berhasil naik, catat supaya admin tahu perlu perbaikan data manual.
           tingkatTidakDikenali.push(`${st.studentId} (tingkat: "${currentTingkat}")`);
         }
       }
 
-      // 3. Logic berdasarkan statusAkhir
-      if (isLulus) {
-        // Lulus: Cabut dari kelas formal, ubah status pool jadi LULUS
-        await this.prisma.siswaFormal.update({
-          where: { studentId: st.studentId },
-          data: { kelasId: null, tingkat: 'LULUS' }
-        });
+      const effectiveStatusAkhir = isLulus ? 'LULUS' : st.statusAkhir;
 
-        await this.prisma.student.update({
-          where: { id: st.studentId },
-          data: { statusPool: 'LULUS' }
-        });
-
-        // Opsional: Tutup riwayat pendidikan cabang jika ada yang aktif
-        const activeRiwayatPendidikan = await this.prisma.riwayatPendidikan.findFirst({
-          where: { studentId: st.studentId, tanggalKeluar: null },
-          orderBy: { tanggalMasuk: 'desc' }
-        });
-
-        if (activeRiwayatPendidikan) {
-          await this.prisma.riwayatPendidikan.update({
-            where: { id: activeRiwayatPendidikan.id },
+      // 4. Eksekusi atomik per siswa dalam 1 transaksi singkat
+      await this.prisma.$transaction(async (tx) => {
+        if (oldRiwayat) {
+          await tx.riwayatKelasFormal.update({
+            where: { id: oldRiwayat.id },
+            data: { statusAkhir: effectiveStatusAkhir },
+          });
+        } else {
+          await tx.riwayatKelasFormal.create({
             data: {
-              tanggalKeluar: new Date(),
-              statusAkhir: 'LULUS'
-            }
+              studentId: st.studentId,
+              kelasId: payload.kelasAsalId,
+              tahunAjaran: payload.tahunAjaranLama,
+              semester: payload.semesterLama,
+              statusAkhir: effectiveStatusAkhir,
+            },
           });
         }
-      } else if (st.statusAkhir === 'PINDAH' || st.statusAkhir === 'DROP_OUT') {
-         // Sama seperti lulus, cabut dari kelas
-         await this.prisma.siswaFormal.update({
-          where: { studentId: st.studentId },
-          data: { kelasId: null }
-        });
 
-        await this.prisma.student.update({
-          where: { id: st.studentId },
-          data: { statusPool: 'DROP_OUT' }
-        });
-      } else if (st.statusAkhir === 'NAIK_KELAS' || st.statusAkhir === 'NAIK_TINGKAT' || st.statusAkhir === 'TINGGAL_KELAS' || st.statusAkhir === 'TINGGAL_TINGKAT') {
-        // Jika naik tingkat / tinggal tingkat, unassign dari kelas dan update tingkat
-        await this.prisma.siswaFormal.update({
-           where: { studentId: st.studentId },
-           data: { kelasId: null, tingkat: nextTingkat }
-        });
-      }
+        if (isLulus) {
+          await tx.siswaFormal.update({
+            where: { studentId: st.studentId },
+            data: { kelasId: null, tingkat: 'LULUS' },
+          });
+
+          await tx.student.update({
+            where: { id: st.studentId },
+            data: { statusPool: 'LULUS' },
+          });
+
+          const activeRiwayatPendidikan = await tx.riwayatPendidikan.findFirst({
+            where: { studentId: st.studentId, tanggalKeluar: null },
+            orderBy: { tanggalMasuk: 'desc' },
+          });
+
+          if (activeRiwayatPendidikan) {
+            await tx.riwayatPendidikan.update({
+              where: { id: activeRiwayatPendidikan.id },
+              data: {
+                tanggalKeluar: new Date(),
+                statusAkhir: 'LULUS',
+              },
+            });
+          }
+        } else if (st.statusAkhir === 'PINDAH' || st.statusAkhir === 'DROP_OUT') {
+          await tx.siswaFormal.update({
+            where: { studentId: st.studentId },
+            data: { kelasId: null },
+          });
+
+          const poolStatus = st.statusAkhir === 'PINDAH' ? 'MUTASI' : 'DROP_OUT';
+          await tx.student.update({
+            where: { id: st.studentId },
+            data: { statusPool: poolStatus },
+          });
+
+          // Tutup riwayat pendidikan cabang secara konsisten (sama seperti LULUS)
+          const activeRiwayatPendidikan = await tx.riwayatPendidikan.findFirst({
+            where: { studentId: st.studentId, tanggalKeluar: null },
+            orderBy: { tanggalMasuk: 'desc' },
+          });
+
+          if (activeRiwayatPendidikan) {
+            await tx.riwayatPendidikan.update({
+              where: { id: activeRiwayatPendidikan.id },
+              data: {
+                tanggalKeluar: new Date(),
+                statusAkhir: poolStatus,
+              },
+            });
+          }
+        } else if (
+          st.statusAkhir === 'NAIK_KELAS' ||
+          st.statusAkhir === 'NAIK_TINGKAT' ||
+          st.statusAkhir === 'TINGGAL_KELAS' ||
+          st.statusAkhir === 'TINGGAL_TINGKAT'
+        ) {
+          await tx.siswaFormal.update({
+            where: { studentId: st.studentId },
+            data: { kelasId: null, tingkat: nextTingkat },
+          });
+        }
+      });
 
       successCount++;
     }
 
-    const warningNote = tingkatTidakDikenali.length > 0
-      ? `, ${tingkatTidakDikenali.length} siswa tingkatnya TIDAK berubah (format tingkat tidak dikenali: ${tingkatTidakDikenali.join(', ')})`
-      : '';
+    const notes: string[] = [];
+    if (skippedAlreadyProcessed.length > 0) {
+      notes.push(`${skippedAlreadyProcessed.length} siswa dilewati karena sudah diproses sebelumnya`);
+    }
+    if (skippedNotInClass.length > 0) {
+      notes.push(`${skippedNotInClass.length} siswa dilewati karena bukan anggota kelas asal`);
+    }
+    if (tingkatTidakDikenali.length > 0) {
+      notes.push(
+        `${tingkatTidakDikenali.length} siswa tingkatnya TIDAK berubah (format tingkat tidak dikenali: ${tingkatTidakDikenali.join(', ')})`,
+      );
+    }
 
     await this.auditLogService.log(
       'UPDATE',
@@ -1034,40 +1165,83 @@ export class FormalService {
       payload.kelasAsalId,
       `Kenaikan Massal ${payload.tahunAjaranLama} -> ${payload.tahunAjaranBaru}`,
       user,
-      `Memproses ${successCount} siswa dari kelas asal ID ${payload.kelasAsalId}${warningNote}`
+      `Memproses ${successCount} siswa dari kelas asal ID ${payload.kelasAsalId}${notes.length > 0 ? ` (${notes.join('; ')})` : ''}`,
     );
 
-    return { success: true, processed: successCount, tingkatTidakDikenali };
+    return {
+      success: true,
+      processed: successCount,
+      skippedAlreadyProcessed,
+      skippedNotInClass,
+      tingkatTidakDikenali,
+    };
   }
 
-  async prosesKenaikanBulk(payload: {
-    kelasAsalIds: string[];
-    tahunAjaranLama: string;
-    semesterLama: string;
-    tahunAjaranBaru: string;
-    semesterBaru: string;
-  }, user: any) {
+  async prosesKenaikanBulk(
+    payload: {
+      kelasAsalIds: string[];
+      tahunAjaranLama: string;
+      semesterLama: string;
+      tahunAjaranBaru: string;
+      semesterBaru: string;
+    },
+    user: any,
+  ) {
+    const uniqueKelasIds = Array.from(new Set(payload.kelasAsalIds || [])).filter(Boolean);
+    if (uniqueKelasIds.length === 0) {
+      throw new BadRequestException('Daftar kelas asal tidak boleh kosong.');
+    }
+
+    // Validasi akses seluruh kelas di awal sebelum memproses satu pun kelas
+    const targetClasses = await this.prisma.kelas.findMany({
+      where: { id: { in: uniqueKelasIds } },
+      include: { cabang: { select: { id: true, wilayahId: true } } },
+    });
+    const classMap = new Map(targetClasses.map((k) => [k.id, k]));
+    for (const kelasId of uniqueKelasIds) {
+      const kelasObj = classMap.get(kelasId);
+      if (!kelasObj) {
+        throw new NotFoundException(`Kelas dengan ID ${kelasId} tidak ditemukan.`);
+      }
+      this.assertCanProcessKelasKenaikan(kelasObj, user);
+    }
+
     let totalProcessed = 0;
     const tingkatTidakDikenali: string[] = [];
-    for (const kelasId of payload.kelasAsalIds) {
+    const skippedAlreadyProcessed: string[] = [];
+    const skippedNotInClass: string[] = [];
+
+    for (const kelasId of uniqueKelasIds) {
       const students = await this.prisma.siswaFormal.findMany({ where: { kelasId } });
       if (students.length > 0) {
-        const result = await this.prosesKenaikanKelasMassal({
-          kelasAsalId: kelasId,
-          tahunAjaranLama: payload.tahunAjaranLama,
-          semesterLama: payload.semesterLama,
-          tahunAjaranBaru: payload.tahunAjaranBaru,
-          semesterBaru: payload.semesterBaru,
-          students: students.map(s => ({
-            studentId: s.studentId,
-            statusAkhir: 'NAIK_TINGKAT'
-          }))
-        }, user);
+        const result = await this.prosesKenaikanKelasMassal(
+          {
+            kelasAsalId: kelasId,
+            tahunAjaranLama: payload.tahunAjaranLama,
+            semesterLama: payload.semesterLama,
+            tahunAjaranBaru: payload.tahunAjaranBaru,
+            semesterBaru: payload.semesterBaru,
+            students: students.map((s) => ({
+              studentId: s.studentId,
+              statusAkhir: 'NAIK_TINGKAT',
+            })),
+          },
+          user,
+        );
         totalProcessed += result.processed;
         tingkatTidakDikenali.push(...result.tingkatTidakDikenali);
+        skippedAlreadyProcessed.push(...result.skippedAlreadyProcessed);
+        skippedNotInClass.push(...result.skippedNotInClass);
       }
     }
-    return { success: true, processed: totalProcessed, tingkatTidakDikenali };
+
+    return {
+      success: true,
+      processed: totalProcessed,
+      skippedAlreadyProcessed,
+      skippedNotInClass,
+      tingkatTidakDikenali,
+    };
   }
 
   async getStudentsByKelas(kelasId: string, user?: any) {

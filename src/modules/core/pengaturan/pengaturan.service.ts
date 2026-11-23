@@ -2,6 +2,14 @@ import { Injectable, Inject, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
 import { MinioService } from '../../../common/minio/minio.service.js';
 import { isCctvEnabled } from '../../../common/utils/module-guard.js';
+import {
+  DEFAULT_MAINTENANCE_MESSAGE,
+  DEFAULT_MAINTENANCE_TITLE,
+  invalidateMaintenanceCache,
+  setCachedMaintenanceConfig,
+  toMaintenancePublicState,
+  type MaintenancePublicState,
+} from '../../../common/maintenance/maintenance-state.js';
 import * as fs from 'fs';
 import * as path from 'path';
 import bcrypt from 'bcrypt';
@@ -12,6 +20,107 @@ export class PengaturanService {
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(MinioService) private readonly minioService: MinioService
   ) {}
+
+  // --- PENGATURAN MAINTENANCE ---
+
+  private async ensureMaintenanceRow() {
+    let row = await this.prisma.pengaturanMaintenance.findFirst();
+    if (!row) {
+      row = await this.prisma.pengaturanMaintenance.create({
+        data: {
+          isActive: false,
+          title: DEFAULT_MAINTENANCE_TITLE,
+          message: DEFAULT_MAINTENANCE_MESSAGE,
+          noticeMinutesBefore: 30,
+          allowSuperadminBypass: true,
+        },
+      });
+    }
+    return row;
+  }
+
+  async getMaintenanceSettings(): Promise<MaintenancePublicState> {
+    const row = await this.ensureMaintenanceRow();
+    setCachedMaintenanceConfig({
+      isActive: row.isActive,
+      title: row.title,
+      message: row.message,
+      scheduledStartAt: row.scheduledStartAt,
+      scheduledEndAt: row.scheduledEndAt,
+      noticeMinutesBefore: row.noticeMinutesBefore,
+      allowSuperadminBypass: row.allowSuperadminBypass,
+      updatedAt: row.updatedAt,
+    });
+    return toMaintenancePublicState(row);
+  }
+
+  async updateMaintenanceSettings(
+    data: {
+      isActive?: boolean;
+      title?: string;
+      message?: string;
+      scheduledStartAt?: string | null;
+      scheduledEndAt?: string | null;
+      noticeMinutesBefore?: number;
+      allowSuperadminBypass?: boolean;
+    },
+    user?: { username?: string; operatorName?: string },
+  ): Promise<MaintenancePublicState> {
+    const current = await this.ensureMaintenanceRow();
+
+    const parseOptionalDate = (val?: string | null): Date | null | undefined => {
+      if (val === undefined) return undefined;
+      if (val === null || val === '') return null;
+      const d = new Date(val);
+      if (Number.isNaN(d.getTime())) {
+        throw new BadRequestException('Format tanggal/waktu jadwal maintenance tidak valid.');
+      }
+      return d;
+    };
+
+    const nextStart = parseOptionalDate(data.scheduledStartAt);
+    const nextEnd = parseOptionalDate(data.scheduledEndAt);
+    const finalStart = nextStart !== undefined ? nextStart : current.scheduledStartAt;
+    const finalEnd = nextEnd !== undefined ? nextEnd : current.scheduledEndAt;
+    if (finalStart && finalEnd && finalEnd <= finalStart) {
+      throw new BadRequestException('Estimasi waktu selesai harus lebih lambat dari jadwal mulai.');
+    }
+
+    const parsedNotice =
+      data.noticeMinutesBefore !== undefined
+        ? Math.max(0, Math.min(1440, Math.floor(Number(data.noticeMinutesBefore) || 0)))
+        : undefined;
+
+    const updated = await this.prisma.pengaturanMaintenance.update({
+      where: { id: current.id },
+      data: {
+        ...(data.isActive !== undefined ? { isActive: Boolean(data.isActive) } : {}),
+        ...(data.title !== undefined ? { title: data.title.trim() || DEFAULT_MAINTENANCE_TITLE } : {}),
+        ...(data.message !== undefined ? { message: data.message.trim() || DEFAULT_MAINTENANCE_MESSAGE } : {}),
+        ...(nextStart !== undefined ? { scheduledStartAt: nextStart } : {}),
+        ...(nextEnd !== undefined ? { scheduledEndAt: nextEnd } : {}),
+        ...(parsedNotice !== undefined ? { noticeMinutesBefore: parsedNotice } : {}),
+        ...(data.allowSuperadminBypass !== undefined
+          ? { allowSuperadminBypass: Boolean(data.allowSuperadminBypass) }
+          : {}),
+        updatedBy: user?.operatorName || user?.username || current.updatedBy,
+      },
+    });
+
+    invalidateMaintenanceCache();
+    setCachedMaintenanceConfig({
+      isActive: updated.isActive,
+      title: updated.title,
+      message: updated.message,
+      scheduledStartAt: updated.scheduledStartAt,
+      scheduledEndAt: updated.scheduledEndAt,
+      noticeMinutesBefore: updated.noticeMinutesBefore,
+      allowSuperadminBypass: updated.allowSuperadminBypass,
+      updatedAt: updated.updatedAt,
+    });
+
+    return toMaintenancePublicState(updated);
+  }
 
   // --- PENGATURAN AKADEMIK ---
 

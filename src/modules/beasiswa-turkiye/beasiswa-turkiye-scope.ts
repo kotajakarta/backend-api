@@ -65,14 +65,26 @@ export function assertAksesPeserta(
 export function hitungPersenKelengkapanVisa(
   peserta: { hardCopyFotoBiometrik: boolean; jenisSuratIzinWali?: string | null },
   berkasList: { jenisBerkas: string; statusVerifikasi: string }[],
+  customRequiredBerkas?: readonly string[] | null,
 ): { lengkap: number; total: number; persentase: number } {
-  const total = VISA_CHECKLIST_DOCS.length + 2; // 18 item
   const terunggah = new Set(
     berkasList
       .filter((b) => b.statusVerifikasi !== 'REVISI')
       .map((b) => b.jenisBerkas),
   );
 
+  const customDocs = (customRequiredBerkas ?? []).filter((k) => k && k !== 'SCAN_VISA');
+  if (customDocs.length > 0) {
+    const total = customDocs.length;
+    let lengkap = 0;
+    for (const kode of customDocs) {
+      if (terunggah.has(kode)) lengkap++;
+    }
+    const persentase = Math.round((lengkap / total) * 100);
+    return { lengkap, total, persentase };
+  }
+
+  const total = VISA_CHECKLIST_DOCS.length + 2; // 18 item default
   let lengkap = 0;
   for (const kode of VISA_CHECKLIST_DOCS) {
     if (terunggah.has(kode)) lengkap++;
@@ -176,7 +188,8 @@ const PESERTA_LOG_FIELD_DEFS: ReadonlyArray<{
   { field: 'yurtAsal', label: 'Asrama Asal' },
   { field: 'namaGuruPembimbing', label: 'Guru Pembimbing' },
   { field: 'noHpGuruPembimbing', label: 'HP Pembimbing' },
-  { field: 'validasiKursus', label: 'Validasi Kursus' },
+  { field: 'validasiKursus', label: 'Validasi Tingkat Cabang' },
+  { field: 'jenisVisa', label: 'Jenis Visa' },
   { field: 'validasiMintika', label: 'Validasi Mıntıka' },
   { field: 'validasiBolge', label: 'Validasi Bölge' },
   { field: 'validasiRikBolge', label: 'Validasi RİK Bölge' },

@@ -49,6 +49,7 @@ model PesertaTurkiye {
   validasiRikBolge Boolean @default(false) @map("validasi_rik_bolge")
 
   // 5. Pengurusan Visa (Vize Temini - dikontrol BEASISWA_TURKIYE_VISA)
+  jenisVisa           String?   @map("jenis_visa")
   basvuruDurumu       String?   @map("basvuru_durumu") // 'Yapildi' | 'Yapilmadi'
   noReferansVisa      String?   @map("no_referans_visa")
   noPermohonanVisaVps String?   @map("no_permohonan_visa_vps")
@@ -234,5 +235,19 @@ model YurtTurkiye {
 
   @@unique([mintikaId, nama])
   @@map("yurt_turkiye")
+  @@schema("pesantren")
+}
+
+model JenisVisaTurkiye {
+  id               String   @id @default(uuid())
+  nama             String   @unique
+  keterangan       String?
+  activeCategories Json?    @map("active_categories")
+  requiredBerkas   Json?    @map("required_berkas")
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@map("jenis_visa_turkiye")
   @@schema("pesantren")
 }

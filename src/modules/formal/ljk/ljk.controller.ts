@@ -79,19 +79,21 @@ export class LjkController {
    * Endpoint riwayat hasil LJK
    */
   @Get()
+  @RequirePermission('RAPOR_MUADALAH', 'read')
   async getLjkResults(
     @Req() req: any,
     @Query('kodeCabang') kodeCabang?: string,
     @Query('mapel') mapel?: string,
     @Query('kelas') kelas?: string,
     @Query('semester') semester?: string,
+    @Query('tipeUjian') tipeUjian?: string,
     @Query('nisn') nisn?: string,
     @Query('search') search?: string,
     @Query('page') page?: number,
     @Query('limit') limit?: number,
   ) {
     return this.ljkService.getLjkResults(
-      { kodeCabang, mapel, kelas, semester, nisn, search, page, limit },
+      { kodeCabang, mapel, kelas, semester, tipeUjian, nisn, search, page, limit },
       req.user,
     );
   }

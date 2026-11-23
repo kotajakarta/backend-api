@@ -26,6 +26,7 @@ import {
   simpanBerkasTurkiye,
 } from './beasiswa-turkiye.storage.js';
 import type {
+  BulkTarikPesertaTurkiyeDto,
   CreateAngkatanDto,
   CreateBolgeDto,
   CreateMintikaDto,
@@ -34,6 +35,7 @@ import type {
   UpdateKomparasiPasporDto,
   UpdateNamaPenempatanDto,
   UpdateVisaTiketTurkiyeDto,
+  UpsertJenisVisaDto,
   UpsertPesertaTurkiyeDto,
   VerifikasiBerkasTurkiyeDto,
 } from './dto/beasiswa-turkiye.dto.js';
@@ -93,17 +95,35 @@ const toDateOrNull = (val?: string | null): Date | null | undefined => {
 export class BeasiswaTurkiyeService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
+  private async resolveNamaEsantriMap(studentIds: Array<string | null | undefined>): Promise<Map<string, string>> {
+    const ids = Array.from(new Set(studentIds.filter((id): id is string => Boolean(id))));
+    if (ids.length === 0) return new Map();
+    const students = await this.prisma.student.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, biodata: { select: { fullName: true } } },
+    });
+    const map = new Map<string, string>();
+    for (const s of students) {
+      if (s.biodata?.fullName) map.set(s.id, s.biodata.fullName);
+    }
+    return map;
+  }
+
   private perkayaPeserta<
     T extends {
+      studentId?: string | null;
+      jenisVisa?: string | null;
       tanggalLahirPaspor: Date | null;
       hardCopyFotoBiometrik: boolean;
       jenisSuratIzinWali: string | null;
       berkas: { jenisBerkas: string; statusVerifikasi: string }[];
     },
-  >(p: T) {
-    const kelengkapanVisa = hitungPersenKelengkapanVisa(p, p.berkas);
+  >(p: T, namaEsantriMap?: Map<string, string>, jenisVisaBerkasMap?: Map<string, string[]>) {
+    const customBerkas = p.jenisVisa ? (jenisVisaBerkasMap?.get(p.jenisVisa) ?? null) : null;
+    const kelengkapanVisa = hitungPersenKelengkapanVisa(p, p.berkas, customBerkas);
     const usia = hitungUsia(p.tanggalLahirPaspor);
-    return { ...p, usia, kelengkapanVisa };
+    const namaLengkapEsantri = p.studentId ? (namaEsantriMap?.get(p.studentId) ?? null) : null;
+    return { ...p, usia, kelengkapanVisa, namaLengkapEsantri };
   }
 
   async listAngkatan() {
@@ -143,7 +163,12 @@ export class BeasiswaTurkiyeService {
     });
   }
 
-  async listSantriCabang(user: UserKonteksTurkiye, cabangIdQuery?: string, search?: string) {
+  async listSantriCabang(
+    user: UserKonteksTurkiye,
+    cabangIdQuery?: string,
+    search?: string,
+    angkatanId?: string,
+  ) {
     const cabangId = user.scope === 'CABANG' ? user.cabangId : cabangIdQuery;
     const where: Record<string, unknown> = { isActive: true };
     if (cabangId) {
@@ -165,28 +190,50 @@ export class BeasiswaTurkiyeService {
       where.biodata = biodataWhere;
     }
 
-    const list = await this.prisma.student.findMany({
-      where,
-      take: 30,
-      orderBy: { biodata: { fullName: 'asc' } },
-      select: {
-        id: true,
-        cabangId: true,
-        wilayahId: true,
-        cabang: { select: { id: true, name: true } },
-        biodata: {
-          select: {
-            fullName: true,
-            nisLokal: true,
-            noGlodemy: true,
-            jenisKelamin: true,
-            tempatLahir: true,
-            tanggalLahir: true,
-            nik: true,
+    const [list, registered] = await Promise.all([
+      this.prisma.student.findMany({
+        where,
+        take: 300,
+        orderBy: { biodata: { fullName: 'asc' } },
+        select: {
+          id: true,
+          cabangId: true,
+          wilayahId: true,
+          cabang: { select: { id: true, name: true } },
+          biodata: {
+            select: {
+              fullName: true,
+              nisLokal: true,
+              noGlodemy: true,
+              jenisKelamin: true,
+              tempatLahir: true,
+              tanggalLahir: true,
+              nik: true,
+            },
+          },
+          dataDaimi: {
+            select: {
+              grup: { select: { jenis: true, name: true } },
+              kelas: { select: { grup: { select: { jenis: true, name: true } } } },
+            },
+          },
+          siswaFormal: {
+            select: {
+              tingkat: true,
+              kelas: { select: { tingkat: true, name: true } },
+            },
           },
         },
-      },
-    });
+      }),
+      angkatanId
+        ? this.prisma.pesertaTurkiye.findMany({
+            where: { angkatanId, studentId: { not: null } },
+            select: { studentId: true },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const registeredSet = new Set(registered.map((r) => r.studentId).filter(Boolean));
 
     return list.map((s) => ({
       id: s.id,
@@ -200,6 +247,15 @@ export class BeasiswaTurkiyeService {
       cabangId: s.cabangId,
       wilayahId: s.wilayahId,
       cabang: s.cabang,
+      jenisGrupDaimi:
+        s.dataDaimi?.grup?.jenis ||
+        s.dataDaimi?.kelas?.grup?.jenis ||
+        null,
+      tingkat:
+        s.siswaFormal?.tingkat ||
+        s.siswaFormal?.kelas?.tingkat ||
+        null,
+      sudahTerdaftar: registeredSet.has(s.id),
     }));
   }
 
@@ -255,7 +311,22 @@ export class BeasiswaTurkiyeService {
       },
     });
 
-    return rows.map((r) => this.perkayaPeserta(r));
+    const [namaMap, jenisVisaRows] = await Promise.all([
+      this.resolveNamaEsantriMap(rows.map((r) => r.studentId)),
+      this.prisma.jenisVisaTurkiye.findMany({
+        select: { nama: true, requiredBerkas: true },
+      }),
+    ]);
+    const jenisVisaBerkasMap = new Map<string, string[]>();
+    for (const jv of jenisVisaRows) {
+      if (Array.isArray(jv.requiredBerkas)) {
+        jenisVisaBerkasMap.set(
+          jv.nama,
+          jv.requiredBerkas.filter((x): x is string => typeof x === 'string'),
+        );
+      }
+    }
+    return rows.map((r) => this.perkayaPeserta(r, namaMap, jenisVisaBerkasMap));
   }
 
   async getPeserta(user: UserKonteksTurkiye, id: string) {
@@ -270,7 +341,110 @@ export class BeasiswaTurkiyeService {
     });
     if (!row) throw new NotFoundException('Peserta Beasiswa Turkiye tidak ditemukan.');
     assertAksesPeserta(user, row);
-    return this.perkayaPeserta(row);
+    const namaMap = await this.resolveNamaEsantriMap([row.studentId]);
+    return this.perkayaPeserta(row, namaMap);
+  }
+
+  async bulkTarikPeserta(user: UserAktorTurkiye, dto: BulkTarikPesertaTurkiyeDto) {
+    const angkatan = await this.prisma.angkatanTurkiye.findUnique({ where: { id: dto.angkatanId } });
+    if (!angkatan) throw new NotFoundException('Angkatan tidak ditemukan.');
+
+    const uniqueIds = Array.from(new Set(dto.studentIds || [])).filter(Boolean);
+    if (uniqueIds.length === 0) {
+      throw new BadRequestException('Pilih minimal 1 santri untuk ditarik.');
+    }
+
+    const [students, existingPeserta] = await Promise.all([
+      this.prisma.student.findMany({
+        where: { id: { in: uniqueIds }, isActive: true },
+        include: {
+          cabang: {
+            select: {
+              id: true,
+              name: true,
+              wilayahId: true,
+              wilayah: { select: { name: true } },
+            },
+          },
+          biodata: {
+            select: {
+              fullName: true,
+              noGlodemy: true,
+              jenisKelamin: true,
+              tempatLahir: true,
+              tanggalLahir: true,
+              nik: true,
+            },
+          },
+        },
+      }),
+      this.prisma.pesertaTurkiye.findMany({
+        where: { angkatanId: dto.angkatanId, studentId: { in: uniqueIds } },
+        select: { studentId: true },
+      }),
+    ]);
+
+    const existingSet = new Set(existingPeserta.map((p) => p.studentId).filter(Boolean));
+    const createdIds: string[] = [];
+    let skippedCount = 0;
+
+    for (const st of students) {
+      if (existingSet.has(st.id)) {
+        skippedCount++;
+        continue;
+      }
+      if (!st.cabang || !st.cabang.wilayahId) {
+        skippedCount++;
+        continue;
+      }
+
+      const jenisKelamin: 'L' | 'P' = st.biodata?.jenisKelamin === 'P' ? 'P' : 'L';
+      assertAksesPeserta(user, {
+        cabangId: st.cabang.id,
+        wilayahId: st.cabang.wilayahId,
+        jenisKelamin,
+      });
+
+      const fullName = (st.biodata?.fullName || '').trim() || 'Santri';
+      const created = await this.prisma.pesertaTurkiye.create({
+        data: {
+          angkatanId: dto.angkatanId,
+          studentId: st.id,
+          cabangId: st.cabang.id,
+          wilayahId: st.cabang.wilayahId,
+          jenisKelamin,
+          negaraAsal: 'Indonesia',
+          mintikaAsal: st.cabang.wilayah?.name || null,
+          yurtAsal: st.cabang.name,
+          glodemyNo: st.biodata?.noGlodemy ?? null,
+          nik: st.biodata?.nik ?? null,
+          namaDepanPaspor: fullName,
+          namaBelakangPaspor: null,
+          tempatLahirPaspor: st.biodata?.tempatLahir ?? null,
+          tanggalLahirPaspor: st.biodata?.tanggalLahir ?? null,
+          statusAlur: 'DRAFT',
+        },
+      });
+
+      createdIds.push(created.id);
+      const genderLabel = jenisKelamin === 'L' ? 'Putra' : 'Putri';
+      await this.prisma.logPasporTurkiye.create({
+        data: buildLogPayload(user, created, 'TAMBAH_DATA', [
+          {
+            field: 'peserta',
+            label: 'Tarik Santri Cabang',
+            lama: null,
+            baru: `${fullName} (${genderLabel}) — ${st.cabang.name}`,
+          },
+        ]),
+      });
+    }
+
+    return {
+      createdCount: createdIds.length,
+      skippedCount,
+      createdIds,
+    };
   }
 
   async createPeserta(user: UserAktorTurkiye, dto: UpsertPesertaTurkiyeDto) {
@@ -361,6 +535,7 @@ export class BeasiswaTurkiyeService {
         statusKelengkapanMuvafakat: dto.statusKelengkapanMuvafakat ?? null,
         jenisSuratIzinWali: dto.jenisSuratIzinWali ?? null,
         hardCopyFotoBiometrik: dto.hardCopyFotoBiometrik ?? false,
+        jenisVisa: dto.jenisVisa ?? null,
         statusAlur: dto.statusAlur ?? 'DRAFT',
       },
       include: {
@@ -384,13 +559,44 @@ export class BeasiswaTurkiyeService {
       ]),
     });
 
-    return this.perkayaPeserta(created);
+    const namaMap = await this.resolveNamaEsantriMap([created.studentId]);
+    return this.perkayaPeserta(created, namaMap);
   }
 
   async updatePeserta(user: UserAktorTurkiye, id: string, dto: Partial<UpsertPesertaTurkiyeDto>) {
     const existing = await this.prisma.pesertaTurkiye.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Peserta tidak ditemukan.');
     assertAksesPeserta(user, existing);
+
+    const akanMengaktifkanValidasi =
+      (dto.validasiKursus === true && !existing.validasiKursus) ||
+      (dto.validasiMintika === true && !existing.validasiMintika) ||
+      (dto.validasiBolge === true && !existing.validasiBolge) ||
+      (dto.validasiRikBolge === true && !existing.validasiRikBolge);
+
+    if (akanMengaktifkanValidasi) {
+      const cekTerisi = (val: unknown): boolean => {
+        if (val === null || val === undefined) return false;
+        if (typeof val === 'string') return val.trim().length > 0;
+        return true;
+      };
+      const mergedIdentitas: ReadonlyArray<readonly [string, unknown]> = [
+        ['Nama Depan Paspor (ADI)', dto.namaDepanPaspor !== undefined ? dto.namaDepanPaspor : existing.namaDepanPaspor],
+        ['Nama Belakang Paspor (SOYADI)', dto.namaBelakangPaspor !== undefined ? dto.namaBelakangPaspor : existing.namaBelakangPaspor],
+        ['Nomor Paspor', dto.nomorPaspor !== undefined ? dto.nomorPaspor : existing.nomorPaspor],
+        ['Tempat Lahir (Sesuai Paspor)', dto.tempatLahirPaspor !== undefined ? dto.tempatLahirPaspor : existing.tempatLahirPaspor],
+        ['Tanggal Lahir (Sesuai Paspor)', dto.tanggalLahirPaspor !== undefined ? toDateOrNull(dto.tanggalLahirPaspor) : existing.tanggalLahirPaspor],
+        ['Tanggal Terbit Paspor', dto.tanggalTerbitPaspor !== undefined ? toDateOrNull(dto.tanggalTerbitPaspor) : existing.tanggalTerbitPaspor],
+        ['Tanggal Kadaluarsa Paspor', dto.tanggalExpiredPaspor !== undefined ? toDateOrNull(dto.tanggalExpiredPaspor) : existing.tanggalExpiredPaspor],
+        ['Kantor Imigrasi Penerbit', dto.kantorPenerbitPaspor !== undefined ? dto.kantorPenerbitPaspor : existing.kantorPenerbitPaspor],
+      ];
+      const kosong = mergedIdentitas.filter(([, v]) => !cekTerisi(v)).map(([label]) => label);
+      if (kosong.length > 0) {
+        throw new BadRequestException(
+          `Validasi Paspor tidak dapat dicentang sebelum seluruh data Identitas & Paspor lengkap. Field kosong: ${kosong.join(', ')}.`,
+        );
+      }
+    }
 
     const updated = await this.prisma.pesertaTurkiye.update({
       where: { id },
@@ -444,6 +650,7 @@ export class BeasiswaTurkiyeService {
         ...(dto.statusKelengkapanMuvafakat !== undefined ? { statusKelengkapanMuvafakat: dto.statusKelengkapanMuvafakat } : {}),
         ...(dto.jenisSuratIzinWali !== undefined ? { jenisSuratIzinWali: dto.jenisSuratIzinWali } : {}),
         ...(dto.hardCopyFotoBiometrik !== undefined ? { hardCopyFotoBiometrik: dto.hardCopyFotoBiometrik } : {}),
+        ...(dto.jenisVisa !== undefined ? { jenisVisa: dto.jenisVisa || null } : {}),
         ...(dto.statusAlur !== undefined ? { statusAlur: dto.statusAlur } : {}),
       },
       include: {
@@ -464,7 +671,8 @@ export class BeasiswaTurkiyeService {
       });
     }
 
-    return this.perkayaPeserta(updated);
+    const namaMap = await this.resolveNamaEsantriMap([updated.studentId]);
+    return this.perkayaPeserta(updated, namaMap);
   }
 
   async listLogAktivitas(user: UserKonteksTurkiye, angkatanId?: string) {
@@ -521,6 +729,30 @@ export class BeasiswaTurkiyeService {
     if (!existing) throw new NotFoundException('Peserta tidak ditemukan.');
     assertAksesPeserta(user, existing);
 
+    if (dto.statusKomparasiPaspor === 'COCOK') {
+      const cekTerisi = (val: unknown): boolean => {
+        if (val === null || val === undefined) return false;
+        if (typeof val === 'string') return val.trim().length > 0;
+        return true;
+      };
+      const bidangWajib: ReadonlyArray<readonly [string, unknown]> = [
+        ['Nama Depan Paspor (ADI)', existing.namaDepanPaspor],
+        ['Nama Belakang Paspor (SOYADI)', existing.namaBelakangPaspor],
+        ['Nomor Paspor', existing.nomorPaspor],
+        ['Tempat Lahir (Paspor)', existing.tempatLahirPaspor],
+        ['Tanggal Lahir (Paspor)', existing.tanggalLahirPaspor],
+        ['Tgl Terbit Paspor', existing.tanggalTerbitPaspor],
+        ['Tgl Kadaluarsa Paspor', existing.tanggalExpiredPaspor],
+        ['Kantor Imigrasi Penerbit', existing.kantorPenerbitPaspor],
+      ];
+      const kosong = bidangWajib.filter(([, v]) => !cekTerisi(v)).map(([label]) => label);
+      if (kosong.length > 0) {
+        throw new BadRequestException(
+          `Tidak dapat menandai Cocok karena masih ada data paspor yang kosong: ${kosong.join(', ')}.`,
+        );
+      }
+    }
+
     const namaAktor = resolveNamaAktor(user);
     const catatan = dto.catatanKomparasiPaspor?.trim() || null;
 
@@ -558,7 +790,8 @@ export class BeasiswaTurkiyeService {
       }),
     ]);
 
-    return this.perkayaPeserta(updated);
+    const namaMap = await this.resolveNamaEsantriMap([updated.studentId]);
+    return this.perkayaPeserta(updated, namaMap);
   }
 
   async updateVisaTiket(user: UserAktorTurkiye, id: string, dto: UpdateVisaTiketTurkiyeDto) {
@@ -585,6 +818,7 @@ export class BeasiswaTurkiyeService {
     const updated = await this.prisma.pesertaTurkiye.update({
       where: { id },
       data: {
+        ...(dto.jenisVisa !== undefined ? { jenisVisa: dto.jenisVisa || null } : {}),
         ...(dto.basvuruDurumu !== undefined ? { basvuruDurumu: dto.basvuruDurumu } : {}),
         ...(dto.noReferansVisa !== undefined ? { noReferansVisa: dto.noReferansVisa } : {}),
         ...(dto.noPermohonanVisaVps !== undefined ? { noPermohonanVisaVps: dto.noPermohonanVisaVps } : {}),
@@ -639,7 +873,8 @@ export class BeasiswaTurkiyeService {
       });
     }
 
-    return this.perkayaPeserta(updated);
+    const namaMap = await this.resolveNamaEsantriMap([updated.studentId]);
+    return this.perkayaPeserta(updated, namaMap);
   }
 
   async deletePeserta(user: UserAktorTurkiye, id: string) {
@@ -860,5 +1095,67 @@ export class BeasiswaTurkiyeService {
 
   async deleteYurt(id: string) {
     return this.prisma.yurtTurkiye.delete({ where: { id } });
+  }
+
+  // ===== Master Jenis Visa Turki =====
+  async listJenisVisa() {
+    return this.prisma.jenisVisaTurkiye.findMany({
+      orderBy: { nama: 'asc' },
+    });
+  }
+
+  async createJenisVisa(dto: UpsertJenisVisaDto) {
+    const nama = dto.nama.trim();
+    if (!nama) throw new BadRequestException('Nama jenis visa wajib diisi.');
+    const dup = await this.prisma.jenisVisaTurkiye.findUnique({ where: { nama } });
+    if (dup) throw new ConflictException(`Jenis visa "${nama}" sudah ada.`);
+    return this.prisma.jenisVisaTurkiye.create({
+      data: {
+        nama,
+        keterangan: dto.keterangan?.trim() || null,
+        activeCategories: dto.activeCategories
+          ? (dto.activeCategories as unknown as Prisma.InputJsonValue)
+          : Prisma.DbNull,
+        requiredBerkas: dto.requiredBerkas
+          ? (dto.requiredBerkas as unknown as Prisma.InputJsonValue)
+          : Prisma.DbNull,
+        isActive: dto.isActive ?? true,
+      },
+    });
+  }
+
+  async updateJenisVisa(id: string, dto: UpsertJenisVisaDto) {
+    const nama = dto.nama.trim();
+    if (!nama) throw new BadRequestException('Nama jenis visa wajib diisi.');
+    const dup = await this.prisma.jenisVisaTurkiye.findFirst({
+      where: { nama, NOT: { id } },
+    });
+    if (dup) throw new ConflictException(`Jenis visa "${nama}" sudah ada.`);
+    return this.prisma.jenisVisaTurkiye.update({
+      where: { id },
+      data: {
+        nama,
+        ...(dto.keterangan !== undefined ? { keterangan: dto.keterangan?.trim() || null } : {}),
+        ...(dto.activeCategories !== undefined
+          ? {
+              activeCategories: dto.activeCategories
+                ? (dto.activeCategories as unknown as Prisma.InputJsonValue)
+                : Prisma.DbNull,
+            }
+          : {}),
+        ...(dto.requiredBerkas !== undefined
+          ? {
+              requiredBerkas: dto.requiredBerkas
+                ? (dto.requiredBerkas as unknown as Prisma.InputJsonValue)
+                : Prisma.DbNull,
+            }
+          : {}),
+        ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
+      },
+    });
+  }
+
+  async deleteJenisVisa(id: string) {
+    return this.prisma.jenisVisaTurkiye.delete({ where: { id } });
   }
 }

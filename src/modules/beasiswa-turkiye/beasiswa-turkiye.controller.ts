@@ -22,6 +22,7 @@ import { RequirePermission } from '../../common/decorators/access-control.decora
 import { BeasiswaTurkiyeService } from './beasiswa-turkiye.service.js';
 import { MAX_BERKAS_TURKIYE_BYTES } from './beasiswa-turkiye.storage.js';
 import {
+  BulkTarikPesertaTurkiyeDto,
   CreateAngkatanDto,
   CreateBolgeDto,
   CreateMintikaDto,
@@ -30,6 +31,7 @@ import {
   UpdateKomparasiPasporDto,
   UpdateNamaPenempatanDto,
   UpdateVisaTiketTurkiyeDto,
+  UpsertJenisVisaDto,
   UpsertPesertaTurkiyeDto,
   VerifikasiBerkasTurkiyeDto,
 } from './dto/beasiswa-turkiye.dto.js';
@@ -73,8 +75,9 @@ export class BeasiswaTurkiyeController {
     @Request() req: { user: any },
     @Query('cabangId') cabangId?: string,
     @Query('search') search?: string,
+    @Query('angkatanId') angkatanId?: string,
   ) {
-    return this.service.listSantriCabang(req.user, cabangId, search);
+    return this.service.listSantriCabang(req.user, cabangId, search, angkatanId);
   }
 
   @Get('peserta')
@@ -100,6 +103,12 @@ export class BeasiswaTurkiyeController {
   @RequirePermission('BEASISWA_TURKIYE', 'read')
   getPeserta(@Request() req: { user: any }, @Param('id') id: string) {
     return this.service.getPeserta(req.user, id);
+  }
+
+  @Post('peserta/bulk-tarik')
+  @RequirePermission('BEASISWA_TURKIYE', 'create')
+  bulkTarikPeserta(@Request() req: { user: any }, @Body() dto: BulkTarikPesertaTurkiyeDto) {
+    return this.service.bulkTarikPeserta(req.user, dto);
   }
 
   @Post('peserta')
@@ -251,5 +260,30 @@ export class BeasiswaTurkiyeController {
   @RequirePermission('BEASISWA_TURKIYE_VISA', 'update')
   deleteYurt(@Param('id') id: string) {
     return this.service.deleteYurt(id);
+  }
+
+  // ===== Setting Master Jenis Visa =====
+  @Get('jenis-visa')
+  @RequirePermission('BEASISWA_TURKIYE', 'read')
+  listJenisVisa() {
+    return this.service.listJenisVisa();
+  }
+
+  @Post('jenis-visa')
+  @RequirePermission('BEASISWA_TURKIYE_VISA', 'update')
+  createJenisVisa(@Body() dto: UpsertJenisVisaDto) {
+    return this.service.createJenisVisa(dto);
+  }
+
+  @Put('jenis-visa/:id')
+  @RequirePermission('BEASISWA_TURKIYE_VISA', 'update')
+  updateJenisVisa(@Param('id') id: string, @Body() dto: UpsertJenisVisaDto) {
+    return this.service.updateJenisVisa(id, dto);
+  }
+
+  @Delete('jenis-visa/:id')
+  @RequirePermission('BEASISWA_TURKIYE_VISA', 'update')
+  deleteJenisVisa(@Param('id') id: string) {
+    return this.service.deleteJenisVisa(id);
   }
 }

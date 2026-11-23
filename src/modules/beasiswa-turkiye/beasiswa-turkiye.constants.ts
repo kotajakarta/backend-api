@@ -34,13 +34,19 @@ export const DEFINISI_BERKAS_TURKIYE: readonly DefinisiBerkas[] = [
   { kode: 'SURAT_IZIN_WALI', label: 'Surat Izin Wali (Veli Rıza Mektubu)', grup: 'VISA_BERKAS', khususVisaModule: false },
   { kode: 'MUTASI_REKENING_ORTU', label: 'Mutasi Rekening Orang Tua', grup: 'VISA_BERKAS', khususVisaModule: false },
   { kode: 'SURAT_KETERANGAN_YTS', label: 'Surat Keterangan YTS / Yayasan', grup: 'VISA_BERKAS', khususVisaModule: false },
-  { kode: 'RESERVASI_TIKET', label: 'Bukti Reservasi Tiket', grup: 'VISA_BERKAS', khususVisaModule: false },
+  { kode: 'RESERVASI_TIKET', label: 'Bukti Reservasi Tiket (Booking Details)', grup: 'VISA_BERKAS', khususVisaModule: false },
+  { kode: 'ENTRY_FORM_TURKI', label: 'Formulir Masuk Turki — Entry Form (Undertaking Letter)', grup: 'VISA_BERKAS', khususVisaModule: false },
+  { kode: 'PAYMENT_INVOICE', label: 'Bukti Pembayaran (Payment Invoice)', grup: 'VISA_BERKAS', khususVisaModule: false },
+  { kode: 'QUESTION_FOR_TURKIYE', label: 'Kuesioner Turki (Question for Türkiye)', grup: 'VISA_BERKAS', khususVisaModule: false },
+  { kode: 'HISTORY_TRAVEL', label: 'Riwayat Perjalanan Luar Negeri (History Travel)', grup: 'VISA_BERKAS', khususVisaModule: false },
+  { kode: 'TURKISH_LANGUAGE_COURSE_FORM', label: 'Formulir Kursus Bahasa Turki (Turkish Language Course Form)', grup: 'VISA_BERKAS', khususVisaModule: false },
+  { kode: 'PASPOR_PENDAMPING', label: 'Salinan Paspor Pendamping (Jika Ada Pendamping)', grup: 'VISA_BERKAS', khususVisaModule: false },
 
   // Grup 15: Dokumen Pemenuhan Visa (İfa Evrakları - dikontrol BEASISWA_TURKIYE_VISA)
   { kode: 'SKCK_TURKI', label: 'SKCK Bahasa Turki / Terjemahan', grup: 'IFA_KOMISI', khususVisaModule: true },
-  { kode: 'SURAT_AKOMODASI_YAYASAN', label: 'Surat Keterangan Akomodasi Yayasan', grup: 'IFA_KOMISI', khususVisaModule: true },
-  { kode: 'LOA_KURSUS_BAHASA', label: 'LoA / Surat Penerimaan Kursus Bahasa', grup: 'IFA_KOMISI', khususVisaModule: true },
-  { kode: 'REKENING_KORAN_YAYASAN', label: 'Rekening Koran Yayasan', grup: 'IFA_KOMISI', khususVisaModule: true },
+  { kode: 'SURAT_AKOMODASI_YAYASAN', label: 'Surat Jaminan Sponsor / Akomodasi Yayasan — Taahhütname (Tahutname)', grup: 'IFA_KOMISI', khususVisaModule: true },
+  { kode: 'LOA_KURSUS_BAHASA', label: 'Surat Penerimaan / Undangan — LOA (Letter of Acceptance) / Davetiye', grup: 'IFA_KOMISI', khususVisaModule: true },
+  { kode: 'REKENING_KORAN_YAYASAN', label: 'Rekening Koran Yayasan (TTD & Stempel Basah Bank)', grup: 'IFA_KOMISI', khususVisaModule: true },
   { kode: 'POLIS_ASURANSI_KESEHATAN', label: 'Polis Asuransi Kesehatan', grup: 'IFA_KOMISI', khususVisaModule: true },
 ] as const;
 

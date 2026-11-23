@@ -79,6 +79,7 @@ export const ALL_SYSTEM_MODULES = [
   // 9. Beasiswa Turkiye
   { code: 'BEASISWA_TURKIYE', name: 'Beasiswa Turkiye (Data & Berkas)', group: 'Beasiswa Turkiye', description: 'Pendataan paspor, keluarga, pelajaran, dan berkas persyaratan santri ke Turki' },
   { code: 'BEASISWA_TURKIYE_VISA', name: 'Beasiswa Turkiye (Visa, Tiket & Penempatan)', group: 'Beasiswa Turkiye', description: 'Pengurusan visa, tiket keberangkatan, dan penempatan di Turki' },
+  { code: 'TES_IQ', name: 'Tes IQ Santri (LJK OMR & Skor)', group: 'Akademik & Evaluasi', description: 'Pengelolaan sesi Tes IQ, cetak LJK A4, upload OMR cabang, dan hasil skor IQ khusus pusat' },
 ];
 
 async function main() {

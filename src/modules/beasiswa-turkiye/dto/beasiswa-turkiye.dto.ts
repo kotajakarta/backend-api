@@ -1,7 +1,10 @@
 import {
+  ArrayMinSize,
+  IsArray,
   IsBoolean,
   IsIn,
   IsInt,
+  IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
@@ -37,6 +40,17 @@ export class UpdateAngkatanDto {
   @IsOptional()
   @IsString()
   keterangan?: string;
+}
+
+export class BulkTarikPesertaTurkiyeDto {
+  @IsString()
+  @IsNotEmpty({ message: 'angkatanId wajib diisi' })
+  angkatanId!: string;
+
+  @IsArray()
+  @ArrayMinSize(1, { message: 'Pilih minimal 1 santri untuk ditarik' })
+  @IsString({ each: true })
+  studentIds!: string[];
 }
 
 export class UpsertPesertaTurkiyeDto {
@@ -122,12 +136,17 @@ export class UpsertPesertaTurkiyeDto {
   @IsOptional() @IsBoolean() hardCopyFotoBiometrik?: boolean;
 
   @IsOptional()
+  @IsString()
+  jenisVisa?: string | null;
+
+  @IsOptional()
   @IsIn(['DRAFT', 'DIAJUKAN', 'TERVERIFIKASI_WILAYAH', 'PROSES_VISA', 'SIAP_BERANGKAT', 'BERANGKAT'])
   statusAlur?: string;
 }
 
 export class UpdateVisaTiketTurkiyeDto {
   // 5. Pengurusan Visa
+  @IsOptional() @IsString() jenisVisa?: string | null;
   @IsOptional() @IsString() basvuruDurumu?: string | null;
   @IsOptional() @IsString() noReferansVisa?: string | null;
   @IsOptional() @IsString() noPermohonanVisaVps?: string | null;
@@ -218,4 +237,27 @@ export class UpdateKomparasiPasporDto {
   @IsOptional()
   @IsString()
   catatanKomparasiPaspor?: string | null;
+}
+
+export class UpsertJenisVisaDto {
+  @IsString()
+  nama!: string;
+
+  @IsOptional()
+  @IsString()
+  keterangan?: string | null;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  activeCategories?: string[] | null;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  requiredBerkas?: string[] | null;
+
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
 }

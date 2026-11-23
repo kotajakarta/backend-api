@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Put, Delete, UseGuards, Request, Inject, Body, Param } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, UseGuards, Request, Inject, Body, Param, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { MasterDataService } from './master-data.service.js';
 import { AccessControlGuard } from '../../../common/guards/access-control.guard.js';
 import { RequireScope, RequirePermission } from '../../../common/decorators/access-control.decorator.js';
@@ -192,6 +193,19 @@ export class MasterDataController {
   @RequirePermission('DATA_CABANG', 'update')
   updateCabangProfile(@Request() req: any) {
     return this.masterDataService.updateCabangProfile(req.params.id, req.body, req.user);
+  }
+
+  @Post('cabang/:id/upload-ijop')
+  @UseGuards(AccessControlGuard)
+  @RequirePermission('DATA_CABANG', 'update')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 15 * 1024 * 1024 } }))
+  uploadCabangIjop(
+    @Request() req: any,
+    @Param('id') id: string,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    if (!file) throw new BadRequestException('File dokumen IJOP wajib diunggah.');
+    return this.masterDataService.uploadCabangIjop(id, file, req.user);
   }
 
   @Put('cabang/:id/target-kuota')

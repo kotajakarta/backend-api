@@ -58,7 +58,9 @@ model QuestionBank {
 
   assignment   BankSoalAssignment?
   questions    QuestionItem[]
+  groups       QuestionGroup[]
   ljkResults   LjkResult[]
+  tesIqSesi    TesIqSesi[]
 
   createdAt    DateTime            @default(now()) @map("created_at")
   updatedAt    DateTime            @updatedAt @map("updated_at")
@@ -70,22 +72,42 @@ model QuestionBank {
   @@schema("bank_soal")
 }
 
-model QuestionItem {
-  id             String           @id @default(uuid())
-  questionBankId String           @map("question_bank_id")
-  questionBank   QuestionBank     @relation(fields: [questionBankId], references: [id], onDelete: Cascade)
-  type           QuestionType     @default(MCQ_4)
-  contentHtml    String           @db.Text @map("content_html")
-  answerKey      String?          @db.Text @map("answer_key")
-  orderIndex     Int              @default(0) @map("order_index")
-  weight         Float?           @default(1)
-  isExam         Boolean          @default(false) @map("is_exam")
-  isTryout       Boolean          @default(false) @map("is_tryout")
-  createdAt      DateTime         @default(now()) @map("created_at")
-  updatedAt      DateTime         @updatedAt @map("updated_at")
-  options        QuestionOption[]
+model QuestionGroup {
+  id             String         @id @default(uuid())
+  questionBankId String         @map("question_bank_id")
+  questionBank   QuestionBank   @relation(fields: [questionBankId], references: [id], onDelete: Cascade)
+  title          String?
+  stimulusHtml   String         @db.Text @map("stimulus_html")
+  orderIndex     Int            @default(0) @map("order_index")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+  questions      QuestionItem[]
 
   @@index([questionBankId])
+  @@map("question_groups")
+  @@schema("bank_soal")
+}
+
+model QuestionItem {
+  id              String           @id @default(uuid())
+  questionBankId  String           @map("question_bank_id")
+  questionBank    QuestionBank     @relation(fields: [questionBankId], references: [id], onDelete: Cascade)
+  groupId         String?          @map("group_id")
+  group           QuestionGroup?   @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  groupOrderIndex Int?             @map("group_order_index")
+  type            QuestionType     @default(MCQ_4)
+  contentHtml     String           @db.Text @map("content_html")
+  answerKey       String?          @db.Text @map("answer_key")
+  orderIndex      Int              @default(0) @map("order_index")
+  weight          Float?           @default(1)
+  isExam          Boolean          @default(false) @map("is_exam")
+  isTryout        Boolean          @default(false) @map("is_tryout")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+  options         QuestionOption[]
+
+  @@index([questionBankId])
+  @@index([groupId])
   @@map("question_items")
   @@schema("bank_soal")
 }

@@ -1,5 +1,9 @@
 import { Controller, Get, Post, Put, Patch, Delete, Body, Param, Query, UseGuards, Request, Inject, UseInterceptors, UploadedFile, Res, BadRequestException } from '@nestjs/common';
 import { FormalService } from './formal.service.js';
+import {
+  ProsesKenaikanBulkDto,
+  ProsesKenaikanKelasMassalDto,
+} from './dto/kenaikan-kelas.dto.js';
 import { MinioService } from '../../common/minio/minio.service.js';
 import { AccessControlGuard } from '../../common/guards/access-control.guard.js';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -242,14 +246,14 @@ export class FormalController {
   @Post('kelas/naik-kelas-massal')
   @UseGuards(AccessControlGuard)
   @RequirePermission('ROMBEL_KELAS', 'update')
-  prosesKenaikanKelasMassal(@Request() req: any, @Body() data: any) {
+  prosesKenaikanKelasMassal(@Request() req: any, @Body() data: ProsesKenaikanKelasMassalDto) {
     return this.formalService.prosesKenaikanKelasMassal(data, req.user);
   }
 
   @Post('kelas/naik-kelas-bulk')
   @UseGuards(AccessControlGuard)
   @RequirePermission('ROMBEL_KELAS', 'update')
-  prosesKenaikanBulk(@Request() req: any, @Body() data: any) {
+  prosesKenaikanBulk(@Request() req: any, @Body() data: ProsesKenaikanBulkDto) {
     return this.formalService.prosesKenaikanBulk(data, req.user);
   }
 

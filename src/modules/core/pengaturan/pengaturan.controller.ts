@@ -16,6 +16,32 @@ export class PengaturanController {
   ) {}
 
 
+  // --- MAINTENANCE MODE ---
+  @Get('maintenance')
+  getMaintenanceSettings() {
+    return this.pengaturanService.getMaintenanceSettings();
+  }
+
+  @Put('maintenance')
+  @UseGuards(AccessControlGuard)
+  @RequireScope('GLOBAL')
+  @RequirePermission('PENGATURAN_MODUL', 'update')
+  updateMaintenanceSettings(
+    @Request() req: any,
+    @Body()
+    data: {
+      isActive?: boolean;
+      title?: string;
+      message?: string;
+      scheduledStartAt?: string | null;
+      scheduledEndAt?: string | null;
+      noticeMinutesBefore?: number;
+      allowSuperadminBypass?: boolean;
+    },
+  ) {
+    return this.pengaturanService.updateMaintenanceSettings(data, req.user);
+  }
+
   // --- MODUL SYSTEM (FEATURE TOGGLES & CCTV PROTECTION) ---
   @Get('modules')
   getModuleSettings() {

@@ -135,7 +135,58 @@ export class LjkService {
       totalSoal: (parsedTotalSoal && [25, 30, 40, 50].includes(parsedTotalSoal)) ? (parsedTotalSoal as 25 | 30 | 40 | 50) : undefined,
     });
 
-    // 3.5. Auto-lookup Mata Pelajaran dari Kode Mapel yang terdeteksi OMR
+    // 3.5. Resolusi Tipe Ujian dari OMR (prioritas utama dari kertas LJK, fallback ke hint UI / UJIAN_ASLI)
+    const detectedTipeUjian: 'TRY_OUT' | 'UJIAN_ASLI' =
+      omrResult.tipeUjian || (hints.tipeUjian === 'TRY_OUT' ? 'TRY_OUT' : 'UJIAN_ASLI');
+
+    const buildAnswerKeyFromBank = (bank: any, tipe: 'TRY_OUT' | 'UJIAN_ASLI'): Record<string, string> => {
+      const built: Record<string, string> = {};
+      const bankQuestions = bank?.questions ?? [];
+      let targetQuestions = bankQuestions;
+      if (tipe === 'TRY_OUT') {
+        const tryoutQs = bankQuestions.filter((q: any) => q.isTryout);
+        if (tryoutQs.length > 0) targetQuestions = tryoutQs;
+      } else {
+        const examQs = bankQuestions.filter((q: any) => q.isExam);
+        if (examQs.length > 0) targetQuestions = examQs;
+      }
+      targetQuestions.forEach((q: any, idx: number) => {
+        const qNum = (idx + 1).toString();
+        const correctOpt = q.options?.find((o: any) => o.isCorrect);
+        if (correctOpt) built[qNum] = correctOpt.label.toUpperCase();
+        else if (q.answerKey) built[qNum] = q.answerKey.toUpperCase();
+      });
+      return built;
+    };
+
+    const recalcOmrScore = (keyMap: Record<string, string>, fallbackTotal?: number) => {
+      if (Object.keys(keyMap).length === 0) return;
+      let benar = 0;
+      let salah = 0;
+      let kosong = 0;
+      const totalSoal = Object.keys(keyMap).length || fallbackTotal || omrResult.totalSoal;
+      for (let i = 1; i <= totalSoal; i++) {
+        const siswa = (omrResult.jawaban[i.toString()] || '').toUpperCase().trim();
+        const kunci = (keyMap[i.toString()] || '').toUpperCase().trim();
+        if (!siswa) {
+          kosong++;
+        } else if (siswa.includes(',')) {
+          // Jawaban ganda (menghitamkan > 1 bulatan) dihitung SALAH
+          salah++;
+        } else if (kunci && siswa === kunci) {
+          benar++;
+        } else {
+          salah++;
+        }
+      }
+      omrResult.totalSoal = totalSoal;
+      omrResult.jumlahBenar = benar;
+      omrResult.jumlahSalah = salah;
+      omrResult.jumlahKosong = kosong;
+      omrResult.skor = Math.round((benar / totalSoal) * 100);
+    };
+
+    // 3.6. Auto-lookup Mata Pelajaran dari Kode Mapel yang terdeteksi OMR
     // SELALU override dari kodeMapelNum jika terdeteksi — jangan bergantung hint dari UI!
     // Ini memastikan PDF massal berisi mapel berbeda tetap terbaca sesuai LJK-nya.
     let detectedMataPelajaran: { id: string; name: string; kodeMapel: string | null } | null = null;
@@ -148,11 +199,21 @@ export class LjkService {
       if (detectedMataPelajaran) {
         // Override mapel dari OMR — ini yang tertera di LJK siswa, bukan filter UI
         omrResult.mapel = detectedMataPelajaran.name;
-        // Cari questionBank resmi untuk mataPelajaran yang terdeteksi OMR
+        const cleanGradeNum = (omrResult.kelas || '').replace(/\D/g, '');
+        const exactGradeFilter = cleanGradeNum
+          ? {
+              OR: [
+                { gradeLevel: { equals: `Kelas ${cleanGradeNum}`, mode: 'insensitive' as const } },
+                { gradeLevel: { equals: cleanGradeNum, mode: 'insensitive' as const } },
+              ],
+            }
+          : {};
+
+        // Cari questionBank resmi untuk mataPelajaran & tingkat yang terdeteksi OMR
         let autoBank = await this.prisma.questionBank.findFirst({
           where: {
             subject: { contains: detectedMataPelajaran.name, mode: 'insensitive' },
-            ...(omrResult.kelas ? { gradeLevel: { contains: omrResult.kelas, mode: 'insensitive' } } : {}),
+            ...exactGradeFilter,
             ...(hints.semester ? { semester: hints.semester } : {}),
             ...(hints.tahunAjaran ? { academicYear: hints.tahunAjaran } : {}),
             isOfficial: true,
@@ -168,7 +229,7 @@ export class LjkService {
           autoBank = await this.prisma.questionBank.findFirst({
             where: {
               subject: { contains: detectedMataPelajaran.name, mode: 'insensitive' },
-              ...(omrResult.kelas ? { gradeLevel: { contains: omrResult.kelas, mode: 'insensitive' } } : {}),
+              ...exactGradeFilter,
               isOfficial: true,
             },
             include: {
@@ -179,45 +240,34 @@ export class LjkService {
             },
           });
         }
+        if (!autoBank && omrResult.kelas) {
+          autoBank = await this.prisma.questionBank.findFirst({
+            where: {
+              subject: { contains: detectedMataPelajaran.name, mode: 'insensitive' },
+              ...exactGradeFilter,
+              ...(detectedTipeUjian === 'TRY_OUT'
+                ? { totalTryoutQuestions: { gt: 0 } }
+                : { totalExamQuestions: { gt: 0 } }),
+            },
+            orderBy: { updatedAt: 'desc' },
+            include: {
+              questions: {
+                orderBy: { orderIndex: 'asc' },
+                include: { options: true },
+              },
+            },
+          });
+        }
         if (autoBank) {
           questionBank = autoBank;
-          // Bangun kunci jawaban dari questionBank yang ditemukan
-          answerKey = {};
-          const bankQuestions = (autoBank as any).questions ?? [];
-          let targetQuestions = bankQuestions;
-          if (effectiveTipeUjian === 'TRY_OUT') {
-            const tryoutQs = bankQuestions.filter((q: any) => q.isTryout);
-            if (tryoutQs.length > 0) targetQuestions = tryoutQs;
-          } else {
-            const examQs = bankQuestions.filter((q: any) => q.isExam);
-            if (examQs.length > 0) targetQuestions = examQs;
-          }
-
-          targetQuestions.forEach((q: any, idx: number) => {
-            const qNum = (idx + 1).toString();
-            const correctOpt = q.options?.find((o: any) => o.isCorrect);
-            if (correctOpt) answerKey[qNum] = correctOpt.label.toUpperCase();
-            else if (q.answerKey) answerKey[qNum] = q.answerKey.toUpperCase();
-          });
-          // Hitung ulang skor dengan kunci jawaban sesuai mapel yang terdeteksi
-          if (Object.keys(answerKey).length > 0) {
-            let benar = 0, salah = 0, kosong = 0;
-            const totalSoal = (autoBank as any).totalQuestions || Object.keys(answerKey).length || omrResult.totalSoal;
-            for (let i = 1; i <= totalSoal; i++) {
-              const siswa = (omrResult.jawaban[i.toString()] || '').toUpperCase().trim();
-              const kunci = (answerKey[i.toString()] || '').toUpperCase().trim();
-              if (!siswa) kosong++;
-              else if (kunci && siswa === kunci) benar++;
-              else salah++;
-            }
-            omrResult.totalSoal = totalSoal;
-            omrResult.jumlahBenar = benar;
-            omrResult.jumlahSalah = salah;
-            omrResult.jumlahKosong = kosong;
-            omrResult.skor = Math.round((benar / totalSoal) * 100);
-          }
+          answerKey = buildAnswerKeyFromBank(autoBank, detectedTipeUjian);
+          recalcOmrScore(answerKey, (autoBank as any).totalQuestions);
         }
       }
+    } else if (questionBank && detectedTipeUjian !== effectiveTipeUjian) {
+      // Jika tidak ada override mapel tapi tipeUjian dari OMR berbeda dari hint awal
+      answerKey = buildAnswerKeyFromBank(questionBank, detectedTipeUjian);
+      recalcOmrScore(answerKey, questionBank.totalQuestions);
     }
 
     // 4. Resolusi Cabang berdasarkan Kode Cabang
@@ -295,6 +345,8 @@ export class LjkService {
 
     return {
       ...omrResult,
+      tipeUjian: detectedTipeUjian,
+      tipeUjianDetectedFromOmr: omrResult.tipeUjian ?? null,
       fileUrl,
       // mataPelajaranId dan kelasId yang terdeteksi dari LJK — frontend WAJIB pakai ini
       mataPelajaranId: detectedMataPelajaran?.id || null,
@@ -540,10 +592,11 @@ export class LjkService {
       },
     });
 
-    // 5. Otomatis Sinkronisasi ke Nilai Formal e-Rapor Siswa
+    // 5. Otomatis Sinkronisasi ke Nilai Formal e-Rapor Siswa (KHUSUS UJIAN ASLI — TRY OUT tidak pernah masuk e-Rapor)
     let syncedToRapor = false;
     let syncedNilaiId: string | null = null;
-    const shouldSync = dto.syncToNilaiRapor !== false;
+    const isTryOut = (dto.tipeUjian || 'UJIAN_ASLI') === 'TRY_OUT';
+    const shouldSync = !isTryOut && dto.syncToNilaiRapor !== false;
 
     if (shouldSync && studentId && mataPelajaranId && (kelasId || studentRegisteredKelasId) && skor !== undefined && skor !== null) {
       try {
@@ -623,9 +676,11 @@ export class LjkService {
 
     return {
       success: true,
-      message: syncedToRapor
-        ? `Hasil pemeriksaan LJK disimpan dan otomatis disinkronkan ke Nilai e-Rapor (Skor: ${skor}).`
-        : 'Hasil pemeriksaan LJK berhasil disimpan.',
+      message: isTryOut
+        ? `Hasil Try Out disimpan ke Riwayat & Analitik LJK (Skor: ${skor}, tidak dimasukkan ke e-Rapor).`
+        : syncedToRapor
+          ? `Hasil pemeriksaan LJK disimpan dan otomatis disinkronkan ke Nilai e-Rapor (Skor: ${skor}).`
+          : 'Hasil pemeriksaan LJK berhasil disimpan.',
       data: created,
       syncedToRapor,
       syncedNilaiId,
@@ -675,6 +730,36 @@ export class LjkService {
   }
 
   /**
+   * Membangun filter Prisma untuk kolom kelas yang memiliki variasi format
+   * (mis. "7", "Kelas 7", "11-U2095", atau relasi kelasRel.tingkat)
+   */
+  buildKelasWhereClause(kelasQuery: string): Record<string, unknown> {
+    const trimmed = kelasQuery.trim();
+    const tingkatMatch = trimmed.match(/^(?:kelas\s*)?(\d{1,2})$/i);
+    if (tingkatMatch) {
+      const tingkat = tingkatMatch[1];
+      return {
+        OR: [
+          { kelas: { equals: tingkat, mode: 'insensitive' } },
+          { kelas: { equals: `Kelas ${tingkat}`, mode: 'insensitive' } },
+          { kelas: { startsWith: `${tingkat}-`, mode: 'insensitive' } },
+          { kelas: { startsWith: `${tingkat} `, mode: 'insensitive' } },
+          { kelas: { startsWith: `Kelas ${tingkat} `, mode: 'insensitive' } },
+          { kelas: { startsWith: `Kelas ${tingkat}-`, mode: 'insensitive' } },
+          { kelasRel: { tingkat } },
+        ],
+      };
+    }
+
+    return {
+      OR: [
+        { kelas: { equals: trimmed, mode: 'insensitive' } },
+        { kelas: { contains: trimmed, mode: 'insensitive' } },
+      ],
+    };
+  }
+
+  /**
    * Mengambil riwayat hasil koreksi LJK dengan filter & pagination
    */
   async getLjkResults(
@@ -683,6 +768,7 @@ export class LjkService {
       mapel?: string;
       kelas?: string;
       semester?: string;
+      tipeUjian?: string;
       nisn?: string;
       search?: string;
       page?: number;
@@ -694,27 +780,49 @@ export class LjkService {
     const limit = Math.min(100, Math.max(1, Number(query.limit) || 20));
     const skip = (page - 1) * limit;
 
-    const where: any = {};
+    const andConditions: Record<string, unknown>[] = [];
+
+    // Enforce scope tenant selalu berlaku terlebih dahulu (cegah bypass lewat query param)
+    if ((user?.scope === 'CABANG' || user?.scope === 'WALI_KELAS') && user.cabangId) {
+      andConditions.push({ cabangId: user.cabangId });
+    } else if (user?.scope === 'WILAYAH' && user.wilayahId) {
+      andConditions.push({ cabang: { wilayahId: user.wilayahId } });
+    }
 
     if (query.kodeCabang) {
-      where.kodeCabang = query.kodeCabang;
-    } else if (user?.scope === 'CABANG' && user.cabangId) {
-      where.cabangId = user.cabangId;
+      andConditions.push({ kodeCabang: query.kodeCabang });
     }
 
-    if (query.mapel) where.mapel = { contains: query.mapel, mode: 'insensitive' };
-    if (query.kelas) where.kelas = query.kelas;
-    if (query.semester) where.semester = query.semester;
-    if (query.nisn) where.nisn = { contains: query.nisn };
-
-    if (query.search) {
-      where.OR = [
-        { nisn: { contains: query.search } },
-        { kodeCabang: { contains: query.search } },
-        { mapel: { contains: query.search, mode: 'insensitive' } },
-        { student: { biodata: { fullName: { contains: query.search, mode: 'insensitive' } } } },
-      ];
+    if (query.mapel) {
+      andConditions.push({ mapel: { contains: query.mapel, mode: 'insensitive' } });
     }
+    if (query.kelas) {
+      andConditions.push(this.buildKelasWhereClause(query.kelas));
+    }
+    if (query.semester) {
+      andConditions.push({ semester: { equals: query.semester, mode: 'insensitive' } });
+    }
+    if (query.tipeUjian === 'TRY_OUT' || query.tipeUjian === 'UJIAN_ASLI') {
+      andConditions.push({ tipeUjian: query.tipeUjian });
+    }
+    if (query.nisn) {
+      andConditions.push({ nisn: { contains: query.nisn } });
+    }
+
+    if (query.search?.trim()) {
+      const q = query.search.trim();
+      andConditions.push({
+        OR: [
+          { nisn: { contains: q, mode: 'insensitive' } },
+          { kodeCabang: { contains: q, mode: 'insensitive' } },
+          { mapel: { contains: q, mode: 'insensitive' } },
+          { cabang: { name: { contains: q, mode: 'insensitive' } } },
+          { student: { biodata: { fullName: { contains: q, mode: 'insensitive' } } } },
+        ],
+      });
+    }
+
+    const where = andConditions.length > 0 ? { AND: andConditions } : {};
 
     const [total, items] = await Promise.all([
       this.prisma.ljkResult.count({ where }),

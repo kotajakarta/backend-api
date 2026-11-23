@@ -15,8 +15,10 @@ import { UpdateAssignmentDto, ReviewAssignmentDto } from '../dto/update-assignme
 import { DelegateAssignmentDto } from '../dto/delegate-assignment.dto.js';
 import { BatchCreateQuestionsDto } from '../dto/batch-create-questions.dto.js';
 import { BulkDurationDto } from '../dto/bulk-duration.dto.js';
+import { CreateQuestionGroupDto, UpdateQuestionGroupDto } from '../dto/create-question-group.dto.js';
 import { QuestionType, AssignmentStatus, ProjectStatus, Prisma } from '@prisma/client';
 import { STATUS_BOLEH_DITAUTKAN, bolehKelolaTugas, cocokMapelTingkat } from './bank-soal-tautan.js';
+import { selectAtomicQuestionIds } from './bank-soal-randomize.util.js';
 
 export interface KandidatPaket {
   id: string;
@@ -324,9 +326,13 @@ export class BankSoalService {
             teacherId: true,
           },
         },
+        groups: {
+          orderBy: { orderIndex: 'asc' },
+        },
         questions: {
           orderBy: { orderIndex: 'asc' },
           include: {
+            group: true,
             options: {
               orderBy: { orderIndex: 'asc' },
             },
@@ -749,6 +755,86 @@ export class BankSoalService {
 
   // ================= BUTIR SOAL (QUESTION ITEMS) =================
 
+  // ================= GRUP WACANA / PARAGRAF =================
+
+  async createQuestionGroup(bankId: string, dto: CreateQuestionGroupDto, user: any) {
+    const bank = await this.prisma.questionBank.findUnique({
+      where: { id: bankId },
+      include: { assignment: true },
+    });
+    if (!bank) throw new NotFoundException('Bank Soal tidak ditemukan.');
+    this.checkWriteAccess(bank, user);
+
+    const groupCount = await this.prisma.questionGroup.count({
+      where: { questionBankId: bankId },
+    });
+
+    return this.prisma.questionGroup.create({
+      data: {
+        questionBankId: bankId,
+        title: dto.title?.trim() || null,
+        stimulusHtml: dto.stimulusHtml,
+        orderIndex: groupCount,
+      },
+    });
+  }
+
+  async updateQuestionGroup(
+    bankId: string,
+    groupId: string,
+    dto: UpdateQuestionGroupDto,
+    user: any,
+  ) {
+    const bank = await this.prisma.questionBank.findUnique({
+      where: { id: bankId },
+      include: { assignment: true },
+    });
+    if (!bank) throw new NotFoundException('Bank Soal tidak ditemukan.');
+    this.checkWriteAccess(bank, user);
+
+    const existingGroup = await this.prisma.questionGroup.findUnique({
+      where: { id: groupId },
+    });
+    if (!existingGroup || existingGroup.questionBankId !== bankId) {
+      throw new NotFoundException('Grup wacana tidak ditemukan pada paket ini.');
+    }
+
+    return this.prisma.questionGroup.update({
+      where: { id: groupId },
+      data: {
+        title: dto.title !== undefined ? dto.title?.trim() || null : existingGroup.title,
+        stimulusHtml:
+          dto.stimulusHtml !== undefined ? dto.stimulusHtml : existingGroup.stimulusHtml,
+      },
+    });
+  }
+
+  async deleteQuestionGroup(bankId: string, groupId: string, user: any) {
+    const bank = await this.prisma.questionBank.findUnique({
+      where: { id: bankId },
+      include: { assignment: true },
+    });
+    if (!bank) throw new NotFoundException('Bank Soal tidak ditemukan.');
+    this.checkWriteAccess(bank, user);
+
+    const existingGroup = await this.prisma.questionGroup.findUnique({
+      where: { id: groupId },
+    });
+    if (!existingGroup || existingGroup.questionBankId !== bankId) {
+      throw new NotFoundException('Grup wacana tidak ditemukan pada paket ini.');
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.questionItem.updateMany({
+        where: { questionBankId: bankId, groupId },
+        data: { groupId: null, groupOrderIndex: null },
+      });
+      await tx.questionGroup.delete({ where: { id: groupId } });
+    });
+
+    return { deleted: true, id: groupId };
+  }
+
   async createQuestionItem(bankId: string, dto: CreateQuestionItemDto, user: any) {
     const bank = await this.prisma.questionBank.findUnique({
       where: { id: bankId },
@@ -788,17 +874,60 @@ export class BankSoalService {
       finalOptions = dto.options || [];
     }
 
+    let resolvedGroupId: string | null = null;
+    let resolvedGroupOrderIndex: number | null = null;
+    let targetOrderIndex = count;
+
+    if (dto.groupId) {
+      const targetGroup = await this.prisma.questionGroup.findUnique({
+        where: { id: dto.groupId },
+      });
+      if (!targetGroup || targetGroup.questionBankId !== bankId) {
+        throw new BadRequestException('Grup wacana tidak ditemukan pada paket ini.');
+      }
+      resolvedGroupId = targetGroup.id;
+      const groupMembers = await this.prisma.questionItem.findMany({
+        where: { questionBankId: bankId, groupId: resolvedGroupId },
+        orderBy: { orderIndex: 'asc' },
+        select: { id: true, orderIndex: true, groupOrderIndex: true },
+      });
+      resolvedGroupOrderIndex =
+        dto.groupOrderIndex !== undefined
+          ? dto.groupOrderIndex
+          : groupMembers.length > 0
+            ? Math.max(...groupMembers.map((m) => m.groupOrderIndex ?? 0)) + 1
+            : 1;
+      if (groupMembers.length > 0) {
+        // Sisipkan tepat setelah anggota terakhir grup agar semua soal grup selalu berurutan
+        targetOrderIndex = groupMembers[groupMembers.length - 1].orderIndex + 1;
+      }
+    }
+
     return this.prisma.$transaction(async (tx) => {
+      if (targetOrderIndex < count) {
+        await tx.questionItem.updateMany({
+          where: {
+            questionBankId: bankId,
+            orderIndex: { gte: targetOrderIndex },
+          },
+          data: {
+            orderIndex: { increment: 1 },
+          },
+        });
+      }
+
       const item = await tx.questionItem.create({
         data: {
           questionBankId: bankId,
+          groupId: resolvedGroupId,
+          groupOrderIndex: resolvedGroupOrderIndex,
           type: dto.type,
           contentHtml: dto.contentHtml,
           answerKey: dto.answerKey || null,
           weight: dto.weight ?? 1,
           isExam,
           isTryout,
-          orderIndex: count,
+          orderIndex: targetOrderIndex,
         },
       });
 
@@ -837,14 +966,57 @@ export class BankSoalService {
     if (!bank) throw new NotFoundException('Bank Soal tidak ditemukan.');
     this.checkWriteAccess(bank, user);
 
-    const currentCount = await this.prisma.questionItem.count({ where: { questionBankId: bankId } });
+    const [currentCount, currentGroupCount] = await Promise.all([
+      this.prisma.questionItem.count({ where: { questionBankId: bankId } }),
+      this.prisma.questionGroup.count({ where: { questionBankId: bankId } }),
+    ]);
 
     return this.prisma.$transaction(async (tx) => {
+      const tempKeyToGroupId = new Map<string, string>();
+      const groupOrderCounters = new Map<string, number>();
+
+      if (dto.groups && dto.groups.length > 0) {
+        for (let gIdx = 0; gIdx < dto.groups.length; gIdx++) {
+          const gDto = dto.groups[gIdx];
+          if (!gDto.tempKey || !gDto.stimulusHtml?.trim()) continue;
+          const createdGroup = await tx.questionGroup.create({
+            data: {
+              questionBankId: bankId,
+              title: gDto.title?.trim() || null,
+              stimulusHtml: gDto.stimulusHtml,
+              orderIndex: currentGroupCount + gIdx,
+            },
+          });
+          tempKeyToGroupId.set(gDto.tempKey, createdGroup.id);
+        }
+      }
+
       const createdItems = [];
 
       for (let i = 0; i < dto.questions.length; i++) {
         const qDto = dto.questions[i];
         const orderIndex = currentCount + i;
+
+        let resolvedGroupId: string | null = null;
+        if (qDto.groupTempKey && tempKeyToGroupId.has(qDto.groupTempKey)) {
+          resolvedGroupId = tempKeyToGroupId.get(qDto.groupTempKey)!;
+        } else if (qDto.groupId) {
+          const existingGroup = await tx.questionGroup.findUnique({
+            where: { id: qDto.groupId },
+            select: { id: true, questionBankId: true },
+          });
+          if (!existingGroup || existingGroup.questionBankId !== bankId) {
+            throw new BadRequestException('Grup wacana tidak ditemukan pada paket ini.');
+          }
+          resolvedGroupId = existingGroup.id;
+        }
+
+        let resolvedGroupOrderIndex: number | null = null;
+        if (resolvedGroupId) {
+          const nextOrder = (groupOrderCounters.get(resolvedGroupId) ?? 0) + 1;
+          groupOrderCounters.set(resolvedGroupId, nextOrder);
+          resolvedGroupOrderIndex = qDto.groupOrderIndex ?? nextOrder;
+        }
 
         let finalOptions: QuestionOptionDto[] = [];
         if (qDto.type === QuestionType.MCQ_4) {
@@ -858,6 +1030,8 @@ export class BankSoalService {
         const item = await tx.questionItem.create({
           data: {
             questionBankId: bankId,
+            groupId: resolvedGroupId,
+            groupOrderIndex: resolvedGroupOrderIndex,
             type: qDto.type,
             contentHtml: qDto.contentHtml,
             answerKey: qDto.answerKey || null,
@@ -945,10 +1119,39 @@ export class BankSoalService {
       ? (dto.isTryout !== undefined ? dto.isTryout : (existingItem as any).isTryout ?? false)
       : ((existingItem as any).isTryout ?? false);
 
+    let nextGroupId: string | null | undefined = undefined;
+    let nextGroupOrderIndex: number | null | undefined = undefined;
+    if (dto.groupId !== undefined) {
+      if (dto.groupId === null || dto.groupId === '') {
+        nextGroupId = null;
+        nextGroupOrderIndex = null;
+      } else {
+        const targetGroup = await this.prisma.questionGroup.findUnique({
+          where: { id: dto.groupId },
+        });
+        if (!targetGroup || targetGroup.questionBankId !== bankId) {
+          throw new BadRequestException('Grup wacana tidak ditemukan pada paket ini.');
+        }
+        nextGroupId = targetGroup.id;
+        if (dto.groupOrderIndex !== undefined) {
+          nextGroupOrderIndex = dto.groupOrderIndex;
+        } else if (existingItem.groupId !== targetGroup.id) {
+          const memberCount = await this.prisma.questionItem.count({
+            where: { questionBankId: bankId, groupId: targetGroup.id },
+          });
+          nextGroupOrderIndex = memberCount + 1;
+        }
+      }
+    } else if (dto.groupOrderIndex !== undefined) {
+      nextGroupOrderIndex = dto.groupOrderIndex;
+    }
+
     return this.prisma.$transaction(async (tx) => {
       await tx.questionItem.update({
         where: { id: questionId },
         data: {
+          ...(nextGroupId !== undefined ? { groupId: nextGroupId } : {}),
+          ...(nextGroupOrderIndex !== undefined ? { groupOrderIndex: nextGroupOrderIndex } : {}),
           type: targetType,
           contentHtml: dto.contentHtml !== undefined ? dto.contentHtml : existingItem.contentHtml,
           answerKey: dto.answerKey !== undefined ? dto.answerKey : existingItem.answerKey,
@@ -2014,57 +2217,44 @@ export class BankSoalService {
 
     const targetCount = Math.min(count, mcqQuestions.length);
 
-    // Fisher-Yates shuffle
-    for (let i = mcqQuestions.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [mcqQuestions[i], mcqQuestions[j]] = [mcqQuestions[j], mcqQuestions[i]];
-    }
-
     return this.prisma.$transaction(async (tx) => {
       if (mode === 'TRYOUT') {
-        const tryoutIds = new Set(mcqQuestions.slice(0, targetCount).map((q) => q.id));
+        const tryoutIds = new Set(selectAtomicQuestionIds(mcqQuestions, targetCount));
         await tx.questionItem.updateMany({
           where: { questionBankId: bankId },
           data: { isTryout: false },
         });
-        await tx.questionItem.updateMany({
-          where: { id: { in: Array.from(tryoutIds) } },
-          data: { isTryout: true },
-        });
+        if (tryoutIds.size > 0) {
+          await tx.questionItem.updateMany({
+            where: { id: { in: Array.from(tryoutIds) } },
+            data: { isTryout: true },
+          });
+        }
         await tx.questionBank.update({
           where: { id: bankId },
           data: { totalTryoutQuestions: tryoutIds.size },
         });
       } else if (mode === 'EXAM') {
-        const examIds = new Set(mcqQuestions.slice(0, targetCount).map((q) => q.id));
+        const examIds = new Set(selectAtomicQuestionIds(mcqQuestions, targetCount));
         await tx.questionItem.updateMany({
           where: { questionBankId: bankId },
           data: { isExam: false },
         });
-        await tx.questionItem.updateMany({
-          where: { id: { in: Array.from(examIds) } },
-          data: { isExam: true },
-        });
+        if (examIds.size > 0) {
+          await tx.questionItem.updateMany({
+            where: { id: { in: Array.from(examIds) } },
+            data: { isExam: true },
+          });
+        }
         await tx.questionBank.update({
           where: { id: bankId },
           data: { totalExamQuestions: examIds.size },
         });
       } else if (mode === 'BOTH') {
-        // Acak 25 butir untuk Try Out
-        const tryoutQuestions = [...mcqQuestions];
-        for (let i = tryoutQuestions.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [tryoutQuestions[i], tryoutQuestions[j]] = [tryoutQuestions[j], tryoutQuestions[i]];
-        }
-        const tryoutIds = new Set(tryoutQuestions.slice(0, targetCount).map((q) => q.id));
-
-        // Acak 25 butir untuk Ujian Asli secara independen (soal yang sama diperbolehkan tumpang tindih / overlap)
-        const examQuestions = [...mcqQuestions];
-        for (let i = examQuestions.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [examQuestions[i], examQuestions[j]] = [examQuestions[j], examQuestions[i]];
-        }
-        const examIds = new Set(examQuestions.slice(0, targetCount).map((q) => q.id));
+        // Acak untuk Try Out tanpa memecah grup wacana
+        const tryoutIds = new Set(selectAtomicQuestionIds(mcqQuestions, targetCount));
+        // Acak untuk Ujian Asli secara independen tanpa memecah grup wacana
+        const examIds = new Set(selectAtomicQuestionIds(mcqQuestions, targetCount));
 
         await tx.questionItem.updateMany({
           where: { questionBankId: bankId },
@@ -2279,7 +2469,7 @@ export class BankSoalService {
           where: {
             type: { in: [QuestionType.MCQ_4, QuestionType.MCQ_5, QuestionType.COMPLEX_MC, QuestionType.TRUE_FALSE] },
           },
-          select: { id: true, isTryout: true, isExam: true },
+          select: { id: true, isTryout: true, isExam: true, groupId: true, groupOrderIndex: true, orderIndex: true },
         },
       },
     });
@@ -2305,8 +2495,7 @@ export class BankSoalService {
           continue;
         }
         const targetCount = Math.min(parsedCount, bank.questions.length);
-        const shuffled = this.shuffleItems(bank.questions);
-        const selectedIds = shuffled.slice(0, targetCount).map((q) => q.id);
+        const selectedIds = selectAtomicQuestionIds(bank.questions, targetCount);
 
         if (mode === 'TRYOUT') {
           await tx.questionItem.updateMany({
@@ -2464,13 +2653,24 @@ export class BankSoalService {
   async getFilterOptions(user: any) {
     const where: any = {};
     if (user?.scope === 'CABANG' && user.cabangId) {
-      where.OR = [{ cabangId: user.cabangId }, { teacherId: user.id }];
+      where.OR = [
+        { cabangId: user.cabangId },
+        { teacherId: user.id },
+        { isTryoutReleasedToCabang: true },
+        { isExamReleasedToCabang: true },
+      ];
     } else if (user?.scope === 'WILAYAH' && user.wilayahId) {
-      where.cabang = { wilayahId: user.wilayahId };
+      where.OR = [
+        { cabang: { wilayahId: user.wilayahId } },
+        { isTryoutReleasedToCabang: true },
+        { isExamReleasedToCabang: true },
+      ];
     } else if (['GURU', 'WALI_KELAS'].includes(user?.scope)) {
       where.OR = [
         ...(user.cabangId ? [{ cabangId: user.cabangId }] : []),
         { teacherId: user.id },
+        { isTryoutReleasedToCabang: true },
+        { isExamReleasedToCabang: true },
       ];
     }
 
@@ -2479,7 +2679,7 @@ export class BankSoalService {
       select: { subject: true, gradeLevel: true },
     });
 
-    const subjects = Array.from(new Set(banks.map((b) => b.subject).filter(Boolean))).sort();
+    const subjects = Array.from(new Set(banks.map((b) => b.subject?.trim()).filter(Boolean))).sort();
     const gradeLevels = Array.from(new Set(banks.map((b) => b.gradeLevel).filter(Boolean))).sort();
 
     return { subjects, gradeLevels };

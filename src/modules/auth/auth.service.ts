@@ -499,7 +499,7 @@ export class AuthService {
       );
 
       // Backward compatibility resolution
-      if (activeAssignment.role.level === 1) {
+      if (activeAssignment.role.level <= 1) {
         resolvedScope = activeAssignment.role.code === 'AUDITOR' ? 'AUDITOR' : 'GLOBAL';
         resolvedWilayahId = null;
         resolvedCabangId = null;

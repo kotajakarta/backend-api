@@ -735,6 +735,51 @@ export class DocxExportService {
       const q = mcqQuestions[idx];
       const qNumText = `${idx + 1}. `;
 
+      // Render paragraf / wacana bersama sebelum soal pertama pada grup yang sama
+      if (
+        q.groupId &&
+        q.group?.stimulusHtml &&
+        (idx === 0 || mcqQuestions[idx - 1]?.groupId !== q.groupId)
+      ) {
+        let endIdx = idx;
+        while (
+          endIdx + 1 < mcqQuestions.length &&
+          mcqQuestions[endIdx + 1]?.groupId === q.groupId
+        ) {
+          endIdx++;
+        }
+        const startNo = idx + 1;
+        const endNo = endIdx + 1;
+        const rangeLabel =
+          startNo === endNo
+            ? `Bacalah teks/paragraf berikut untuk menjawab soal nomor ${startNo}!`
+            : `Bacalah teks/paragraf berikut untuk menjawab soal nomor ${startNo}–${endNo}!`;
+
+        section2Children.push(
+          new Paragraph({
+            spacing: { before: 140, after: 60 },
+            children: [
+              new TextRun({
+                text: rangeLabel,
+                bold: true,
+                italics: true,
+                font,
+                size: 20,
+              }),
+            ],
+          }),
+        );
+
+        const stimulusParagraphs = await this.renderContentToParagraphs(
+          q.group.stimulusHtml,
+          [],
+          false,
+          font,
+          20,
+        );
+        section2Children.push(...stimulusParagraphs);
+      }
+
       const questionParagraphs = await this.renderContentToParagraphs(
         q.contentHtml,
         [new TextRun({ text: qNumText, bold: true, font, size: 21 })],

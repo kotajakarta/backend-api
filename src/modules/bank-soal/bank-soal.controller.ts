@@ -35,6 +35,7 @@ import { DelegateAssignmentDto } from './dto/delegate-assignment.dto.js';
 import { LinkQuestionBankDto } from './dto/link-question-bank.dto.js';
 import { BatchCreateQuestionsDto } from './dto/batch-create-questions.dto.js';
 import { BulkDurationDto } from './dto/bulk-duration.dto.js';
+import { CreateQuestionGroupDto, UpdateQuestionGroupDto } from './dto/create-question-group.dto.js';
 import { AssignmentStatus } from '@prisma/client';
 
 @Controller('bank-soal')
@@ -414,6 +415,37 @@ export class BankSoalController {
     @Body() dto: ReorderQuestionsDto,
   ) {
     return this.bankService.reorderQuestions(bankId, dto, req.user);
+  }
+
+  @Post(':id/groups')
+  @RequirePermission('BANK_SOAL', 'create')
+  async createQuestionGroup(
+    @Req() req: any,
+    @Param('id') bankId: string,
+    @Body() dto: CreateQuestionGroupDto,
+  ) {
+    return this.bankService.createQuestionGroup(bankId, dto, req.user);
+  }
+
+  @Put(':id/groups/:groupId')
+  @RequirePermission('BANK_SOAL', 'update')
+  async updateQuestionGroup(
+    @Req() req: any,
+    @Param('id') bankId: string,
+    @Param('groupId') groupId: string,
+    @Body() dto: UpdateQuestionGroupDto,
+  ) {
+    return this.bankService.updateQuestionGroup(bankId, groupId, dto, req.user);
+  }
+
+  @Delete(':id/groups/:groupId')
+  @RequirePermission('BANK_SOAL', 'delete')
+  async deleteQuestionGroup(
+    @Req() req: any,
+    @Param('id') bankId: string,
+    @Param('groupId') groupId: string,
+  ) {
+    return this.bankService.deleteQuestionGroup(bankId, groupId, req.user);
   }
 
   @Post(':id/questions')

@@ -540,6 +540,32 @@ export class EnterpriseAdminService {
         });
       }
 
+      // Sinkronkan kolom legacy pada tabel users jika assignment ini menjadi default
+      if (shouldBeDefault) {
+        const legacyScope =
+          role.code === 'WALI'
+            ? 'WALI'
+            : role.code === 'AUDITOR'
+              ? 'AUDITOR'
+              : role.code === 'WALI_KELAS'
+                ? 'WALI_KELAS'
+                : role.code === 'GURU'
+                  ? 'GURU'
+                  : role.level <= 1
+                    ? 'GLOBAL'
+                    : role.level === 2
+                      ? 'WILAYAH'
+                      : 'CABANG';
+        await tx.user.update({
+          where: { id: userId },
+          data: {
+            scope: legacyScope,
+            wilayahId,
+            cabangId,
+          },
+        });
+      }
+
       return assignment;
     });
   }
@@ -584,6 +610,35 @@ export class EnterpriseAdminService {
               assignmentId,
               programScopeId: psId,
             })),
+          });
+        }
+      }
+
+      // Sinkronkan kolom legacy pada tabel users jika assignment ini adalah default
+      if (updated.isDefault) {
+        const role = await tx.role.findUnique({ where: { id: updated.roleId } });
+        if (role) {
+          const legacyScope =
+            role.code === 'WALI'
+              ? 'WALI'
+              : role.code === 'AUDITOR'
+                ? 'AUDITOR'
+                : role.code === 'WALI_KELAS'
+                  ? 'WALI_KELAS'
+                  : role.code === 'GURU'
+                    ? 'GURU'
+                    : role.level <= 1
+                      ? 'GLOBAL'
+                      : role.level === 2
+                        ? 'WILAYAH'
+                        : 'CABANG';
+          await tx.user.update({
+            where: { id: assignment.userId },
+            data: {
+              scope: legacyScope,
+              wilayahId: role.level <= 1 ? null : updated.wilayahId,
+              cabangId: role.level <= 2 ? null : updated.cabangId,
+            },
           });
         }
       }

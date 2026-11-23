@@ -121,6 +121,17 @@ describe('beasiswa-turkiye-scope', () => {
       })),
     );
     assert.deepEqual(penuh, { lengkap: 18, total: 18, persentase: 100 });
+
+    // Custom requiredBerkas per Jenis Visa (mis. Short-Term Visa 4 berkas)
+    const custom = hitungPersenKelengkapanVisa(
+      { hardCopyFotoBiometrik: false, jenisSuratIzinWali: null },
+      [
+        { jenisBerkas: 'PASPOR', statusVerifikasi: 'VALID' },
+        { jenisBerkas: 'RESERVASI_TIKET', statusVerifikasi: 'MENUNGGU' },
+      ],
+      ['PASPOR', 'RESERVASI_TIKET', 'KK', 'ENTRY_FORM_TURKI', 'SCAN_VISA'],
+    );
+    assert.deepEqual(custom, { lengkap: 2, total: 4, persentase: 50 });
   });
 
   it('hitungUsia menghitung usia akurat berdasarkan tanggal lahir', () => {

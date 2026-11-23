@@ -19,6 +19,7 @@ model Wilayah {
   userAssignments      UserAssignment[]
   yayasanList          Yayasan[]
   pesertaTurkiye       PesertaTurkiye[]
+  tesIqHasil           TesIqHasil[]
 
   @@map("wilayah")
   @@schema("core")
@@ -50,6 +51,7 @@ model Cabang {
   namaYayasan               String?               @map("nama_yayasan")
   ketuaYayasan              String?               @map("ketua_yayasan")
   statusIjop                String?               @default("Belum Ada IJOP") @map("status_ijop")
+  fileIjopUrl               String?               @map("file_ijop_url")
   yayasanId                 String?               @map("yayasan_id")
   statusBangunan            String?               @map("status_bangunan")
   statusTanah               String?               @map("status_tanah")
@@ -93,6 +95,7 @@ model Cabang {
   ljkResults                LjkResult[]
   pemesananBuku             PemesananBukuCabang[]
   pesertaTurkiye            PesertaTurkiye[]
+  tesIqHasil                TesIqHasil[]
 
   @@map("cabang")
   @@schema("core")
@@ -262,6 +265,7 @@ model Student {
   pelanggaran            PelanggaranSantri[]
   suratPeringatan        SuratPeringatan[]
   pengeluaran            PengeluaranSantri?
+  tesIqHasil             TesIqHasil[]
 
   @@index([cabangId, isActive])
   @@index([wilayahId])
@@ -333,6 +337,22 @@ model PengaturanAkademik {
   updatedAt       DateTime @updatedAt @map("updated_at")
 
   @@map("pengaturan_akademik")
+  @@schema("core")
+}
+
+model PengaturanMaintenance {
+  id                    String    @id @default(uuid())
+  isActive              Boolean   @default(false) @map("is_active")
+  title                 String    @default("Sistem Sedang Dalam Pemeliharaan")
+  message               String    @default("Mohon maaf, sistem sedang dalam pemeliharaan terjadwal untuk pembaruan fitur dan peningkatan performa. Silakan coba kembali beberapa saat lagi.") @db.Text
+  scheduledStartAt      DateTime? @map("scheduled_start_at")
+  scheduledEndAt        DateTime? @map("scheduled_end_at")
+  noticeMinutesBefore   Int       @default(30) @map("notice_minutes_before")
+  allowSuperadminBypass Boolean   @default(true) @map("allow_superadmin_bypass")
+  updatedBy             String?   @map("updated_by")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  @@map("pengaturan_maintenance")
   @@schema("core")
 }
 

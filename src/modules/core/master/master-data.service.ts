@@ -5,6 +5,8 @@ import { AuditLogService } from '../../audit-log/audit-log.service.js';
 import { MinioService } from '../../../common/minio/minio.service.js';
 import { applyImageFields } from '../../../common/media/image-field.js';
 import { randomUUID } from 'node:crypto';
+import * as path from 'path';
+import * as fs from 'fs';
 
 const STAFF_DOCUMENT_FIELDS = ['ifadahUrl', 'ktpUrl', 'ijazahUrl'] as const;
 const CABANG_PHOTO_FIELDS = [
@@ -1127,6 +1129,7 @@ export class MasterDataService implements OnModuleInit {
         namaYayasan: true,
         ketuaYayasan: true,
         statusIjop: true,
+        fileIjopUrl: true,
         yayasanId: true,
         yayasan: {
           select: {
@@ -1442,6 +1445,7 @@ export class MasterDataService implements OnModuleInit {
         namaYayasan,
         ketuaYayasan,
         statusIjop: data.statusIjop || 'Belum Ada IJOP',
+        fileIjopUrl: data.fileIjopUrl || null,
         yayasanId: data.yayasanId || null,
         alamatProvId: data.alamatProvId || null,
         alamatProvName: data.alamatProvName || null,
@@ -1500,6 +1504,7 @@ export class MasterDataService implements OnModuleInit {
         namaYayasan,
         ketuaYayasan,
         statusIjop: data.statusIjop !== undefined ? (data.statusIjop || 'Belum Ada IJOP') : undefined,
+        fileIjopUrl: data.fileIjopUrl !== undefined ? (data.fileIjopUrl || null) : undefined,
         yayasanId: data.yayasanId !== undefined ? (data.yayasanId || null) : undefined,
         alamatProvId: data.alamatProvId || null,
         alamatProvName: data.alamatProvName || null,
@@ -1761,6 +1766,7 @@ export class MasterDataService implements OnModuleInit {
         namaYayasan,
         ketuaYayasan,
         statusIjop: data.statusIjop !== undefined ? (data.statusIjop || 'Belum Ada IJOP') : undefined,
+        fileIjopUrl: data.fileIjopUrl !== undefined ? (data.fileIjopUrl || null) : undefined,
         yayasanId: data.yayasanId !== undefined ? (data.yayasanId || null) : undefined,
         countryId: data.countryId !== undefined ? (data.countryId || null) : undefined,
         alamatProvId: data.alamatProvId || null,
@@ -1784,6 +1790,45 @@ export class MasterDataService implements OnModuleInit {
       await this.auditLogService.log('UPDATE', 'CABANG', result.id, result.name, user, `Memperbarui profil cabang "${result.name}"`);
     }
     return result;
+  }
+
+  async uploadCabangIjop(id: string, file: Express.Multer.File, user: any) {
+    await this.checkCabangAccess(id, user);
+
+    if (!file) {
+      throw new BadRequestException('File berkas IJOP wajib diunggah.');
+    }
+
+    const ext = path.extname(file.originalname || '').toLowerCase() || '.pdf';
+    const allowed = ['.pdf', '.jpg', '.jpeg', '.png', '.webp'];
+    if (!allowed.includes(ext)) {
+      throw new BadRequestException(
+        `Format berkas tidak didukung (${ext}). Harap gunakan file PDF atau Gambar (JPG/PNG/WEBP).`,
+      );
+    }
+
+    const filename = `ijop_${id.slice(0, 8)}_${Date.now()}_${Math.random().toString(36).substring(2, 8)}${ext}`;
+    const objectKey = `cabang-ijop/${filename}`;
+
+    try {
+      await this.minio.uploadBuffer(objectKey, file.buffer, file.mimetype);
+    } catch (err) {
+      console.warn('MinIO upload warning (cabang-ijop), falling back to local storage:', err);
+      const localDir = path.resolve(process.cwd(), 'uploads/cabang-ijop');
+      if (!fs.existsSync(localDir)) {
+        fs.mkdirSync(localDir, { recursive: true });
+      }
+      fs.writeFileSync(path.join(localDir, filename), file.buffer);
+    }
+
+    const sizeKb = Math.round(file.size / 1024);
+    const ukuranDokumen = sizeKb > 1024 ? `${(sizeKb / 1024).toFixed(1)} MB` : `${sizeKb} KB`;
+
+    return {
+      url: `/uploads/cabang-ijop/${filename}`,
+      filename: file.originalname,
+      ukuranDokumen,
+    };
   }
 
   async getCountries() {

@@ -53,6 +53,18 @@ export class CreateQuestionItemDto {
   isTryout?: boolean;
 
   @IsOptional()
+  @IsString()
+  groupId?: string | null;
+
+  @IsOptional()
+  @IsString()
+  groupTempKey?: string;
+
+  @IsOptional()
+  @IsInt()
+  groupOrderIndex?: number;
+
+  @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => QuestionOptionDto)

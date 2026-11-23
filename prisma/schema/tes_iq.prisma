@@ -1,0 +1,72 @@
+model TesIqSesi {
+  id                  String   @id @default(uuid())
+  nama                String
+  tahun               Int
+  questionBankId      String?  @map("question_bank_id")
+  jumlahSoal          Int      @default(60) @map("jumlah_soal")
+  isActive            Boolean  @default(true) @map("is_active")
+  isPublishedToCabang Boolean  @default(false) @map("is_published_to_cabang")
+  keterangan          String?  @db.Text
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  questionBank QuestionBank? @relation(fields: [questionBankId], references: [id], onDelete: SetNull)
+  hasil        TesIqHasil[]
+
+  @@index([tahun, isActive])
+  @@map("tes_iq_sesi")
+  @@schema("pesantren")
+}
+
+model TesIqNormaKonversi {
+  id            String   @id @default(uuid())
+  usiaMin       Int      @map("usia_min")
+  usiaMax       Int      @map("usia_max")
+  skorMentahMin Int      @map("skor_mentah_min")
+  skorMentahMax Int      @map("skor_mentah_max")
+  nilaiIq       Int      @map("nilai_iq")
+  kategori      String
+  keterangan    String?
+  urutan        Int      @default(0)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@index([usiaMin, usiaMax, skorMentahMin, skorMentahMax])
+  @@map("tes_iq_norma_konversi")
+  @@schema("pesantren")
+}
+
+model TesIqHasil {
+  id            String   @id @default(uuid())
+  sesiId        String   @map("sesi_id")
+  studentId     String   @map("student_id")
+  cabangId      String   @map("cabang_id")
+  wilayahId     String?  @map("wilayah_id")
+  kodeCabang    String?  @map("kode_cabang")
+  nisLokal      String?  @map("nis_lokal")
+  usiaSaatTes   Int?     @map("usia_saat_tes")
+  jawaban       Json
+  totalSoal     Int      @default(60) @map("total_soal")
+  jumlahBenar   Int      @default(0) @map("jumlah_benar")
+  jumlahSalah   Int      @default(0) @map("jumlah_salah")
+  jumlahKosong  Int      @default(0) @map("jumlah_kosong")
+  nilaiIq       Int?     @map("nilai_iq")
+  kategoriIq    String?  @map("kategori_iq")
+  fileUrl       String?  @map("file_url")
+  confidence    Float?
+  submittedById String?  @map("submitted_by_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  sesi    TesIqSesi @relation(fields: [sesiId], references: [id], onDelete: Cascade)
+  student Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  cabang  Cabang    @relation(fields: [cabangId], references: [id], onDelete: Cascade)
+  wilayah Wilayah?  @relation(fields: [wilayahId], references: [id], onDelete: SetNull)
+
+  @@unique([sesiId, studentId])
+  @@index([sesiId, cabangId])
+  @@index([sesiId, wilayahId])
+  @@index([sesiId, kategoriIq])
+  @@map("tes_iq_hasil")
+  @@schema("pesantren")
+}

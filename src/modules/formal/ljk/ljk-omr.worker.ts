@@ -40,82 +40,99 @@ async function processLjkImage(
   const width = info.width;
   const height = info.height;
 
-  // 2. Adaptive Threshold
-  let totalBrightness = 0;
-  const sampleStep = 10;
-  let sampleCount = 0;
-  for (let i = 0; i < rawPixels.length; i += sampleStep) {
-    totalBrightness += rawPixels[i];
-    sampleCount++;
-  }
-  const avgPaperBrightness = totalBrightness / sampleCount;
-  const darkThreshold = Math.max(60, Math.min(140, avgPaperBrightness - 45));
-
-  // 3. Deteksi Corner Markers (7x5mm, center di (9mm, 15mm) dan (139.5mm, 185mm))
+  // 2. Deteksi Corner Markers (7x5mm, center di (9mm, 15mm) dan (139.5mm, 185mm))
+  // Menggunakan White-Surround Contrast-Ring Detector:
+  // Marker asli selalu berupa kotak hitam solid (~47x34px pada kanvas 1000x1419)
+  // yang dikelilingi kertas PUTIH TERANG di keempat sisinya (atas, bawah, kiri, kanan).
+  // Ini mencegah tepi meja/latar gelap di luar kertas membajak deteksi 4 sudut.
   const zones = {
-    TL: { x0: 0.000, x1: 0.160, y0: 0.020, y1: 0.160 },
-    TR: { x0: 0.840, x1: 1.000, y0: 0.020, y1: 0.160 },
-    BL: { x0: 0.000, x1: 0.160, y0: 0.780, y1: 0.980 },
-    BR: { x0: 0.840, x1: 1.000, y0: 0.780, y1: 0.980 },
+    TL: { x0: 0.020, x1: 0.240, y0: 0.020, y1: 0.240 },
+    TR: { x0: 0.760, x1: 0.980, y0: 0.020, y1: 0.240 },
+    BL: { x0: 0.020, x1: 0.240, y0: 0.720, y1: 0.980 },
+    BR: { x0: 0.760, x1: 0.980, y0: 0.720, y1: 0.980 },
   };
 
-  const win = Math.max(10, Math.round(width * 0.018));
+  const innerHw = Math.max(10, Math.round(width * 0.017)); // ~17px (34px lebar inti hitam)
+  const innerHh = Math.max(8, Math.round(height * 0.0085)); // ~12px (24px tinggi inti hitam)
+  const ringOffsetX = Math.round(width * 0.032); // ~32px dari pusat ke ring kertas putih kiri/kanan
+  const ringOffsetY = Math.round(height * 0.018); // ~25px dari pusat ke ring kertas putih atas/bawah
+
+  const meanBox = (cx: number, cy: number, hw: number, hh: number, step: number = 3): number => {
+    let sum = 0;
+    let count = 0;
+    const xStart = Math.max(0, cx - hw);
+    const xEnd = Math.min(width - 1, cx + hw);
+    const yStart = Math.max(0, cy - hh);
+    const yEnd = Math.min(height - 1, cy + hh);
+    for (let y = yStart; y <= yEnd; y += step) {
+      const rowOff = y * width;
+      for (let x = xStart; x <= xEnd; x += step) {
+        sum += rawPixels[rowOff + x];
+        count++;
+      }
+    }
+    return count > 0 ? sum / count : 255;
+  };
+
+  const scoreMarkerCandidate = (cx: number, cy: number, step: number = 4) => {
+    const inner = meanBox(cx, cy, innerHw, innerHh, step);
+    const top = meanBox(cx, cy - ringOffsetY, innerHw, 4, step);
+    const bottom = meanBox(cx, cy + ringOffsetY, innerHw, 4, step);
+    const left = meanBox(cx - ringOffsetX, cy, 4, innerHh, step);
+    const right = meanBox(cx + ringOffsetX, cy, 4, innerHh, step);
+    const minSurround = Math.min(top, bottom, left, right);
+    const avgSurround = (top + bottom + left + right) / 4;
+    const contrast = (minSurround - inner) * 0.7 + (avgSurround - inner) * 0.3;
+    return { inner, minSurround, avgSurround, contrast };
+  };
+
   const detectedCorners: Record<string, { x: number; y: number; intensity: number; found: boolean }> = {};
+  const padX = ringOffsetX + 6;
+  const padY = ringOffsetY + 6;
 
   for (const [name, z] of Object.entries(zones)) {
-    const x0 = Math.round(z.x0 * width);
-    const x1 = Math.round(z.x1 * width);
-    const y0 = Math.round(z.y0 * height);
-    const y1 = Math.round(z.y1 * height);
+    const x0 = Math.max(padX, Math.round(z.x0 * width));
+    const x1 = Math.min(width - 1 - padX, Math.round(z.x1 * width));
+    const y0 = Math.max(padY, Math.round(z.y0 * height));
+    const y1 = Math.min(height - 1 - padY, Math.round(z.y1 * height));
 
-    let minVal = Infinity;
+    let bestContrast = -Infinity;
+    let bestInner = 255;
     let bestX = Math.round((x0 + x1) / 2);
     let bestY = Math.round((y0 + y1) / 2);
 
-    for (let y = y0 + win; y <= y1 - win; y += 4) {
-      for (let x = x0 + win; x <= x1 - win; x += 4) {
-        let sum = 0;
-        let count = 0;
-        for (let dy = -win; dy <= win; dy += 4) {
-          for (let dx = -win; dx <= win; dx += 4) {
-            sum += rawPixels[(y + dy) * width + (x + dx)];
-            count++;
-          }
-        }
-        const val = sum / count;
-        if (val < minVal) {
-          minVal = val;
+    for (let y = y0; y <= y1; y += 4) {
+      for (let x = x0; x <= x1; x += 4) {
+        const sc = scoreMarkerCandidate(x, y, 4);
+        if (sc.contrast > bestContrast) {
+          bestContrast = sc.contrast;
+          bestInner = sc.inner;
           bestX = x;
           bestY = y;
         }
       }
     }
 
-    const found = minVal < avgPaperBrightness - 20;
-    detectedCorners[name] = { x: bestX, y: bestY, intensity: minVal, found };
+    const found = bestContrast >= 45 && bestInner <= 145;
+    detectedCorners[name] = { x: bestX, y: bestY, intensity: bestInner, found };
   }
 
-  // Fine-tune deteksi marker sudut di area lokal (+/- 4px)
+  // Fine-tune deteksi marker sudut di area lokal (+/- 6px) menggunakan contrast-ring
   for (const [name, corner] of Object.entries(detectedCorners)) {
     if (!corner.found) continue;
-    let minVal = corner.intensity;
+    let bestContrast = -Infinity;
+    let bestInner = corner.intensity;
     let bestX = corner.x;
     let bestY = corner.y;
-    for (let dy = -4; dy <= 4; dy++) {
-      for (let dx = -4; dx <= 4; dx++) {
+    for (let dy = -6; dy <= 6; dy += 2) {
+      for (let dx = -6; dx <= 6; dx += 2) {
         const x = corner.x + dx;
         const y = corner.y + dy;
-        let sum = 0;
-        let count = 0;
-        for (let wy = -win; wy <= win; wy += 3) {
-          for (let wx = -win; wx <= win; wx += 3) {
-            sum += rawPixels[(y + wy) * width + (x + wx)];
-            count++;
-          }
-        }
-        const val = sum / count;
-        if (val < minVal) {
-          minVal = val;
+        if (x < padX || x >= width - padX || y < padY || y >= height - padY) continue;
+        const sc = scoreMarkerCandidate(x, y, 2);
+        if (sc.contrast > bestContrast) {
+          bestContrast = sc.contrast;
+          bestInner = sc.inner;
           bestX = x;
           bestY = y;
         }
@@ -123,6 +140,7 @@ async function processLjkImage(
     }
     detectedCorners[name].x = bestX;
     detectedCorners[name].y = bestY;
+    detectedCorners[name].intensity = bestInner;
   }
 
   // Parallelogram extrapolation jika 3 dari 4 marker ditemukan
@@ -153,13 +171,52 @@ async function processLjkImage(
     detectedCorners.BL.found &&
     detectedCorners.BR.found;
 
+  // 3. Adaptive Paper Brightness & Threshold — dihitung HANYA dari area dalam kertas (di antara 4 marker)
+  // Menggunakan persentil ke-75 agar latar meja/tinta cetak tidak menarik kecerahan kertas ke bawah
+  const paperX0 = allMarkersFound
+    ? Math.max(0, Math.round(Math.min(detectedCorners.TL.x, detectedCorners.BL.x)))
+    : Math.round(width * 0.1);
+  const paperX1 = allMarkersFound
+    ? Math.min(width - 1, Math.round(Math.max(detectedCorners.TR.x, detectedCorners.BR.x)))
+    : Math.round(width * 0.9);
+  const paperY0 = allMarkersFound
+    ? Math.max(0, Math.round(Math.min(detectedCorners.TL.y, detectedCorners.TR.y)))
+    : Math.round(height * 0.1);
+  const paperY1 = allMarkersFound
+    ? Math.min(height - 1, Math.round(Math.max(detectedCorners.BL.y, detectedCorners.BR.y)))
+    : Math.round(height * 0.9);
+
+  const hist = new Uint32Array(256);
+  let interiorCount = 0;
+  for (let y = paperY0; y <= paperY1; y += 6) {
+    const rowOff = y * width;
+    for (let x = paperX0; x <= paperX1; x += 6) {
+      hist[rawPixels[rowOff + x]]++;
+      interiorCount++;
+    }
+  }
+  let avgPaperBrightness = 220;
+  if (interiorCount > 0) {
+    const targetRank = Math.floor(interiorCount * 0.75);
+    let acc = 0;
+    for (let v = 0; v < 256; v++) {
+      acc += hist[v];
+      if (acc >= targetRank) {
+        avgPaperBrightness = v;
+        break;
+      }
+    }
+  }
+  const darkThreshold = Math.max(55, Math.min(165, avgPaperBrightness - 45));
+  const contrastRange = Math.max(80, avgPaperBrightness - 25);
+
   console.log(
     `[LjkOmrWorker] OMR A5 Corners: ` +
       `TL=(${detectedCorners.TL.x},${detectedCorners.TL.y}) ` +
       `TR=(${detectedCorners.TR.x},${detectedCorners.TR.y}) ` +
       `BL=(${detectedCorners.BL.x},${detectedCorners.BL.y}) ` +
       `BR=(${detectedCorners.BR.x},${detectedCorners.BR.y}) | ` +
-      `AllFound=${allMarkersFound}`,
+      `AllFound=${allMarkersFound} PaperWhite=${avgPaperBrightness} Thresh=${darkThreshold}`,
   );
 
   // 4. Bilinear Mapping dari milimeter template (mmX, mmY) ke piksel
@@ -207,7 +264,7 @@ async function processLjkImage(
 
     const fillRatio = totalPixels > 0 ? darkPixels / totalPixels : 0;
     const meanIntensity = totalPixels > 0 ? sumIntensity / totalPixels : 255;
-    const darkScore = fillRatio * 3.0 + (avgPaperBrightness - meanIntensity) / 120;
+    const darkScore = fillRatio * 3.0 + ((avgPaperBrightness - meanIntensity) / contrastRange) * 1.8;
     return { fillRatio, meanIntensity, darkScore };
   };
 
@@ -215,11 +272,13 @@ async function processLjkImage(
     mmX: number,
     mmY: number,
     radiusMm: number = 1.8, // 1.8mm radius (3.6mm diameter) untuk bulatan identitas (Cabang, Mapel, NISN, Kelas, Semester)
+    maxOffsetX: number = 7,
+    maxOffsetY: number = 4,
   ): { fillRatio: number; meanIntensity: number; darkScore: number } => {
     const pt = getPointFromMm(mmX, mmY);
     const nominalCx = Math.round(pt.x);
     const nominalCy = Math.round(pt.y);
-    const r = Math.max(5, Math.round((radiusMm / 148.5) * width));
+    const r = Math.max(4, Math.round((radiusMm / 148.5) * width));
 
     const nominalRes = measureCircle(nominalCx, nominalCy, r);
     // Fast path: jika nominal sudah jelas pekat/terisi penuh, langsung gunakan
@@ -227,11 +286,11 @@ async function processLjkImage(
       return nominalRes;
     }
 
-    // Adaptive centering: cari titik pusat terbaik dalam toleransi offset (+/- 7px horizontal, +/- 4px vertikal)
+    // Adaptive centering: cari titik pusat terbaik dalam toleransi offset
     // untuk mengoreksi pergeseran pencetakan, pemotongan kertas A5, atau distorsi lensa kamera
     let best = nominalRes;
-    for (let dy = -4; dy <= 4; dy += 2) {
-      for (let dx = -7; dx <= 7; dx += 2) {
+    for (let dy = -maxOffsetY; dy <= maxOffsetY; dy += 2) {
+      for (let dx = -maxOffsetX; dx <= maxOffsetX; dx += 2) {
         if (dx === 0 && dy === 0) continue;
         const candidate = measureCircle(nominalCx + dx, nominalCy + dy, r);
         if (candidate.darkScore > best.darkScore) {
@@ -325,6 +384,19 @@ async function processLjkImage(
     extractedSemester = 'GANJIL';
   }
 
+  // 9.5. Jenis Ujian (1 kolom vertikal di x=121.8mm, Try Out di cy=53.0mm, Ujian Asli di cy=56.8mm)
+  // Backward compatible: jika LJK cetakan lama (kedua area kosong), bernilai null
+  let extractedTipeUjian: 'TRY_OUT' | 'UJIAN_ASLI' | null = null;
+  const tryoutBubbleResult = sampleBubbleMm(121.8, 53.0);
+  const examBubbleResult = sampleBubbleMm(121.8, 56.8);
+  const isTryoutMarked = tryoutBubbleResult.fillRatio > 0.25 || tryoutBubbleResult.darkScore > 0.9;
+  const isExamMarked = examBubbleResult.fillRatio > 0.25 || examBubbleResult.darkScore > 0.9;
+  if (isTryoutMarked && (!isExamMarked || tryoutBubbleResult.darkScore > examBubbleResult.darkScore)) {
+    extractedTipeUjian = 'TRY_OUT';
+  } else if (isExamMarked) {
+    extractedTipeUjian = 'UJIAN_ASLI';
+  }
+
   const extractedMapel = hints?.mapel ?? '';
 
   // 10. Jawaban PG (3 Kolom: Col 1 = Q1-10, Col 2 = Q11-20, Col 3 = Q21-30)
@@ -339,6 +411,7 @@ async function processLjkImage(
   const options = ['A', 'B', 'C', 'D'];
   const jawaban: Record<string, string> = {};
   const ambiguities: number[] = [];
+  const multiMarkedQuestions: number[] = [];
   let totalConfidenceSum = 0;
 
   for (let q = 1; q <= TOTAL_SOAL; q++) {
@@ -351,20 +424,44 @@ async function processLjkImage(
 
     for (let oIdx = 0; oIdx < options.length; oIdx++) {
       const cx = startX + oIdx * optSpacingMm;
-      const res = sampleBubbleMm(cx, cy, 2.0); // 2.0mm radius (4.0mm diameter) untuk bulatan opsi jawaban
+      // Sampling inti dalam bulatan (radius 1.45mm, lebih kecil dari diameter cetak 4.0mm)
+      // dengan centering ketat (+/- 4px) agar garis tepi bulatan kosong tidak ikut mendominasi skor
+      const res = sampleBubbleMm(cx, cy, 1.45, 4, 4);
       scoredOptions.push({ opt: options[oIdx], ratio: res.fillRatio, intensity: res.meanIntensity, darkScore: res.darkScore });
     }
 
     scoredOptions.sort((a, b) => b.darkScore - a.darkScore);
     const top = scoredOptions[0];
     const runnerUp = scoredOptions[1];
+    const minOption = scoredOptions[scoredOptions.length - 1];
     const margin = top.darkScore - runnerUp.darkScore;
 
-    // Ambang batas: bubble yang dihitamkan pensil/pulpen memiliki fillRatio >= 0.55 dan darkScore >= 1.8,
-    // atau darkScore >= 2.0 dengan margin minimal 0.35 terhadap pilihan kedua
-    const isFilled = (top.ratio >= 0.55 && top.darkScore >= 1.8) || (top.darkScore >= 2.0 && margin >= 0.35);
+    // Deteksi jawaban ganda menggunakan baseline relatif terhadap bulatan paling terang di baris yang sama
+    // agar hasil scan kontras tinggi (CamScanner B&W/Magic Color) tidak salah menganggap lingkaran kosong sebagai terisi
+    const markedOptions = scoredOptions.filter(
+      (o) =>
+        (o.ratio >= 0.62 &&
+          o.darkScore >= 2.7 &&
+          o.darkScore - minOption.darkScore >= 0.65 &&
+          o.ratio - minOption.ratio >= 0.16) ||
+        (o.ratio >= 0.72 && o.darkScore >= 3.2),
+    );
 
-    if (isFilled) {
+    // Ambang batas 1 jawaban: terdeteksi tegas oleh markedOptions, atau kontras jelas dibanding pilihan kedua
+    const isFilled =
+      markedOptions.length === 1 ||
+      (top.ratio >= 0.55 && top.darkScore >= 2.0 && margin >= 0.45) ||
+      (top.darkScore >= 2.2 && margin >= 0.55);
+
+    if (markedOptions.length >= 2) {
+      jawaban[q.toString()] = markedOptions
+        .map((o) => o.opt)
+        .sort()
+        .join(',');
+      multiMarkedQuestions.push(q);
+      ambiguities.push(q);
+      totalConfidenceSum += 0.7;
+    } else if (isFilled) {
       jawaban[q.toString()] = top.opt;
       if (margin < 0.35 && runnerUp.ratio >= 0.50) {
         ambiguities.push(q);
@@ -383,12 +480,12 @@ async function processLjkImage(
   const detectedCount = Object.values(jawaban).filter(Boolean).length;
   console.log(
     `[LjkOmrWorker] OMR A5 Result: Kode=${extractedKodeCabang} MapelKode=${extractedKodeMapelNum || '-'} ` +
-      `NISN=${extractedNisn} Kelas=${extractedKelas} Sem=${extractedSemester} ` +
-      `Jawaban=${detectedCount}/${TOTAL_SOAL} Conf=${(overallConfidence * 100).toFixed(0)}%`,
+      `NISN=${extractedNisn} Kelas=${extractedKelas} Sem=${extractedSemester} Tipe=${extractedTipeUjian || 'AUTO_FALLBACK'} ` +
+      `Jawaban=${detectedCount}/${TOTAL_SOAL} Ganda=${multiMarkedQuestions.length} Conf=${(overallConfidence * 100).toFixed(0)}%`,
   );
   console.log(`[LjkOmrWorker] OMR Jawaban: ${JSON.stringify(jawaban)}`);
 
-  // 13. Hitung Skor
+  // 13. Hitung Skor (jawaban ganda berisi koma misal 'A,B' selalu dihitung SALAH)
   let jumlahBenar = 0;
   let jumlahSalah = 0;
   let jumlahKosong = 0;
@@ -400,6 +497,8 @@ async function processLjkImage(
       const keyAns = (hints.answerKey[q.toString()] ?? '').toUpperCase().trim();
       if (!studentAns) {
         jumlahKosong++;
+      } else if (studentAns.includes(',')) {
+        jumlahSalah++;
       } else if (keyAns && studentAns === keyAns) {
         jumlahBenar++;
       } else {
@@ -415,10 +514,12 @@ async function processLjkImage(
     nisn: extractedNisn,
     kelas: extractedKelas,
     semester: extractedSemester,
+    tipeUjian: extractedTipeUjian,
     mapel: extractedMapel,
     jawaban,
     confidence: overallConfidence,
     ambiguities,
+    multiMarkedQuestions,
     totalSoal: TOTAL_SOAL,
     jumlahBenar: hints?.answerKey ? jumlahBenar : undefined,
     jumlahSalah: hints?.answerKey ? jumlahSalah : undefined,

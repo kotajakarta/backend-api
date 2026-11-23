@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
+import { MaintenanceGuard } from './common/guards/maintenance.guard.js';
 import { PrismaModule } from './common/prisma/prisma.module.js';
 import { RedisModule } from './common/redis/redis.module.js';
 import { MinioModule } from './common/minio/minio.module.js';
@@ -28,6 +30,7 @@ import { PesantrenExternalModule } from './modules/external/pesantren/pesantren-
 import { IndisiplinerModule } from './modules/indisipliner/indisipliner.module.js';
 import { PemesananBukuModule } from './modules/pemesanan-buku/pemesanan-buku.module.js';
 import { BeasiswaTurkiyeModule } from './modules/beasiswa-turkiye/beasiswa-turkiye.module.js';
+import { TesIqModule } from './modules/tes-iq/tes-iq.module.js';
 
 @Module({
   imports: [
@@ -60,9 +63,15 @@ import { BeasiswaTurkiyeModule } from './modules/beasiswa-turkiye/beasiswa-turki
     IndisiplinerModule,
     PemesananBukuModule,
     BeasiswaTurkiyeModule,
+    TesIqModule,
     ScheduleModule.forRoot()
   ],
   controllers: [],
-  providers: [],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: MaintenanceGuard,
+    },
+  ],
 })
 export class AppModule {}
