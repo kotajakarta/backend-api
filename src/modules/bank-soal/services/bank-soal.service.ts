@@ -44,6 +44,16 @@ export class BankSoalService {
     return Boolean(user?.activeRole?.code === 'SUPERADMIN' || user?.scope === 'GLOBAL');
   }
 
+  private hasBankSoalModulePermission(user: any, action: 'canRead' | 'canCreate' | 'canUpdate' | 'canDelete'): boolean {
+    if (!user?.permissions) return true;
+    return Boolean(user.permissions?.BANK_SOAL?.[action]);
+  }
+
+  private hasTesIqModulePermission(user: any, action: 'canRead' | 'canCreate' | 'canUpdate' | 'canDelete'): boolean {
+    if (!user?.permissions) return true;
+    return Boolean(user.permissions?.TES_IQ?.[action]);
+  }
+
   /**
    * Cek apakah user memiliki hak akses membaca Bank Soal.
    * RBAC Isolasi Data:
@@ -56,6 +66,12 @@ export class BankSoalService {
   private checkReadAccess(bank: any, user: any) {
     if (!user) {
       throw new ForbiddenException('Harap login untuk melihat Bank Soal ini.');
+    }
+    if (bank.isTesIq && !this.hasTesIqModulePermission(user, 'canRead') && !this.hasBankSoalModulePermission(user, 'canRead')) {
+      throw new ForbiddenException('Akses ditolak: Anda tidak memiliki izin membaca Soal Tes IQ.');
+    }
+    if (!bank.isTesIq && !this.hasBankSoalModulePermission(user, 'canRead')) {
+      throw new ForbiddenException('Akses ditolak: Anda tidak memiliki izin membaca modul BANK_SOAL.');
     }
     if (this.isSuperAdminOrGlobal(user) || user.scope === 'AUDITOR') return;
     if (bank.teacherId === user.id || bank.createdById === user.id) return;
@@ -85,6 +101,12 @@ export class BankSoalService {
   private checkWriteAccess(bank: any, user: any) {
     if (!user) {
       throw new ForbiddenException('Harap login untuk mengedit Bank Soal ini.');
+    }
+    if (!bank.isTesIq && !this.hasBankSoalModulePermission(user, 'canUpdate') && !this.hasBankSoalModulePermission(user, 'canCreate') && !this.hasBankSoalModulePermission(user, 'canDelete')) {
+      throw new ForbiddenException('Akses ditolak: Anda tidak memiliki izin mengubah modul BANK_SOAL.');
+    }
+    if (bank.isTesIq && !this.isSuperAdminOrGlobal(user)) {
+      throw new ForbiddenException('Hanya Administrator Pusat yang dapat mengubah paket Soal Tes IQ.');
     }
     // GURU lock: jika status penugasan sudah DISETUJUI, guru tidak bisa mengedit
     if (user.scope === 'GURU' && bank.assignment?.status === AssignmentStatus.DISETUJUI) {
@@ -138,7 +160,20 @@ export class BankSoalService {
     }
 
     if (query.gradeLevel) {
-      andConditions.push({ gradeLevel: query.gradeLevel });
+      const g = query.gradeLevel.trim();
+      if (/^kelas\s+\d+$/i.test(g)) {
+        andConditions.push({ gradeLevel: { equals: g, mode: 'insensitive' } });
+      } else {
+        // Mendukung multi-select Jenis Grup Daimi yang disimpan dipisahkan koma (mis. "HAFIZLIK, HAZIRLIK ORTAOKUL")
+        andConditions.push({
+          OR: [
+            { gradeLevel: { equals: g, mode: 'insensitive' } },
+            { gradeLevel: { startsWith: `${g},`, mode: 'insensitive' } },
+            { gradeLevel: { endsWith: `, ${g}`, mode: 'insensitive' } },
+            { gradeLevel: { contains: `, ${g},`, mode: 'insensitive' } },
+          ],
+        });
+      }
     }
 
     if (query.isOfficial !== undefined) {
@@ -398,6 +433,9 @@ export class BankSoalService {
 
     if (dto.isTesIq && !this.isSuperAdminOrGlobal(user)) {
       throw new ForbiddenException('Hanya Administrator Pusat yang dapat membuat paket Soal Tes IQ.');
+    }
+    if (!dto.isTesIq && !this.hasBankSoalModulePermission(user, 'canCreate')) {
+      throw new ForbiddenException('Akses ditolak: Anda tidak memiliki izin [create] pada modul BANK_SOAL.');
     }
 
     return this.prisma.$transaction(async (tx) => {
@@ -2392,9 +2430,11 @@ export class BankSoalService {
     const baseWhere: any = {
       ...activeYearFilter,
       isTesIq: false,
-      assignment: {
-        status: AssignmentStatus.DISETUJUI,
-      },
+      OR: [
+        { assignment: { status: AssignmentStatus.DISETUJUI } },
+        // Paket soal (mis. Mapel Agama) yang dibuat langsung oleh Admin Pusat tanpa penugasan guru
+        { assignment: { is: null }, teacher: { scope: 'GLOBAL' } },
+      ],
     };
 
     if (mode === 'RESET' || mode === 'RESET_TRYOUT' || mode === 'RESET_EXAM') {
@@ -2691,7 +2731,13 @@ export class BankSoalService {
     });
 
     const subjects = Array.from(new Set(banks.map((b) => b.subject?.trim()).filter(Boolean))).sort();
-    const gradeLevels = Array.from(new Set(banks.map((b) => b.gradeLevel).filter(Boolean))).sort();
+    const gradeLevels = Array.from(
+      new Set(
+        banks
+          .flatMap((b) => (b.gradeLevel ? b.gradeLevel.split(',').map((s) => s.trim()) : []))
+          .filter(Boolean),
+      ),
+    ).sort();
 
     return { subjects, gradeLevels };
   }

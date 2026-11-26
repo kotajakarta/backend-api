@@ -674,7 +674,7 @@ export class DocxExportService {
         }),
         new TableRow({
           children: [
-            createMetaCell('Kelas', 1700),
+            createMetaCell(/^kelas\s*\d/i.test(bank.gradeLevel || '') ? 'Kelas' : 'Grup Daimi', 1700),
             createMetaCell(':', 220),
             createMetaCell(bank.gradeLevel || '-', 3186),
             createMetaCell('Hari/tanggal', 1400),

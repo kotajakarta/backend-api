@@ -111,7 +111,7 @@ export class AccessControlGuard implements CanActivate {
         context.getHandler(),
         context.getClass(),
       ]);
-      const requiredPermission = this.reflector.getAllAndOverride<{ module: string; action: string }>('requirePermission', [
+      const requiredPermission = this.reflector.getAllAndOverride<{ module: string | string[]; action: string }>('requirePermission', [
         context.getHandler(),
         context.getClass(),
       ]);
@@ -122,14 +122,23 @@ export class AccessControlGuard implements CanActivate {
       if (requiredPermission) {
         // Enforce ProgramScopePermission matrix when permissions map is present in user session payload
         if (req.user.permissions !== undefined) {
+          const modules = Array.isArray(requiredPermission.module)
+            ? requiredPermission.module
+            : [requiredPermission.module];
           const isSuperAdmin =
             req.user.activeRole?.code === 'SUPERADMIN' &&
-            requiredPermission.module === 'PENGATURAN_USERS';
+            modules.includes('PENGATURAN_USERS');
           if (!isSuperAdmin) {
-            const modPerm = req.user.permissions[requiredPermission.module];
             const actionKey = 'can' + requiredPermission.action.charAt(0).toUpperCase() + requiredPermission.action.slice(1);
-            if (!modPerm || !modPerm[actionKey]) {
-              throw appError(ForbiddenException, 'AUTH_PERMISSION_DITOLAK', `Akses ditolak: Anda tidak memiliki izin [${requiredPermission.action}] pada modul ${requiredPermission.module}.`, { module: requiredPermission.module, action: requiredPermission.action });
+            const hasAnyPermission = modules.some((mod) => Boolean(req.user.permissions[mod]?.[actionKey]));
+            if (!hasAnyPermission) {
+              const moduleLabel = modules.join(' / ');
+              throw appError(
+                ForbiddenException,
+                'AUTH_PERMISSION_DITOLAK',
+                `Akses ditolak: Anda tidak memiliki izin [${requiredPermission.action}] pada modul ${moduleLabel}.`,
+                { module: moduleLabel, action: requiredPermission.action },
+              );
             }
           }
         }

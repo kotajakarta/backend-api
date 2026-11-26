@@ -13,6 +13,9 @@ const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
 export const ALL_SYSTEM_MODULES = [
+  // 0. Utama
+  { code: 'DASHBOARD', name: 'Dashboard Utama (/dashboard)', group: 'Utama', description: 'Halaman ringkasan statistik, grafik, dan monitoring utama (/dashboard)' },
+
   // 1. Pengaturan Sistem (Konfigurasi)
   { code: 'PENGATURAN_USERS', name: 'Kelola Pengguna & Hak Akses', group: 'Pengaturan Sistem', description: 'Manajemen akun pengguna, role, dan penugasan' },
   { code: 'PENGATURAN_SYNC', name: 'Sinkronisasi Data Database', group: 'Pengaturan Sistem', description: 'Sinkronisasi database antar-instansi' },
@@ -138,6 +141,7 @@ async function main() {
   // Modul Formal/Muadalah (EMIS, ERapor, Rombel Muadalah, Mapel, Pemesanan Buku) dinonaktifkan
   // Modul Pengaturan Sistem (Users, Sync, Modul, Akademik) dinonaktifkan (khusus admin global)
   const daimiAllowedCodes = new Set([
+    'DASHBOARD',
     'DATA_SANTRI', 'DATA_RESIDU', 'DAFTAR_ULANG', 'POOL_SANTRI', 'MUTASI_SANTRI',
     'PERMOHONAN_IZIN', 'CATATAN_INDISIPLINER', 'DATA_GURU', 'POOL_GURU',
     'ABSENSI_SISWA', 'ABSENSI_GURU', 'SETTING_ABSENSI',
@@ -179,6 +183,7 @@ async function main() {
 
   // 3. Setup Scope MUADALAH
   const muadalahAllowedCodes = new Set([
+    'DASHBOARD',
     'LEMBAGA_MUADALAH', 'SANTRI_MUADALAH', 'DATA_SANTRI', 'DATA_RESIDU', 'MUTASI_SANTRI',
     'PERMOHONAN_IZIN', 'DATA_GURU', 'PENUGASAN_GURU', 'KETERSEDIAAN_GURU',
     'ROMBEL_KELAS', 'MATA_PELAJARAN', 'PEMBELAJARAN', 'BANK_SOAL', 'RAPOR_MUADALAH',
