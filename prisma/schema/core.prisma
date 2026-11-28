@@ -570,12 +570,21 @@ model Role {
   @@schema("core")
 }
 
+enum ProgramGenderScope {
+  ALL
+  L
+  P
+
+  @@schema("core")
+}
+
 model ProgramScope {
   id          String                   @id @default(uuid())
   code        String                   @unique
   name        String
   description String?
   isGlobal    Boolean                  @default(false) @map("is_global")
+  genderScope ProgramGenderScope       @default(ALL) @map("gender_scope")
   isActive    Boolean                  @default(true) @map("is_active")
   createdAt   DateTime                 @default(now()) @map("created_at")
   updatedAt   DateTime                 @updatedAt @map("updated_at")

@@ -95,4 +95,76 @@ describe('EnterpriseAdminService - Program Scope Permissions', () => {
     assert.equal(upsertedItems[0].where.scopeId_moduleId.moduleId, 'mod-1');
     assert.equal(upsertedItems[0].update.canManageFiles, true);
   });
+
+  it('createScope menyimpan genderScope L/P dan memaksa ALL bila isGlobal aktif', async () => {
+    const createdPayloads: Array<Record<string, unknown>> = [];
+    const prisma = makePrisma({
+      programScope: {
+        findUnique: async (args: { where: { code?: string; id?: string } }) => {
+          if (args.where.code) return null;
+          return {
+            id: args.where.id,
+            code: 'TURKIYE_PUTRA',
+            name: 'Turkiye Putra',
+            isGlobal: false,
+            genderScope: 'L',
+            allowedCountries: [],
+          };
+        },
+        create: async (args: { data: Record<string, unknown> }) => {
+          createdPayloads.push(args.data);
+          return { id: 'scope-new', ...args.data };
+        },
+      },
+    });
+    const service = new EnterpriseAdminService(prisma);
+
+    await service.createScope({
+      code: 'TURKIYE_PUTRA',
+      name: 'Turkiye Putra',
+      isGlobal: false,
+      genderScope: 'L',
+    });
+    assert.equal(createdPayloads[0].genderScope, 'L');
+
+    await service.createScope({
+      code: 'GLOBAL_TEST',
+      name: 'Global Test',
+      isGlobal: true,
+      genderScope: 'P',
+    });
+    assert.equal(createdPayloads[1].genderScope, 'ALL');
+  });
+
+  it('updateScope menolak genderScope tidak valid dan memaksa ALL untuk scope ALL', async () => {
+    const updatedPayloads: Array<Record<string, unknown>> = [];
+    const prisma = makePrisma({
+      programScope: {
+        findUnique: async (args: { where: { id: string } }) => ({
+          id: args.where.id,
+          code: args.where.id === 'scope-all' ? 'ALL' : 'TURKIYE_PUTRI',
+          name: 'Scope Test',
+          isGlobal: args.where.id === 'scope-all',
+          genderScope: 'ALL',
+          allowedCountries: [],
+        }),
+        update: async (args: { data: Record<string, unknown> }) => {
+          updatedPayloads.push(args.data);
+          return args.data;
+        },
+      },
+    });
+    const service = new EnterpriseAdminService(prisma);
+
+    await assert.rejects(
+      () => service.updateScope('scope-putri', { genderScope: 'INVALID' as never }),
+      /genderScope|Jenis kelamin/i,
+    );
+
+    await service.updateScope('scope-putri', { genderScope: 'P' });
+    assert.equal(updatedPayloads[0].genderScope, 'P');
+
+    await service.updateScope('scope-all', { genderScope: 'L' });
+    assert.equal(updatedPayloads[1].genderScope, 'ALL');
+  });
 });

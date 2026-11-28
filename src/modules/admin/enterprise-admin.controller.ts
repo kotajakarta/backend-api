@@ -71,6 +71,7 @@ export class EnterpriseAdminController {
       name: string;
       description?: string;
       isGlobal?: boolean;
+      genderScope?: 'ALL' | 'L' | 'P';
       allowedCountryIds?: string[];
     },
   ) {
@@ -86,6 +87,7 @@ export class EnterpriseAdminController {
       name?: string;
       description?: string;
       isGlobal?: boolean;
+      genderScope?: 'ALL' | 'L' | 'P';
       isActive?: boolean;
       allowedCountryIds?: string[];
     },

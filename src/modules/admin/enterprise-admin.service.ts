@@ -167,11 +167,26 @@ export class EnterpriseAdminService {
     });
   }
 
+  private normalizeGenderScope(
+    genderScope: unknown,
+    forceAll: boolean,
+  ): 'ALL' | 'L' | 'P' {
+    if (forceAll) return 'ALL';
+    if (genderScope === undefined || genderScope === null || genderScope === '') {
+      return 'ALL';
+    }
+    if (genderScope === 'ALL' || genderScope === 'L' || genderScope === 'P') {
+      return genderScope;
+    }
+    throw new BadRequestException('Nilai genderScope tidak valid. Gunakan ALL, L, atau P.');
+  }
+
   async createScope(data: {
     code: string;
     name: string;
     description?: string;
     isGlobal?: boolean;
+    genderScope?: 'ALL' | 'L' | 'P';
     allowedCountryIds?: string[];
   }) {
     const code = data.code.trim().toUpperCase().replace(/[^A-Z0-9_]/g, '_');
@@ -180,12 +195,16 @@ export class EnterpriseAdminService {
       throw new ConflictException(`Scope dengan kode "${code}" sudah ada.`);
     }
 
+    const isGlobal = !!data.isGlobal || code === 'ALL';
+    const genderScope = this.normalizeGenderScope(data.genderScope, isGlobal);
+
     const scope = await this.prisma.programScope.create({
       data: {
         code,
         name: data.name.trim(),
         description: data.description?.trim() || null,
-        isGlobal: !!data.isGlobal,
+        isGlobal,
+        genderScope,
         isActive: true,
       },
     });
@@ -211,6 +230,7 @@ export class EnterpriseAdminService {
     name?: string;
     description?: string;
     isGlobal?: boolean;
+    genderScope?: 'ALL' | 'L' | 'P';
     isActive?: boolean;
     allowedCountryIds?: string[];
   }) {
@@ -221,12 +241,20 @@ export class EnterpriseAdminService {
       throw new BadRequestException('Scope "ALL" wajib berstatus Global.');
     }
 
+    const nextIsGlobal = data.isGlobal !== undefined ? data.isGlobal : scope.isGlobal;
+    const forceAll = scope.code === 'ALL' || nextIsGlobal;
+    const nextGenderScope =
+      data.genderScope !== undefined || forceAll
+        ? this.normalizeGenderScope(data.genderScope, forceAll)
+        : undefined;
+
     await this.prisma.programScope.update({
       where: { id },
       data: {
         ...(data.name ? { name: data.name.trim() } : {}),
         ...(data.description !== undefined ? { description: data.description?.trim() || null } : {}),
         ...(data.isGlobal !== undefined ? { isGlobal: data.isGlobal } : {}),
+        ...(nextGenderScope !== undefined ? { genderScope: nextGenderScope } : {}),
         ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
       },
     });

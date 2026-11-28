@@ -8,6 +8,7 @@ import {
   hitungPersenKelengkapanVisa,
   hitungUsia,
   resolveGenderFilter,
+  resolveGenderFilterFromUser,
 } from './beasiswa-turkiye-scope.js';
 import { VISA_CHECKLIST_DOCS } from './beasiswa-turkiye.constants.js';
 
@@ -92,6 +93,96 @@ describe('beasiswa-turkiye-scope', () => {
         { scope: 'AUDITOR', activeScopes: ['ALL'] },
         { cabangId: 'cab-9', wilayahId: 'wil-9', jenisKelamin: 'L' },
       ),
+    );
+  });
+
+  it('resolveGenderFilterFromUser memprioritaskan user.genderScope dan membebaskan SUPERADMIN', () => {
+    assert.equal(
+      resolveGenderFilterFromUser({
+        scope: 'GLOBAL',
+        activeRole: { code: 'SUPERADMIN' },
+        genderScope: 'L',
+      }),
+      null,
+    );
+    assert.equal(
+      resolveGenderFilterFromUser({
+        scope: 'GLOBAL',
+        activeRole: { code: 'ADMIN_PUSAT' },
+        activeScopes: ['TURKIYE_PUTRA'],
+        genderScope: 'L',
+      }),
+      'L',
+    );
+    assert.equal(
+      resolveGenderFilterFromUser({
+        scope: 'GLOBAL',
+        activeRole: { code: 'ADMIN_PUSAT' },
+        activeScopes: ['TURKIYE_PUTRI'],
+        genderScope: 'P',
+      }),
+      'P',
+    );
+    assert.equal(
+      resolveGenderFilterFromUser({
+        scope: 'WILAYAH',
+        wilayahId: 'wil-1',
+        activeScopes: ['TURKIYE_PUTRA'],
+        genderScope: null,
+      }),
+      null,
+    );
+  });
+
+  it('assertAksesPeserta membatasi Pusat Putra (GLOBAL+L) dan Pusat Putri (GLOBAL+P), sementara SUPERADMIN bebas', () => {
+    // Pusat Putra boleh akses Putra lintas wilayah, tapi ditolak akses Putri
+    assert.doesNotThrow(() =>
+      assertAksesPeserta(
+        { scope: 'GLOBAL', activeRole: { code: 'ADMIN_PUSAT' }, activeScopes: ['TURKIYE_PUTRA'], genderScope: 'L' },
+        { cabangId: 'cab-9', wilayahId: 'wil-9', jenisKelamin: 'L' },
+      ),
+    );
+    assert.throws(
+      () =>
+        assertAksesPeserta(
+          { scope: 'GLOBAL', activeRole: { code: 'ADMIN_PUSAT' }, activeScopes: ['TURKIYE_PUTRA'], genderScope: 'L' },
+          { cabangId: 'cab-9', wilayahId: 'wil-9', jenisKelamin: 'P' },
+        ),
+      ForbiddenException,
+    );
+
+    // Pusat Putri boleh akses Putri lintas wilayah, tapi ditolak akses Putra
+    assert.doesNotThrow(() =>
+      assertAksesPeserta(
+        { scope: 'GLOBAL', activeRole: { code: 'ADMIN_PUSAT' }, activeScopes: ['TURKIYE_PUTRI'], genderScope: 'P' },
+        { cabangId: 'cab-3', wilayahId: 'wil-2', jenisKelamin: 'P' },
+      ),
+    );
+    assert.throws(
+      () =>
+        assertAksesPeserta(
+          { scope: 'GLOBAL', activeRole: { code: 'ADMIN_PUSAT' }, activeScopes: ['TURKIYE_PUTRI'], genderScope: 'P' },
+          { cabangId: 'cab-3', wilayahId: 'wil-2', jenisKelamin: 'L' },
+        ),
+      ForbiddenException,
+    );
+
+    // SUPERADMIN bebas akses semua
+    assert.doesNotThrow(() =>
+      assertAksesPeserta(
+        { scope: 'GLOBAL', activeRole: { code: 'SUPERADMIN' }, activeScopes: ['TURKIYE_PUTRA'], genderScope: 'L' },
+        { cabangId: 'cab-3', wilayahId: 'wil-2', jenisKelamin: 'P' },
+      ),
+    );
+
+    // CABANG dengan genderScope eksplisit L ditolak akses P di cabangnya
+    assert.throws(
+      () =>
+        assertAksesPeserta(
+          { scope: 'CABANG', cabangId: 'cab-1', wilayahId: 'wil-1', genderScope: 'L' },
+          { cabangId: 'cab-1', wilayahId: 'wil-1', jenisKelamin: 'P' },
+        ),
+      ForbiddenException,
     );
   });
 

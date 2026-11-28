@@ -6,6 +6,7 @@ import QRCode from 'qrcode';
 import crypto from 'crypto';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import { assertModuleEnabled } from '../../common/utils/module-guard.js';
+import { resolveEffectiveGenderScope } from './gender-scope.util.js';
 
 /**
  * JWT Security Hardening:
@@ -472,6 +473,7 @@ export class AuthService {
     let activeRole: any = null;
     let activeScopes: string[] = [];
     let isGlobalScope = false;
+    let genderScope: 'L' | 'P' | null = null;
     const permissions: Record<string, any> = {};
     let resolvedScope = user.scope;
     let resolvedDivisi = user.divisi;
@@ -493,6 +495,14 @@ export class AuthService {
 
       activeScopes = activeAssignment.scopes.map((s) => s.programScope.code);
       isGlobalScope = activeAssignment.scopes.some((s) => s.programScope.isGlobal) || activeScopes.includes('ALL');
+      genderScope = resolveEffectiveGenderScope(
+        activeAssignment.scopes.map((s) => ({
+          code: s.programScope.code,
+          isGlobal: s.programScope.isGlobal,
+          genderScope: s.programScope.genderScope,
+        })),
+        activeAssignment.role.code === 'SUPERADMIN',
+      );
 
       scopePermissionsList = activeAssignment.scopes.flatMap(
         (s) => s.programScope.permissions || []
@@ -557,6 +567,16 @@ export class AuthService {
         if (activeScopes.length === 0) {
           activeScopes = [fallbackScope.code];
           isGlobalScope = fallbackScope.isGlobal || fallbackScope.code === 'ALL';
+          genderScope = resolveEffectiveGenderScope(
+            [
+              {
+                code: fallbackScope.code,
+                isGlobal: fallbackScope.isGlobal,
+                genderScope: fallbackScope.genderScope,
+              },
+            ],
+            activeRole?.code === 'SUPERADMIN',
+          );
         }
       }
     }
@@ -654,6 +674,7 @@ export class AuthService {
         code: s.programScope.code,
         name: s.programScope.name,
         isGlobal: s.programScope.isGlobal,
+        genderScope: s.programScope.genderScope,
       })),
       isDefault: a.id === activeAssignment?.id,
     }));
@@ -676,6 +697,7 @@ export class AuthService {
       activeRole,
       activeScopes,
       isGlobalScope,
+      genderScope,
       permissions,
       availableAssignments,
     };

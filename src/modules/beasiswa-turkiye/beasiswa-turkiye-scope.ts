@@ -5,12 +5,14 @@ export interface UserKonteksTurkiye {
   scope: string;
   cabangId?: string | null;
   wilayahId?: string | null;
+  activeRole?: { code?: string | null } | null;
   activeScopes?: string[];
   isGlobalScope?: boolean;
+  genderScope?: 'L' | 'P' | null;
 }
 
 /**
- * Menentukan filter gender otomatis berdasarkan activeScopes:
+ * Menentukan filter gender legacy berdasarkan activeScopes:
  * - TURKIYE, ALL, isGlobalScope, atau gabungan DAIMI+KIZ -> null (semua gender)
  * - Hanya DAIMI -> 'L' (Putra)
  * - Hanya KIZ -> 'P' (Putri)
@@ -29,12 +31,42 @@ export function resolveGenderFilter(
   return null;
 }
 
+/**
+ * Menentukan filter gender efektif dari konteks user:
+ * - SUPERADMIN atau isGlobalScope -> null (semua gender)
+ * - Jika token sudah membawa `genderScope` (dari ProgramScope.genderScope) -> pakai nilai tersebut
+ * - Fallback legacy (token lama tanpa `genderScope`) -> hanya berlaku untuk WILAYAH via DAIMI/KIZ
+ */
+export function resolveGenderFilterFromUser(user: UserKonteksTurkiye): 'L' | 'P' | null {
+  if (user.activeRole?.code === 'SUPERADMIN' || user.isGlobalScope) {
+    return null;
+  }
+  if (user.genderScope !== undefined) {
+    return user.genderScope === 'L' || user.genderScope === 'P' ? user.genderScope : null;
+  }
+  if (user.scope === 'WILAYAH') {
+    return resolveGenderFilter(user.activeScopes ?? [], Boolean(user.isGlobalScope));
+  }
+  return null;
+}
+
 /** Memastikan user berhak mengakses data peserta berdasarkan teritorial dan gender scope. */
 export function assertAksesPeserta(
   user: UserKonteksTurkiye,
   peserta: { cabangId: string; wilayahId: string; jenisKelamin: string },
 ): void {
+  const genderFilter = resolveGenderFilterFromUser(user);
+
+  const assertGender = (): void => {
+    if (genderFilter && peserta.jenisKelamin !== genderFilter) {
+      throw new ForbiddenException(
+        `Akses ditolak: Scope Anda hanya berwenang memeriksa santri ${genderFilter === 'L' ? 'Putra' : 'Putri'}.`,
+      );
+    }
+  };
+
   if (user.scope === 'GLOBAL' || user.scope === 'AUDITOR') {
+    assertGender();
     return;
   }
 
@@ -42,6 +74,7 @@ export function assertAksesPeserta(
     if (!user.cabangId || peserta.cabangId !== user.cabangId) {
       throw new ForbiddenException('Akses ditolak: Anda hanya dapat mengakses peserta di cabang Anda.');
     }
+    assertGender();
     return;
   }
 
@@ -49,12 +82,7 @@ export function assertAksesPeserta(
     if (!user.wilayahId || peserta.wilayahId !== user.wilayahId) {
       throw new ForbiddenException('Akses ditolak: Anda hanya dapat mengakses peserta di wilayah Anda.');
     }
-    const genderFilter = resolveGenderFilter(user.activeScopes ?? [], Boolean(user.isGlobalScope));
-    if (genderFilter && peserta.jenisKelamin !== genderFilter) {
-      throw new ForbiddenException(
-        `Akses ditolak: Scope Anda hanya berwenang memeriksa santri ${genderFilter === 'L' ? 'Putra' : 'Putri'}.`,
-      );
-    }
+    assertGender();
     return;
   }
 

@@ -17,7 +17,7 @@ import {
   hitungDiffPesertaLengkap,
   hitungPersenKelengkapanVisa,
   hitungUsia,
-  resolveGenderFilter,
+  resolveGenderFilterFromUser,
   type UserKonteksTurkiye,
 } from './beasiswa-turkiye-scope.js';
 import {
@@ -176,7 +176,7 @@ export class BeasiswaTurkiyeService {
     } else if (user.scope === 'WILAYAH' && user.wilayahId) {
       where.wilayahId = user.wilayahId;
     }
-    const gender = user.scope === 'WILAYAH' ? resolveGenderFilter(user.activeScopes, user.isGlobalScope) : null;
+    const gender = resolveGenderFilterFromUser(user);
     const biodataWhere: Record<string, unknown> = {};
     if (gender) biodataWhere.jenisKelamin = gender;
     if (search) {
@@ -268,23 +268,22 @@ export class BeasiswaTurkiyeService {
     if (query.statusAlur) where.statusAlur = query.statusAlur;
     if (query.bolgeTujuan) where.bolgeTujuan = { contains: query.bolgeTujuan, mode: 'insensitive' };
 
+    const scopeGender = resolveGenderFilterFromUser(user);
+
     if (user.scope === 'CABANG') {
       if (!user.cabangId) throw new ForbiddenException('Cabang akun tidak ditemukan.');
       where.cabangId = user.cabangId;
-      if (query.jenisKelamin) where.jenisKelamin = query.jenisKelamin;
     } else if (user.scope === 'WILAYAH') {
       if (!user.wilayahId) throw new ForbiddenException('Wilayah akun tidak ditemukan.');
       where.wilayahId = user.wilayahId;
-      const scopeGender = resolveGenderFilter(user.activeScopes, user.isGlobalScope);
-      if (scopeGender) {
-        where.jenisKelamin = scopeGender;
-      } else if (query.jenisKelamin) {
-        where.jenisKelamin = query.jenisKelamin;
-      }
-    } else if (user.scope === 'GLOBAL' || user.scope === 'AUDITOR') {
-      if (query.jenisKelamin) where.jenisKelamin = query.jenisKelamin;
-    } else {
+    } else if (user.scope !== 'GLOBAL' && user.scope !== 'AUDITOR') {
       throw new ForbiddenException('Scope akun tidak diizinkan.');
+    }
+
+    if (scopeGender) {
+      where.jenisKelamin = scopeGender;
+    } else if (query.jenisKelamin) {
+      where.jenisKelamin = query.jenisKelamin;
     }
 
     if (query.search) {
@@ -679,17 +678,19 @@ export class BeasiswaTurkiyeService {
     const scopeFilter: Record<string, unknown> = {};
     if (angkatanId) scopeFilter.angkatanId = angkatanId;
 
+    const scopeGender = resolveGenderFilterFromUser(user);
+
     if (user.scope === 'CABANG') {
       if (!user.cabangId) throw new ForbiddenException('Cabang akun tidak ditemukan.');
       scopeFilter.cabangId = user.cabangId;
     } else if (user.scope === 'WILAYAH') {
       if (!user.wilayahId) throw new ForbiddenException('Wilayah akun tidak ditemukan.');
       scopeFilter.wilayahId = user.wilayahId;
-      const scopeGender = resolveGenderFilter(user.activeScopes, user.isGlobalScope);
-      if (scopeGender) scopeFilter.jenisKelamin = scopeGender;
     } else if (user.scope !== 'GLOBAL' && user.scope !== 'AUDITOR') {
       throw new ForbiddenException('Scope akun tidak diizinkan.');
     }
+
+    if (scopeGender) scopeFilter.jenisKelamin = scopeGender;
 
     const where: Record<string, unknown> =
       Object.keys(scopeFilter).length > 0
