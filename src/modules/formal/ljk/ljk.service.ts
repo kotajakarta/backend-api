@@ -7,16 +7,19 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
 import { MinioService } from '../../../common/minio/minio.service.js';
-import { getLjkActiveMode } from '../../../common/utils/module-guard.js';
+import { getLjkActiveMode, isLjkBulkPdfEnabled } from '../../../common/utils/module-guard.js';
 import { LjkOmrService } from './ljk-omr.service.js';
 import { ScanLjkDto } from './dto/scan-ljk.dto.js';
 import { ConfirmLjkDto } from './dto/confirm-ljk.dto.js';
 import { UpdateLjkDto } from './dto/update-ljk.dto.js';
 import {
   buildLjkWhereClause,
+  buildLjkStudentWhereClause,
   computeLjkSummary,
   computeLjkAnalytics,
   type LjkFilterQuery,
+  type LjkStudentSearchQuery,
+  type LjkStudentOption,
   type LjkScopeUser,
   type LjkSummaryResult,
   type LjkAnalyticsResult,
@@ -35,6 +38,11 @@ export class LjkService {
    * Memproses unggahan file LJK, mengekstrak data OMR, dan mencocokkan dengan data master
    */
   async scanLjkFile(file: any, hints: ScanLjkDto, user: any) {
+    if (user?.scope !== 'GLOBAL' && !isLjkBulkPdfEnabled()) {
+      throw new ForbiddenException(
+        'Fitur Upload PDF Masal LJK (OMR) saat ini sedang dinonaktifkan oleh Administrator Pusat.',
+      );
+    }
     if (!file || !file.buffer) {
       throw new BadRequestException('File gambar LJK wajib diunggah.');
     }
@@ -725,6 +733,11 @@ export class LjkService {
    * Menyimpan hasil koreksi LJK masal dari upload PDF multi-page
    */
   async confirmBulkLjkResults(items: ConfirmLjkDto[], user: any) {
+    if (user?.scope !== 'GLOBAL' && !isLjkBulkPdfEnabled()) {
+      throw new ForbiddenException(
+        'Fitur Upload PDF Masal LJK (OMR) saat ini sedang dinonaktifkan oleh Administrator Pusat.',
+      );
+    }
     if (!items || items.length === 0) {
       throw new BadRequestException('Daftar lembar LJK masal tidak boleh kosong.');
     }
@@ -1072,6 +1085,62 @@ export class LjkService {
       message: 'Hasil pemeriksaan LJK berhasil diperbarui.',
       data: updated,
     };
+  }
+
+  /**
+   * Pencarian siswa formal terdaftar untuk pemilihan manual pada hasil scan LJK
+   */
+  async searchStudentsForLjk(
+    query: LjkStudentSearchQuery,
+    user: LjkScopeUser,
+  ): Promise<LjkStudentOption[]> {
+    const where = buildLjkStudentWhereClause(query, user);
+    const take = Math.min(100, Math.max(1, Number(query.limit) || 30));
+
+    const students = await this.prisma.student.findMany({
+      where: where as any,
+      take,
+      orderBy: { biodata: { fullName: 'asc' } },
+      select: {
+        id: true,
+        biodata: {
+          select: {
+            fullName: true,
+            nisn: true,
+          },
+        },
+        cabang: {
+          select: {
+            name: true,
+            kode: true,
+          },
+        },
+        siswaFormal: {
+          select: {
+            nisn: true,
+            kelasId: true,
+            kelas: {
+              select: {
+                id: true,
+                name: true,
+                tingkat: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    return students.map((s) => ({
+      id: s.id,
+      namaLengkap: s.biodata?.fullName || 'Siswa',
+      nisn: s.siswaFormal?.nisn || s.biodata?.nisn || '',
+      kelasId: s.siswaFormal?.kelasId || s.siswaFormal?.kelas?.id || null,
+      kelasName: s.siswaFormal?.kelas?.name || null,
+      tingkat: s.siswaFormal?.kelas?.tingkat || null,
+      cabangName: s.cabang?.name || null,
+      kodeCabang: s.cabang?.kode || null,
+    }));
   }
 
   /**

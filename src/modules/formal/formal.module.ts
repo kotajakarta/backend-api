@@ -4,11 +4,12 @@ import { FormalService } from './formal.service.js';
 import { EmisModule } from './emis/emis.module.js';
 import { MasterDataModule } from '../core/master/master-data.module.js';
 import { LjkModule } from './ljk/ljk.module.js';
+import { UjianModule } from './ujian/ujian.module.js';
 
 @Module({
-  imports: [EmisModule, MasterDataModule, LjkModule],
+  imports: [EmisModule, MasterDataModule, LjkModule, UjianModule],
   controllers: [FormalController],
   providers: [FormalService],
-  exports: [FormalService, LjkModule],
+  exports: [FormalService, LjkModule, UjianModule],
 })
 export class FormalModule {}

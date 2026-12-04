@@ -60,6 +60,7 @@ export class PengaturanController {
       bankSoalEnabled?: boolean;
       beasiswaTurkiyeEnabled?: boolean;
       ljkActiveMode?: 'TRY_OUT' | 'UJIAN_ASLI';
+      ljkBulkPdfEnabled?: boolean;
       cctvProtectionEnabled?: boolean;
       cctvPin?: string;
       walsanCctvEnabled?: boolean;

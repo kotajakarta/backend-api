@@ -82,3 +82,21 @@ export function getLjkActiveMode(): LjkActiveMode {
   return 'TRY_OUT';
 }
 
+/**
+ * Membaca status aktif/nonaktif fitur Upload PDF Masal LJK (OMR) untuk cabang dari uploads/module-settings.json.
+ * Default: false (hanya aktif jika diaktifkan oleh Administrator Pusat).
+ */
+export function isLjkBulkPdfEnabled(): boolean {
+  const filePath = path.join(process.cwd(), 'uploads', 'module-settings.json');
+  if (fs.existsSync(filePath)) {
+    try {
+      const raw = fs.readFileSync(filePath, 'utf-8');
+      const settings = JSON.parse(raw);
+      return settings?.ljkBulkPdfEnabled === true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+

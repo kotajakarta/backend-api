@@ -255,6 +255,7 @@ export class PengaturanService {
       bankSoalEnabled: true,
       beasiswaTurkiyeEnabled: true,
       ljkActiveMode: 'TRY_OUT' as 'TRY_OUT' | 'UJIAN_ASLI',
+      ljkBulkPdfEnabled: false,
       cctvEnabled: isCctvOn,
       cctvProtectionEnabled: isCctvOn,
       cctvPinHash: await bcrypt.hash('123456', 10),
@@ -295,6 +296,7 @@ export class PengaturanService {
       bankSoalEnabled: true,
       beasiswaTurkiyeEnabled: true,
       ljkActiveMode: 'TRY_OUT' as 'TRY_OUT' | 'UJIAN_ASLI',
+      ljkBulkPdfEnabled: false,
       walsanRaporEnabled: true,
       walsanKehadiranEnabled: true,
       walsanIzinEnabled: true,
@@ -318,6 +320,7 @@ export class PengaturanService {
     bankSoalEnabled?: boolean;
     beasiswaTurkiyeEnabled?: boolean;
     ljkActiveMode?: 'TRY_OUT' | 'UJIAN_ASLI';
+    ljkBulkPdfEnabled?: boolean;
     cctvProtectionEnabled?: boolean;
     cctvPin?: string;
     walsanCctvEnabled?: boolean;
@@ -345,6 +348,7 @@ export class PengaturanService {
       ...(data.bankSoalEnabled !== undefined && { bankSoalEnabled: data.bankSoalEnabled }),
       ...(data.beasiswaTurkiyeEnabled !== undefined && { beasiswaTurkiyeEnabled: data.beasiswaTurkiyeEnabled }),
       ...(validLjkMode !== undefined && { ljkActiveMode: validLjkMode }),
+      ...(data.ljkBulkPdfEnabled !== undefined && { ljkBulkPdfEnabled: Boolean(data.ljkBulkPdfEnabled) }),
       ...(data.cctvProtectionEnabled !== undefined && { cctvProtectionEnabled: isCctvOn ? data.cctvProtectionEnabled : false }),
       ...(data.walsanCctvEnabled !== undefined && { walsanCctvEnabled: isCctvOn ? data.walsanCctvEnabled : false }),
       ...(data.walsanRaporEnabled !== undefined && { walsanRaporEnabled: data.walsanRaporEnabled }),

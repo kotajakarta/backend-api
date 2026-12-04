@@ -40,6 +40,7 @@ model Kelas {
   pelaksanaanSilabus PelaksanaanSilabus[]
   absensiMapel       AbsensiMapel[]
   ljkResults         LjkResult[]
+  bapUjian           BapUjian[]
 
   @@index([cabangId, isActive])
   @@map("kelas")
@@ -97,6 +98,7 @@ model MataPelajaran {
   absensiMapel   AbsensiMapel[]
   pelaksanaanLibur PelaksanaanSilabus[]
   ljkResults     LjkResult[]
+  jadwalUjian    JadwalUjian[]
 
   @@map("mata_pelajaran")
   @@schema("formal")
@@ -364,5 +366,166 @@ model LjkResult {
   @@index([nisn])
   @@index([mapel, kelas, semester])
   @@map("ljk_results")
+  @@schema("formal")
+}
+
+model PeriodeUjian {
+  id             String        @id @default(uuid())
+  nama           String
+  jenisUjian     String        @map("jenis_ujian") // TRY_OUT | PTS | PAS | PAT | UJIAN_ASLI
+  tahunAjaran    String        @map("tahun_ajaran")
+  semester       String        // GANJIL | GENAP
+  tanggalMulai   DateTime      @map("tanggal_mulai")
+  tanggalSelesai DateTime      @map("tanggal_selesai")
+  keterangan     String?
+  isActive       Boolean       @default(true) @map("is_active")
+  createdById    String?       @map("created_by_id")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  jadwalUjian    JadwalUjian[]
+  lampiranUjian  LampiranUjian[]
+  bapUjianHarian BapUjianHarian[]
+
+  @@index([tahunAjaran, semester, isActive])
+  @@map("periode_ujian")
+  @@schema("formal")
+}
+
+model JadwalUjian {
+  id              String        @id @default(uuid())
+  periodeId       String        @map("periode_id")
+  tingkat         String        // "7", "8", "9", "10", "11", "12"
+  mataPelajaranId String        @map("mata_pelajaran_id")
+  tanggal         DateTime
+  jamMulai        String        @map("jam_mulai")
+  jamSelesai      String        @map("jam_selesai")
+  keterangan      String?
+  jenisGrupDaimi  String[]      @default([]) @map("jenis_grup_daimi")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  periode            PeriodeUjian         @relation(fields: [periodeId], references: [id], onDelete: Cascade)
+  mataPelajaran      MataPelajaran        @relation(fields: [mataPelajaranId], references: [id])
+  bapUjian           BapUjian[]
+  absensiUjianHarian AbsensiUjianHarian[]
+
+  @@index([periodeId, tingkat, tanggal])
+  @@map("jadwal_ujian")
+  @@schema("formal")
+}
+
+model BapUjian {
+  id                 String         @id @default(uuid())
+  jadwalUjianId      String         @map("jadwal_ujian_id")
+  kelasId            String         @map("kelas_id")
+  cabangId           String         @map("cabang_id")
+  namaPengawas       String?        @map("nama_pengawas")
+  waktuMulaiAktual   String?        @map("waktu_mulai_aktual")
+  waktuSelesaiAktual String?        @map("waktu_selesai_aktual")
+  catatanKejadian    String?        @map("catatan_kejadian")
+  fotoUrls           String[]       @default([]) @map("foto_urls")
+  bapFileUrls        String[]       @default([]) @map("bap_file_urls")
+  absensiFileUrls    String[]       @default([]) @map("absensi_file_urls")
+  status             String         @default("DRAFT") // DRAFT | SUBMITTED
+  submittedAt        DateTime?      @map("submitted_at")
+  submittedById      String?        @map("submitted_by_id")
+  createdAt          DateTime       @default(now()) @map("created_at")
+  updatedAt          DateTime       @updatedAt @map("updated_at")
+
+  jadwalUjian        JadwalUjian    @relation(fields: [jadwalUjianId], references: [id], onDelete: Cascade)
+  kelas              Kelas          @relation(fields: [kelasId], references: [id], onDelete: Cascade)
+  cabang             Cabang         @relation(fields: [cabangId], references: [id])
+  absensi            AbsensiUjian[]
+
+  @@unique([jadwalUjianId, kelasId])
+  @@index([cabangId, status])
+  @@map("bap_ujian")
+  @@schema("formal")
+}
+
+model AbsensiUjian {
+  id         String   @id @default(uuid())
+  bapUjianId String   @map("bap_ujian_id")
+  studentId  String   @map("student_id")
+  status     String   @default("HADIR") // HADIR | SAKIT | IZIN | ALPA
+  keterangan String?
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  bapUjian   BapUjian @relation(fields: [bapUjianId], references: [id], onDelete: Cascade)
+  student    Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([bapUjianId, studentId])
+  @@index([studentId])
+  @@map("absensi_ujian")
+  @@schema("formal")
+}
+
+model BapUjianHarian {
+  id              String               @id @default(uuid())
+  periodeId       String               @map("periode_id")
+  cabangId        String               @map("cabang_id")
+  tanggal         DateTime             @db.Date
+  namaPengawas    String?              @map("nama_pengawas")
+  catatanKejadian String?              @map("catatan_kejadian")
+  fotoUrls        String[]             @default([]) @map("foto_urls")
+  bapFileUrls     String[]             @default([]) @map("bap_file_urls")
+  absensiFileUrls String[]             @default([]) @map("absensi_file_urls")
+  status          String               @default("DRAFT") // DRAFT | SUBMITTED
+  submittedAt     DateTime?            @map("submitted_at")
+  submittedById   String?              @map("submitted_by_id")
+  createdAt       DateTime             @default(now()) @map("created_at")
+  updatedAt       DateTime             @updatedAt @map("updated_at")
+
+  periode         PeriodeUjian         @relation(fields: [periodeId], references: [id], onDelete: Cascade)
+  cabang          Cabang               @relation(fields: [cabangId], references: [id])
+  absensi         AbsensiUjianHarian[]
+
+  @@unique([periodeId, cabangId, tanggal])
+  @@index([cabangId, status])
+  @@map("bap_ujian_harian")
+  @@schema("formal")
+}
+
+model AbsensiUjianHarian {
+  id            String         @id @default(uuid())
+  bapHarianId   String         @map("bap_harian_id")
+  jadwalUjianId String         @map("jadwal_ujian_id")
+  studentId     String         @map("student_id")
+  status        String         @default("HADIR") // HADIR | SAKIT | IZIN | ALPA
+  keterangan    String?
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+
+  bapHarian     BapUjianHarian @relation(fields: [bapHarianId], references: [id], onDelete: Cascade)
+  jadwalUjian   JadwalUjian    @relation(fields: [jadwalUjianId], references: [id], onDelete: Cascade)
+  student       Student        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([bapHarianId, jadwalUjianId, studentId])
+  @@index([jadwalUjianId])
+  @@index([studentId])
+  @@map("absensi_ujian_harian")
+  @@schema("formal")
+}
+
+model LampiranUjian {
+  id           String       @id @default(uuid())
+  periodeId    String       @map("periode_id")
+  judul        String
+  kategori     String       @default("UMUM") // TATA_TERTIB | PANDUAN | FORMAT | UMUM
+  deskripsi    String?
+  fileName     String       @map("file_name")
+  fileUrl      String       @map("file_url")
+  mimeType     String?      @map("mime_type")
+  fileSize     Int?         @map("file_size")
+  uploadedById String?      @map("uploaded_by_id")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  periode      PeriodeUjian @relation(fields: [periodeId], references: [id], onDelete: Cascade)
+
+  @@index([periodeId])
+  @@map("lampiran_ujian")
   @@schema("formal")
 }

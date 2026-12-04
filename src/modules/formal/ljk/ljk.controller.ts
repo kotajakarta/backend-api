@@ -144,6 +144,27 @@ export class LjkController {
   }
 
   /**
+   * Endpoint pencarian siswa formal terdaftar untuk pemilihan manual pada scan LJK
+   */
+  @Get('students')
+  @RequirePermission('RAPOR_MUADALAH', 'read')
+  async searchStudentsForLjk(
+    @Req() req: any,
+    @Query('search') search?: string,
+    @Query('kodeCabang') kodeCabang?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.ljkService.searchStudentsForLjk(
+      {
+        search,
+        kodeCabang,
+        limit: limit ? Number(limit) : undefined,
+      },
+      req.user,
+    );
+  }
+
+  /**
    * Endpoint riwayat hasil LJK
    */
   @Get()

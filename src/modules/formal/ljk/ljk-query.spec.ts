@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   buildKelasWhereClause,
   buildLjkWhereClause,
+  buildLjkStudentWhereClause,
   computeLjkSummary,
   computeLjkAnalytics,
 } from './ljk-query.helper.js';
@@ -76,5 +77,39 @@ describe('ljk-query.helper', () => {
     assert.equal(analytics.perSoal[0].label, 'MUDAH');
     assert.equal(analytics.perSoal[1].pctBenar, 50);
     assert.equal(analytics.perSoal[1].label, 'AGAK_SULIT');
+  });
+
+  it('buildLjkStudentWhereClause locks CABANG/WALI_KELAS/GURU scope and ignores kodeCabang', () => {
+    for (const scope of ['CABANG', 'WALI_KELAS', 'GURU']) {
+      const where = buildLjkStudentWhereClause(
+        { kodeCabang: '9999', search: 'Ahmad' },
+        { scope, cabangId: 'cab-locked' },
+      ) as { AND: Record<string, unknown>[] };
+
+      assert.ok(where.AND.some((c) => c.cabangId === 'cab-locked'));
+      assert.ok(!where.AND.some((c) => JSON.stringify(c).includes('9999')));
+      assert.ok(where.AND.some((c) => JSON.stringify(c).includes('Ahmad')));
+    }
+  });
+
+  it('buildLjkStudentWhereClause locks WILAYAH scope and allows GLOBAL search with kodeCabang', () => {
+    const wilayahWhere = buildLjkStudentWhereClause(
+      { kodeCabang: '1001' },
+      { scope: 'WILAYAH', wilayahId: 'wil-1' },
+    ) as { AND: Record<string, unknown>[] };
+    assert.ok(wilayahWhere.AND.some((c) => c.wilayahId === 'wil-1'));
+    assert.ok(wilayahWhere.AND.some((c) => JSON.stringify(c).includes('1001')));
+
+    const globalWhere = buildLjkStudentWhereClause(
+      { search: '0012345678', kodeCabang: '1002' },
+      { scope: 'GLOBAL' },
+    ) as { AND: Record<string, unknown>[] };
+    assert.ok(globalWhere.AND.some((c) => JSON.stringify(c).includes('0012345678')));
+    assert.ok(globalWhere.AND.some((c) => JSON.stringify(c).includes('1002')));
+
+    const unknownWhere = buildLjkStudentWhereClause({}, { scope: 'UNKNOWN' }) as {
+      AND: Record<string, unknown>[];
+    };
+    assert.ok(unknownWhere.AND.some((c) => c.id === '__UNAUTHORIZED__'));
   });
 });

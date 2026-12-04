@@ -96,6 +96,8 @@ model Cabang {
   pemesananBuku             PemesananBukuCabang[]
   pesertaTurkiye            PesertaTurkiye[]
   tesIqHasil                TesIqHasil[]
+  bapUjian                  BapUjian[]
+  bapUjianHarian            BapUjianHarian[]
 
   @@map("cabang")
   @@schema("core")
@@ -266,6 +268,8 @@ model Student {
   suratPeringatan        SuratPeringatan[]
   pengeluaran            PengeluaranSantri?
   tesIqHasil             TesIqHasil[]
+  absensiUjian           AbsensiUjian[]
+  absensiUjianHarian     AbsensiUjianHarian[]
 
   @@index([cabangId, isActive])
   @@index([wilayahId])

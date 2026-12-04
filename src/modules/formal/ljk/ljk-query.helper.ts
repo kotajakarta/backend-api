@@ -99,6 +99,66 @@ export function buildKelasWhereClause(kelasQuery: string): Record<string, unknow
 /**
  * Membangun Prisma `where` clause bersama dengan penegakan scope tenant.
  */
+export interface LjkStudentSearchQuery {
+  search?: string;
+  kodeCabang?: string;
+  limit?: number;
+}
+
+export interface LjkStudentOption {
+  id: string;
+  namaLengkap: string;
+  nisn: string;
+  kelasId: string | null;
+  kelasName: string | null;
+  tingkat: string | null;
+  cabangName: string | null;
+  kodeCabang: string | null;
+}
+
+/**
+ * Membangun Prisma `where` clause untuk pencarian siswa manual pada LJK
+ * dengan penegakan scope tenant yang ketat.
+ */
+export function buildLjkStudentWhereClause(
+  query: LjkStudentSearchQuery,
+  user?: LjkScopeUser | null,
+): Record<string, unknown> {
+  const andConditions: Record<string, unknown>[] = [
+    { statusPool: 'AKTIF_CABANG' },
+    { jenisSiswa: 'MUADALAH' },
+  ];
+
+  const scope = user?.scope;
+  if (scope === 'CABANG' || scope === 'WALI_KELAS' || scope === 'GURU') {
+    andConditions.push({ cabangId: user?.cabangId || '__UNAUTHORIZED__' });
+  } else if (scope === 'WILAYAH') {
+    andConditions.push({ wilayahId: user?.wilayahId || '__UNAUTHORIZED__' });
+    if (query.kodeCabang?.trim()) {
+      andConditions.push({ cabang: { kode: query.kodeCabang.trim() } });
+    }
+  } else if (scope === 'GLOBAL' || scope === 'AUDITOR') {
+    if (query.kodeCabang?.trim()) {
+      andConditions.push({ cabang: { kode: query.kodeCabang.trim() } });
+    }
+  } else {
+    andConditions.push({ id: '__UNAUTHORIZED__' });
+  }
+
+  if (query.search?.trim()) {
+    const q = query.search.trim();
+    andConditions.push({
+      OR: [
+        { biodata: { fullName: { contains: q, mode: 'insensitive' } } },
+        { biodata: { nisn: { contains: q } } },
+        { siswaFormal: { nisn: { contains: q } } },
+      ],
+    });
+  }
+
+  return { AND: andConditions };
+}
+
 export function buildLjkWhereClause(
   query: LjkFilterQuery,
   user?: LjkScopeUser | null,
