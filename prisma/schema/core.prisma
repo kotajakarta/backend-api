@@ -360,6 +360,15 @@ model PengaturanMaintenance {
   @@schema("core")
 }
 
+model PengaturanModul {
+  id        String   @id @default("default")
+  settings  Json
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("pengaturan_modul")
+  @@schema("core")
+}
+
 model Pengumuman {
   id        String   @id @default(uuid())
   title     String

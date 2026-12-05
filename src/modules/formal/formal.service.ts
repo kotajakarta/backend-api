@@ -3437,6 +3437,7 @@ export class FormalService {
         npsn: kelasRef?.lembagaMuadalah?.npsn || 'N/A',
         nspp: kelasRef?.lembagaMuadalah?.nspp || 'N/A',
         namaKetua: kelasRef?.lembagaMuadalah?.namaKetua || 'Kepala Madrasah',
+        ttdKetua: kelasRef?.lembagaMuadalah?.ttdKetua || null,
         cabangName: student.cabang?.name || ''
       },
       akademik: {

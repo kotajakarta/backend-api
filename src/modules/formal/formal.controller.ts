@@ -307,7 +307,7 @@ export class FormalController {
   @Post('muadalah/upload')
   @UseGuards(AccessControlGuard)
   @RequirePermission('LEMBAGA_MUADALAH', 'manageFiles')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }))
   async uploadFile(@UploadedFile() file: any) {
     if (!file) throw new BadRequestException('File is required');
     
@@ -459,7 +459,7 @@ export class FormalController {
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
   @RequirePermission('RAPOR_MUADALAH', 'manageFiles')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }))
   async uploadRiwayatNilaiTemplate(@UploadedFile() file: any) {
     if (!file) throw new BadRequestException('File is required');
 
@@ -468,21 +468,32 @@ export class FormalController {
       throw new BadRequestException('File size exceeds the 5MB limit');
     }
 
-    const ext = path.extname(file.originalname).toLowerCase();
+    const ext = path.extname(file.originalname || '').toLowerCase();
     if (ext !== '.xlsx' && ext !== '.xls') {
       throw new BadRequestException('Only .xlsx and .xls files are allowed');
     }
 
-    const objectKey = `templates/riwayat_nilai_custom_template${ext}`;
-    await this.minioService.uploadBuffer(objectKey, file.buffer, file.mimetype);
-
-    // Also write local for fallback
-    const uploadDir = path.join(process.cwd(), 'uploads');
-    if (!fs.existsSync(uploadDir)) {
-      fs.mkdirSync(uploadDir, { recursive: true });
+    const allowedExcelMimes = new Set([
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/vnd.ms-excel',
+      'application/octet-stream',
+    ]);
+    if (!allowedExcelMimes.has((file.mimetype || '').toLowerCase())) {
+      throw new BadRequestException('Invalid Excel file type');
     }
-    const filePath = path.join(uploadDir, `riwayat_nilai_custom_template${ext}`);
-    fs.writeFileSync(filePath, file.buffer);
+
+    const objectKey = `templates/riwayat_nilai_custom_template${ext}`;
+    try {
+      await this.minioService.uploadBuffer(objectKey, file.buffer, file.mimetype);
+    } catch (err) {
+      console.warn('MinIO upload warning (riwayat-import template), falling back to local uploads:', err);
+      const uploadDir = path.join(process.cwd(), 'uploads');
+      if (!fs.existsSync(uploadDir)) {
+        fs.mkdirSync(uploadDir, { recursive: true });
+      }
+      const filePath = path.join(uploadDir, `riwayat_nilai_custom_template${ext}`);
+      fs.writeFileSync(filePath, file.buffer);
+    }
 
     return { success: true };
   }

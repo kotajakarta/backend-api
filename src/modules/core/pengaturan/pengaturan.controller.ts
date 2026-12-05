@@ -155,7 +155,7 @@ export class PengaturanController {
   @UseGuards(AccessControlGuard)
   @RequireScope('GLOBAL')
   @RequirePermission('PENGATURAN_KALENDER', 'create')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 25 * 1024 * 1024 } }))
   uploadKalender(@UploadedFile() file: any, @Body('title') title: string) {
     if (!file) throw new BadRequestException('File is required');
 
@@ -165,10 +165,12 @@ export class PengaturanController {
       throw new BadRequestException('Ukuran file melebihi batas 25MB');
     }
 
-    // Extension check
+    // Extension & MIME check
     const ext = path.extname(file.originalname || '').toLowerCase();
+    const mime = (file.mimetype || '').toLowerCase();
     const allowedExtensions = ['.jpg', '.jpeg', '.png', '.pdf', '.webp'];
-    if (!allowedExtensions.includes(ext)) {
+    const allowedMimes = ['image/jpeg', 'image/jpg', 'image/png', 'application/pdf', 'image/webp'];
+    if (!allowedExtensions.includes(ext) || !allowedMimes.includes(mime)) {
       throw new BadRequestException('Hanya berkas format .pdf, .jpg, .jpeg, .png, dan .webp yang diperbolehkan');
     }
 

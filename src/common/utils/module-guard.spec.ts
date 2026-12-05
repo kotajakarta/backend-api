@@ -1,6 +1,15 @@
-import { describe, it } from 'node:test';
+import { describe, it, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { isCctvEnabled, assertCctvEnabled } from './module-guard.js';
+import { ForbiddenException } from '@nestjs/common';
+import {
+  isCctvEnabled,
+  assertCctvEnabled,
+  assertModuleEnabled,
+  clearCachedModuleSettings,
+  getLjkActiveMode,
+  isLjkBulkPdfEnabled,
+  setCachedModuleSettings,
+} from './module-guard.js';
 
 describe('module-guard — isCctvEnabled & assertCctvEnabled', () => {
   const originalEnv = { ...process.env };
@@ -58,5 +67,29 @@ describe('module-guard — isCctvEnabled & assertCctvEnabled', () => {
 
     restoreEnv();
     process.env.CCTV = originalEnv.CCTV;
+  });
+});
+
+describe('module-guard (DB-backed cache)', () => {
+  afterEach(() => {
+    clearCachedModuleSettings();
+  });
+
+  it('uses cached DB ljkActiveMode over local fallback file', () => {
+    setCachedModuleSettings({ ljkActiveMode: 'UJIAN_ASLI', ljkBulkPdfEnabled: true });
+    assert.equal(getLjkActiveMode(), 'UJIAN_ASLI');
+    assert.equal(isLjkBulkPdfEnabled(), true);
+  });
+
+  it('defaults to TRY_OUT and bulk PDF disabled when cached settings omit keys', () => {
+    setCachedModuleSettings({});
+    assert.equal(getLjkActiveMode(), 'TRY_OUT');
+    assert.equal(isLjkBulkPdfEnabled(), false);
+  });
+
+  it('enforces assertModuleEnabled from cached DB settings', () => {
+    setCachedModuleSettings({ portalWalsanEnabled: false, raporMuadalahEnabled: true });
+    assert.throws(() => assertModuleEnabled('portalWalsanEnabled'), ForbiddenException);
+    assert.doesNotThrow(() => assertModuleEnabled('raporMuadalahEnabled'));
   });
 });

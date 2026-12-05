@@ -1,7 +1,7 @@
-import { Injectable, Inject, BadRequestException } from '@nestjs/common';
+import { Injectable, Inject, BadRequestException, type OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
 import { MinioService } from '../../../common/minio/minio.service.js';
-import { isCctvEnabled } from '../../../common/utils/module-guard.js';
+import { isCctvEnabled, setCachedModuleSettings } from '../../../common/utils/module-guard.js';
 import {
   DEFAULT_MAINTENANCE_MESSAGE,
   DEFAULT_MAINTENANCE_TITLE,
@@ -15,11 +15,19 @@ import * as path from 'path';
 import bcrypt from 'bcrypt';
 
 @Injectable()
-export class PengaturanService {
+export class PengaturanService implements OnModuleInit {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(MinioService) private readonly minioService: MinioService
   ) {}
+
+  async onModuleInit(): Promise<void> {
+    try {
+      await this.getModuleSettings();
+    } catch (err) {
+      console.warn('Gagal melakukan inisialisasi cache pengaturan modul dari database:', err);
+    }
+  }
 
   // --- PENGATURAN MAINTENANCE ---
 
@@ -223,32 +231,24 @@ export class PengaturanService {
 
   // --- PENGATURAN MODUL SYSTEM (FEATURE TOGGLES) ---
 
-  private getModuleSettingsFilePath() {
-    const uploadDir = path.join(process.cwd(), 'uploads');
-    if (!fs.existsSync(uploadDir)) {
-      fs.mkdirSync(uploadDir, { recursive: true });
+  private readLegacyModuleSettingsFile(): Record<string, any> {
+    const filePath = path.join(process.cwd(), 'uploads', 'module-settings.json');
+    if (fs.existsSync(filePath)) {
+      try {
+        const raw = fs.readFileSync(filePath, 'utf-8');
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          return parsed;
+        }
+      } catch {
+        // Fallback default
+      }
     }
-    return path.join(uploadDir, 'module-settings.json');
+    return {};
   }
 
   async getModuleSettings() {
     const isCctvOn = isCctvEnabled();
-    const filePath = this.getModuleSettingsFilePath();
-    let loadedSettings: any = {};
-    if (fs.existsSync(filePath)) {
-      try {
-        const raw = fs.readFileSync(filePath, 'utf-8');
-        loadedSettings = JSON.parse(raw);
-        if (loadedSettings.cctvPin && !loadedSettings.cctvPinHash) {
-          // One-time migration: earlier versions stored the PIN as plain text.
-          loadedSettings.cctvPinHash = await bcrypt.hash(String(loadedSettings.cctvPin), 10);
-          delete loadedSettings.cctvPin;
-          fs.writeFileSync(filePath, JSON.stringify(loadedSettings, null, 2), 'utf-8');
-        }
-      } catch (e) {
-        // Fallback default
-      }
-    }
     const defaultSettings = {
       portalWalsanEnabled: true,
       raporMuadalahEnabled: true,
@@ -271,8 +271,39 @@ export class PengaturanService {
       cabangCctvEnabled: isCctvOn,
       cabangIzinEnabled: true,
       cabangWalsanListEnabled: true,
-      cabangEditBiodataMap: {}, // Map cabangId -> boolean
+      cabangEditBiodataMap: {} as Record<string, boolean>, // Map cabangId -> boolean
     };
+
+    let loadedSettings: Record<string, any> = {};
+    const existingRow = await this.prisma.pengaturanModul.findUnique({
+      where: { id: 'default' },
+    });
+
+    if (existingRow && existingRow.settings && typeof existingRow.settings === 'object') {
+      loadedSettings = { ...(existingRow.settings as Record<string, any>) };
+      if (loadedSettings.cctvPin && !loadedSettings.cctvPinHash) {
+        loadedSettings.cctvPinHash = await bcrypt.hash(String(loadedSettings.cctvPin), 10);
+        delete loadedSettings.cctvPin;
+        await this.prisma.pengaturanModul.update({
+          where: { id: 'default' },
+          data: { settings: loadedSettings },
+        });
+      }
+    } else {
+      // Seed satu kali dari legacy uploads/module-settings.json (jika ada) agar nilai sebelumnya terjaga
+      const legacy = this.readLegacyModuleSettingsFile();
+      if (legacy.cctvPin && !legacy.cctvPinHash) {
+        legacy.cctvPinHash = await bcrypt.hash(String(legacy.cctvPin), 10);
+        delete legacy.cctvPin;
+      }
+      loadedSettings = { ...defaultSettings, ...legacy };
+      delete loadedSettings.cctvPin;
+      await this.prisma.pengaturanModul.upsert({
+        where: { id: 'default' },
+        update: { settings: loadedSettings },
+        create: { id: 'default', settings: loadedSettings },
+      });
+    }
 
     const merged = {
       ...defaultSettings,
@@ -283,29 +314,15 @@ export class PengaturanService {
       cctvProtectionEnabled: isCctvOn ? (loadedSettings.cctvProtectionEnabled !== false) : false,
     };
 
+    setCachedModuleSettings(merged);
     return merged;
   }
 
   /** Settings shape safe to return from the public, unauthenticated GET /pengaturan/modules endpoint. */
   async getPublicModuleSettings() {
     const isCctvOn = isCctvEnabled();
-    const { cctvPin, cctvPinHash, ...publicSettings } = await this.getModuleSettings();
+    const { cctvPinHash, ...publicSettings } = await this.getModuleSettings();
     return {
-      portalWalsanEnabled: true,
-      raporMuadalahEnabled: true,
-      bankSoalEnabled: true,
-      beasiswaTurkiyeEnabled: true,
-      ljkActiveMode: 'TRY_OUT' as 'TRY_OUT' | 'UJIAN_ASLI',
-      ljkBulkPdfEnabled: false,
-      walsanRaporEnabled: true,
-      walsanKehadiranEnabled: true,
-      walsanIzinEnabled: true,
-      walsanPengumumanEnabled: true,
-      walsanSyahriyahEnabled: true,
-      walsanEditBiodataEnabled: false,
-      cabangIzinEnabled: true,
-      cabangWalsanListEnabled: true,
-      cabangEditBiodataMap: {},
       ...publicSettings,
       cctvEnabled: isCctvOn,
       walsanCctvEnabled: isCctvOn ? (publicSettings.walsanCctvEnabled !== false) : false,
@@ -367,8 +384,12 @@ export class PengaturanService {
     }
     delete updated.cctvPin; // never persist plaintext, even if it was present on `current` from an old file
 
-    const filePath = this.getModuleSettingsFilePath();
-    fs.writeFileSync(filePath, JSON.stringify(updated, null, 2), 'utf-8');
+    await this.prisma.pengaturanModul.upsert({
+      where: { id: 'default' },
+      update: { settings: updated },
+      create: { id: 'default', settings: updated },
+    });
+    setCachedModuleSettings(updated);
 
     const { cctvPinHash, ...publicUpdated } = updated;
     return {

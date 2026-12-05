@@ -7,6 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { MinioService } from '../../common/minio/minio.service.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import {
   KODE_BERKAS_KHUSUS_VISA,
@@ -93,7 +94,10 @@ const toDateOrNull = (val?: string | null): Date | null | undefined => {
 
 @Injectable()
 export class BeasiswaTurkiyeService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(MinioService) private readonly minio: MinioService,
+  ) {}
 
   private async resolveNamaEsantriMap(studentIds: Array<string | null | undefined>): Promise<Map<string, string>> {
     const ids = Array.from(new Set(studentIds.filter((id): id is string => Boolean(id))));
@@ -897,7 +901,7 @@ export class BeasiswaTurkiyeService {
     });
 
     for (const b of existing.berkas) {
-      await hapusBerkasTurkiye(b.filePath);
+      await hapusBerkasTurkiye(b.filePath, this.minio);
     }
     await this.prisma.pesertaTurkiye.delete({ where: { id } });
     return { deleted: true };
@@ -930,9 +934,9 @@ export class BeasiswaTurkiyeService {
       where: { pesertaId_jenisBerkas: { pesertaId, jenisBerkas } },
     });
 
-    const { relativePath } = await simpanBerkasTurkiye(pesertaId, jenisBerkas, file);
+    const { relativePath } = await simpanBerkasTurkiye(pesertaId, jenisBerkas, file, this.minio);
     if (lama) {
-      await hapusBerkasTurkiye(lama.filePath);
+      await hapusBerkasTurkiye(lama.filePath, this.minio);
     }
 
     const saved = await this.prisma.berkasTurkiye.upsert({
@@ -981,7 +985,7 @@ export class BeasiswaTurkiyeService {
     });
     if (!berkas) throw new NotFoundException('Berkas tidak ditemukan.');
 
-    const buffer = await bacaBerkasTurkiye(berkas.filePath);
+    const buffer = await bacaBerkasTurkiye(berkas.filePath, this.minio);
     return { berkas, buffer };
   }
 

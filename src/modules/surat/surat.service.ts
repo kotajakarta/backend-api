@@ -7,9 +7,6 @@ import * as path from 'path';
 const uploadDirSurat = path.join(process.cwd(), 'uploads/surat');
 const uploadDirTemplates = path.join(process.cwd(), 'uploads/surat-templates');
 
-if (!fs.existsSync(uploadDirSurat)) fs.mkdirSync(uploadDirSurat, { recursive: true });
-if (!fs.existsSync(uploadDirTemplates)) fs.mkdirSync(uploadDirTemplates, { recursive: true });
-
 function toRoman(num: number): string {
   const map: { [key: number]: string } = {
     12: 'XII', 11: 'XI', 10: 'X', 9: 'IX', 8: 'VIII',
@@ -25,13 +22,27 @@ export class SuratService {
     @Inject(MinioService) private readonly minioService: MinioService
   ) {}
 
-  private async uploadFileToMinio(file: any, folder: string): Promise<string> {
-    const filename = file.filename || `${Date.now()}-${Math.round(Math.random() * 1e9)}${path.extname(file.originalname || '')}`;
+  private async uploadFileToMinio(file: any, folder: 'surat' | 'surat-templates'): Promise<string> {
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    const prefix = folder === 'surat-templates' ? 'tmpl' : 'surat';
+    const filename = file.filename || `${prefix}-${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
     const objectKey = `${folder}/${filename}`;
+    const localDir = folder === 'surat-templates' ? uploadDirTemplates : uploadDirSurat;
+
     if (file.buffer) {
-      await this.minioService.uploadBuffer(objectKey, file.buffer, file.mimetype);
+      try {
+        await this.minioService.uploadBuffer(objectKey, file.buffer, file.mimetype);
+      } catch (err) {
+        console.warn(`MinIO upload warning (${folder}), falling back to local uploads:`, err);
+        if (!fs.existsSync(localDir)) fs.mkdirSync(localDir, { recursive: true });
+        fs.writeFileSync(path.join(localDir, filename), file.buffer);
+      }
     } else if (file.path && fs.existsSync(file.path)) {
-      await this.minioService.uploadFileFromPath(objectKey, file.path, file.mimetype);
+      try {
+        await this.minioService.uploadFileFromPath(objectKey, file.path, file.mimetype);
+      } catch (err) {
+        console.warn(`MinIO upload warning (${folder}), keeping local file:`, err);
+      }
     }
     return filename;
   }

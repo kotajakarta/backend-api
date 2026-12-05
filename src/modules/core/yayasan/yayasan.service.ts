@@ -320,10 +320,12 @@ export class YayasanService {
       throw new BadRequestException('File berkas dokumen wajib diunggah.');
     }
 
-    const ext = path.extname(file.originalname || '').toLowerCase() || '.pdf';
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    const mime = (file.mimetype || '').toLowerCase();
     const allowed = ['.pdf', '.jpg', '.jpeg', '.png', '.webp'];
-    if (!allowed.includes(ext)) {
-      throw new BadRequestException(`Format berkas tidak didukung (${ext}). Harap gunakan file PDF atau Gambar (JPG/PNG).`);
+    const allowedMimes = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+    if (!allowed.includes(ext) || !allowedMimes.includes(mime)) {
+      throw new BadRequestException(`Format berkas tidak didukung (${ext || mime || 'unknown'}). Harap gunakan file PDF atau Gambar (JPG/PNG/WEBP).`);
     }
 
     const filename = `yayasan_${Date.now()}_${Math.random().toString(36).substring(2, 8)}${ext}`;

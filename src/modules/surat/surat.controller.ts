@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Controller,
   Get,
   Post,
@@ -24,62 +25,44 @@ import { MinioService } from '../../common/minio/minio.service.js';
 import { AccessControlGuard } from '../../common/guards/access-control.guard.js';
 import { RequireScope, RequirePermission } from '../../common/decorators/access-control.decorator.js';
 
-
 const uploadDirSurat = path.join(process.cwd(), 'uploads/surat');
 const uploadDirTemplates = path.join(process.cwd(), 'uploads/surat-templates');
 
-if (!fs.existsSync(uploadDirSurat)) fs.mkdirSync(uploadDirSurat, { recursive: true });
-if (!fs.existsSync(uploadDirTemplates)) fs.mkdirSync(uploadDirTemplates, { recursive: true });
-
-const storageSurat = multer.diskStorage({
-  destination: (req: ExpressRequest, file: any, cb: (error: Error | null, destination: string) => void) => {
-    cb(null, uploadDirSurat);
-  },
-  filename: (req: ExpressRequest, file: any, cb: (error: Error | null, filename: string) => void) => {
-    const ext = path.extname(file.originalname || '').toLowerCase();
-    const uniqueName = `surat-${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
-    cb(null, uniqueName);
-  },
-});
-
-const storageTemplate = multer.diskStorage({
-  destination: (req: ExpressRequest, file: any, cb: (error: Error | null, destination: string) => void) => {
-    cb(null, uploadDirTemplates);
-  },
-  filename: (req: ExpressRequest, file: any, cb: (error: Error | null, filename: string) => void) => {
-    const ext = path.extname(file.originalname || '').toLowerCase();
-    const uniqueName = `tmpl-${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
-    cb(null, uniqueName);
-  },
-});
-
-const ALLOWED_SURAT_MIMES = [
+const ALLOWED_SURAT_MIMES = new Set([
   'application/pdf',
   'application/msword',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'image/jpeg',
+  'image/jpg',
   'image/png',
   'image/webp',
-];
+]);
+
+const ALLOWED_SURAT_EXTS = new Set(['.pdf', '.doc', '.docx', '.jpg', '.jpeg', '.png', '.webp']);
 
 const fileFilterSurat = (req: ExpressRequest, file: any, cb: any) => {
   const ext = path.extname(file.originalname || '').toLowerCase();
-  const allowedExts = ['.pdf', '.doc', '.docx', '.jpg', '.jpeg', '.png', '.webp'];
-  if (ALLOWED_SURAT_MIMES.includes(file.mimetype) || allowedExts.includes(ext)) {
+  const mime = (file.mimetype || '').toLowerCase();
+  if (ALLOWED_SURAT_MIMES.has(mime) && ALLOWED_SURAT_EXTS.has(ext)) {
     cb(null, true);
   } else {
-    cb(new Error('Format berkas tidak didukung. Hanya PDF, Word (DOC/DOCX), dan Gambar yang diperbolehkan.'), false);
+    cb(
+      new BadRequestException(
+        'Format berkas tidak didukung. Hanya PDF, Word (DOC/DOCX), dan Gambar (JPG/PNG/WEBP) yang diperbolehkan.',
+      ),
+      false,
+    );
   }
 };
 
 const uploadOptionsSurat = {
-  storage: storageSurat,
+  storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
   fileFilter: fileFilterSurat,
 };
 
 const uploadOptionsTemplate = {
-  storage: storageTemplate,
+  storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
   fileFilter: fileFilterSurat,
 };

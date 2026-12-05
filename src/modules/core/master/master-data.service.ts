@@ -1799,11 +1799,13 @@ export class MasterDataService implements OnModuleInit {
       throw new BadRequestException('File berkas IJOP wajib diunggah.');
     }
 
-    const ext = path.extname(file.originalname || '').toLowerCase() || '.pdf';
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    const mime = (file.mimetype || '').toLowerCase();
     const allowed = ['.pdf', '.jpg', '.jpeg', '.png', '.webp'];
-    if (!allowed.includes(ext)) {
+    const allowedMimes = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+    if (!allowed.includes(ext) || !allowedMimes.includes(mime)) {
       throw new BadRequestException(
-        `Format berkas tidak didukung (${ext}). Harap gunakan file PDF atau Gambar (JPG/PNG/WEBP).`,
+        `Format berkas tidak didukung (${ext || mime || 'unknown'}). Harap gunakan file PDF atau Gambar (JPG/PNG/WEBP).`,
       );
     }
 

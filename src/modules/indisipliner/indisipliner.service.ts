@@ -842,10 +842,12 @@ export class IndisiplinerService {
   async uploadDokumen(file: Express.Multer.File) {
     if (!file) throw new BadRequestException('File berkas harus disertakan.');
 
-    const ext = path.extname(file.originalname || '').toLowerCase() || '.pdf';
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    const mime = (file.mimetype || '').toLowerCase();
     const allowed = ['.pdf', '.jpg', '.jpeg', '.png', '.webp'];
-    if (!allowed.includes(ext)) {
-      throw new BadRequestException(`Format berkas tidak didukung (${ext}). Harap gunakan file PDF atau Gambar (JPG/PNG).`);
+    const allowedMimes = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+    if (!allowed.includes(ext) || !allowedMimes.includes(mime)) {
+      throw new BadRequestException(`Format berkas tidak didukung (${ext || mime || 'unknown'}). Harap gunakan file PDF atau Gambar (JPG/PNG/WEBP).`);
     }
 
     const filename = `indisipliner_${Date.now()}_${Math.random().toString(36).substring(2, 8)}${ext}`;

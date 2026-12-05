@@ -1,22 +1,39 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards, Request, UseInterceptors, UploadedFiles, Res, Inject, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards, Request, UseInterceptors, UploadedFiles, Res, Inject, ForbiddenException } from '@nestjs/common';
 import { FilesInterceptor, AnyFilesInterceptor } from '@nestjs/platform-express';
 import { KegiatanService } from './kegiatan.service.js';
 import { MinioService } from '../../common/minio/minio.service.js';
 import { AccessControlGuard } from '../../common/guards/access-control.guard.js';
 import { AllowCookieAuth, RequireScope, RequirePermission } from '../../common/decorators/access-control.decorator.js';
-import { Response } from 'express';
+import { Response, Request as ExpressRequest } from 'express';
 import multer from 'multer';
 import * as path from 'path';
 import * as fs from 'fs';
 
 const uploadDir = path.join(process.cwd(), 'uploads/kegiatan');
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
-
-import { Request as ExpressRequest } from 'express';
 
 const storage = multer.memoryStorage();
+
+const ALLOWED_KEGIATAN_MIMES = new Set([
+  'application/pdf',
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/msword',
+]);
+
+const ALLOWED_KEGIATAN_EXTS = new Set([
+  '.pdf',
+  '.jpg',
+  '.jpeg',
+  '.png',
+  '.webp',
+  '.gif',
+  '.doc',
+  '.docx',
+]);
 
 const uploadOptions: any = {
   storage,
@@ -25,22 +42,19 @@ const uploadOptions: any = {
     files: 10, // Cap file count so AnyFilesInterceptor endpoints can't buffer unlimited files in memory at once
   },
   fileFilter: (req: ExpressRequest, file: any, cb: any) => {
-    const allowedMimeTypes = [
-      'application/pdf',
-      'image/jpeg',
-      'image/jpg',
-      'image/png',
-      'image/webp',
-      'image/gif',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'application/msword'
-    ];
-    if (allowedMimeTypes.includes(file.mimetype) || file.mimetype.startsWith('image/')) {
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    const mime = (file.mimetype || '').toLowerCase();
+    if (ALLOWED_KEGIATAN_MIMES.has(mime) && ALLOWED_KEGIATAN_EXTS.has(ext)) {
       cb(null, true);
     } else {
-      cb(new Error('Format berkas tidak didukung. Hanya PDF, Dokumen Word, dan Gambar yang diperbolehkan.'), false);
+      cb(
+        new BadRequestException(
+          'Format berkas tidak didukung. Hanya PDF, Dokumen Word (DOC/DOCX), dan Gambar (JPG/PNG/WEBP/GIF) yang diperbolehkan.',
+        ),
+        false,
+      );
     }
-  }
+  },
 };
 
 @Controller('kegiatan')

@@ -40,7 +40,7 @@ export class LjkController {
    */
   @Post('scan')
   @RequirePermission('RAPOR_MUADALAH', 'create')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 15 * 1024 * 1024 } }))
   async scanLjk(
     @UploadedFile() file: any,
     @Body() dto: ScanLjkDto,
@@ -48,9 +48,11 @@ export class LjkController {
   ) {
     if (!file) throw new BadRequestException('File gambar LJK wajib diunggah.');
 
-    const ext = path.extname(file.originalname).toLowerCase();
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    const mime = (file.mimetype || '').toLowerCase();
     const allowedExtensions = ['.jpg', '.jpeg', '.png', '.webp'];
-    if (!allowedExtensions.includes(ext)) {
+    const allowedMimes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+    if (!allowedExtensions.includes(ext) || !allowedMimes.includes(mime)) {
       throw new BadRequestException('Format file harus berupa gambar (.jpg, .jpeg, .png, .webp).');
     }
 

@@ -27,6 +27,41 @@ export function assertCctvEnabled(customMessage?: string) {
   }
 }
 
+export type LjkActiveMode = 'TRY_OUT' | 'UJIAN_ASLI';
+
+let cachedModuleSettings: Record<string, unknown> | null = null;
+
+/**
+ * Menyimpan salinan pengaturan modul dari database ke cache memori
+ * agar helper sinkron (guard/service) tidak bergantung pada file lokal container.
+ */
+export function setCachedModuleSettings(settings: Record<string, unknown>): void {
+  cachedModuleSettings = { ...settings };
+}
+
+export function clearCachedModuleSettings(): void {
+  cachedModuleSettings = null;
+}
+
+function readModuleSettingsSync(): Record<string, unknown> {
+  if (cachedModuleSettings !== null) {
+    return cachedModuleSettings;
+  }
+  const filePath = path.join(process.cwd(), 'uploads', 'module-settings.json');
+  if (fs.existsSync(filePath)) {
+    try {
+      const raw = fs.readFileSync(filePath, 'utf-8');
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        return parsed as Record<string, unknown>;
+      }
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
 export function assertModuleEnabled(
   moduleKey: 'portalWalsanEnabled' | 'raporMuadalahEnabled' | 'cctvEnabled',
   customMessage?: string
@@ -36,67 +71,38 @@ export function assertModuleEnabled(
     return;
   }
 
-  const filePath = path.join(process.cwd(), 'uploads', 'module-settings.json');
-  if (fs.existsSync(filePath)) {
-    try {
-      const raw = fs.readFileSync(filePath, 'utf-8');
-      const settings = JSON.parse(raw);
-      if (settings && settings[moduleKey] === false) {
-        const kode: ErrorCode = moduleKey === 'portalWalsanEnabled' ? 'MODUL_PORTAL_WALSAN_NONAKTIF' : 'MODUL_RAPOR_NONAKTIF';
-        throw appError(
-          ForbiddenException,
-          kode,
-          customMessage || `Modul ini (${moduleKey}) sedang dinonaktifkan oleh Administrator Pusat.`
-        );
-      }
-    } catch (e: any) {
-      if (e instanceof ForbiddenException) {
-        throw e;
-      }
-    }
+  const settings = readModuleSettingsSync();
+  if (settings && settings[moduleKey] === false) {
+    const kode: ErrorCode = moduleKey === 'portalWalsanEnabled' ? 'MODUL_PORTAL_WALSAN_NONAKTIF' : 'MODUL_RAPOR_NONAKTIF';
+    throw appError(
+      ForbiddenException,
+      kode,
+      customMessage || `Modul ini (${moduleKey}) sedang dinonaktifkan oleh Administrator Pusat.`
+    );
   }
 }
 
-export type LjkActiveMode = 'TRY_OUT' | 'UJIAN_ASLI';
-
 /**
- * Membaca mode aktif scan LJK dari uploads/module-settings.json.
+ * Membaca mode aktif scan LJK dari cache database (fallback ke uploads/module-settings.json).
  * Default: 'TRY_OUT' agar tidak salah masuk ke e-Rapor sebelum musim ujian resmi diaktifkan Pusat.
  */
 export function getLjkActiveMode(): LjkActiveMode {
-  const filePath = path.join(process.cwd(), 'uploads', 'module-settings.json');
-  if (fs.existsSync(filePath)) {
-    try {
-      const raw = fs.readFileSync(filePath, 'utf-8');
-      const settings = JSON.parse(raw);
-      if (settings?.ljkActiveMode === 'UJIAN_ASLI') {
-        return 'UJIAN_ASLI';
-      }
-      if (settings?.ljkActiveMode === 'TRY_OUT') {
-        return 'TRY_OUT';
-      }
-    } catch {
-      // Fallback ke default TRY_OUT
-    }
+  const settings = readModuleSettingsSync();
+  if (settings?.ljkActiveMode === 'UJIAN_ASLI') {
+    return 'UJIAN_ASLI';
+  }
+  if (settings?.ljkActiveMode === 'TRY_OUT') {
+    return 'TRY_OUT';
   }
   return 'TRY_OUT';
 }
 
 /**
- * Membaca status aktif/nonaktif fitur Upload PDF Masal LJK (OMR) untuk cabang dari uploads/module-settings.json.
+ * Membaca status aktif/nonaktif fitur Upload PDF Masal LJK (OMR) untuk cabang dari cache database.
  * Default: false (hanya aktif jika diaktifkan oleh Administrator Pusat).
  */
 export function isLjkBulkPdfEnabled(): boolean {
-  const filePath = path.join(process.cwd(), 'uploads', 'module-settings.json');
-  if (fs.existsSync(filePath)) {
-    try {
-      const raw = fs.readFileSync(filePath, 'utf-8');
-      const settings = JSON.parse(raw);
-      return settings?.ljkBulkPdfEnabled === true;
-    } catch {
-      return false;
-    }
-  }
-  return false;
+  const settings = readModuleSettingsSync();
+  return settings?.ljkBulkPdfEnabled === true;
 }
 
