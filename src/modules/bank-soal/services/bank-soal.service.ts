@@ -75,17 +75,22 @@ export class BankSoalService {
     }
     if (this.isSuperAdminOrGlobal(user) || user.scope === 'AUDITOR') return;
     if (bank.teacherId === user.id || bank.createdById === user.id) return;
-    const isReleasedPackage = Boolean(bank.isReleasedToCabang || bank.isTryoutReleasedToCabang);
+    const isReleasedOrApproved = Boolean(
+      bank.isReleasedToCabang ||
+        bank.isTryoutReleasedToCabang ||
+        bank.isOfficial ||
+        bank.assignment?.status === AssignmentStatus.DISETUJUI,
+    );
     if (user.scope === 'WILAYAH' && user.wilayahId) {
-      if (isReleasedPackage || bank.cabang?.wilayahId === user.wilayahId || bank.assignment?.wilayahId === user.wilayahId) return;
+      if (isReleasedOrApproved || bank.cabang?.wilayahId === user.wilayahId || bank.assignment?.wilayahId === user.wilayahId) return;
       throw new ForbiddenException('Akses ditolak: Bank Soal ini berada di luar wilayah binaan Anda.');
     }
     if (user.scope === 'CABANG' && user.cabangId) {
-      if (isReleasedPackage || bank.cabangId === user.cabangId || bank.assignment?.cabangId === user.cabangId) return;
+      if (isReleasedOrApproved || bank.cabangId === user.cabangId || bank.assignment?.cabangId === user.cabangId) return;
       throw new ForbiddenException('Akses ditolak: Bank Soal ini berada di luar cabang Anda.');
     }
     if (['GURU', 'WALI_KELAS'].includes(user.scope)) {
-      if (isReleasedPackage || bank.teacherId === user.id || bank.assignment?.teacherId === user.id || (user.cabangId && bank.cabangId === user.cabangId)) return;
+      if (isReleasedOrApproved || bank.teacherId === user.id || bank.assignment?.teacherId === user.id || (user.cabangId && bank.cabangId === user.cabangId)) return;
       throw new ForbiddenException('Akses ditolak: Bank Soal ini bukan milik Anda / di luar cabang Anda.');
     }
     throw new ForbiddenException('Akses ditolak: Bank Soal ini berada di luar otoritas cabang/wilayah Anda.');
@@ -250,9 +255,15 @@ export class BankSoalService {
     }
 
     // Filter RBAC / Scope Isolasi Data:
-    const releasedScopeOr = query.hasRandomizedPackages
-      ? [{ isReleasedToCabang: true }, { isTryoutReleasedToCabang: true }]
-      : [];
+    // Cabang/Wilayah/Guru dapat melihat seluruh bank soal yang sudah dirilis ke cabang,
+    // berstatus resmi, atau sudah disetujui (DISETUJUI) oleh admin (read-only untuk non-pemilik).
+    // Untuk tab Tryout/Ujian (hasRandomizedPackages=true), filter rilis ketat di atas tetap berlaku.
+    const releasedOrApprovedScopeOr = [
+      { isReleasedToCabang: true },
+      { isTryoutReleasedToCabang: true },
+      { isOfficial: true },
+      { assignment: { status: AssignmentStatus.DISETUJUI } },
+    ];
 
     if (query.onlyMine) {
       andConditions.push({ teacherId: user?.id });
@@ -266,7 +277,7 @@ export class BankSoalService {
           OR: [
             { cabang: { wilayahId: user.wilayahId } },
             { assignment: { wilayahId: user.wilayahId } },
-            ...releasedScopeOr,
+            ...releasedOrApprovedScopeOr,
           ],
         });
         if (query.cabangId) {
@@ -278,7 +289,7 @@ export class BankSoalService {
             { cabangId: user.cabangId },
             { teacherId: user.id },
             { assignment: { cabangId: user.cabangId } },
-            ...releasedScopeOr,
+            ...releasedOrApprovedScopeOr,
           ],
         });
       } else if (['GURU', 'WALI_KELAS'].includes(user?.scope)) {
@@ -286,7 +297,7 @@ export class BankSoalService {
           OR: [
             ...(user?.cabangId ? [{ cabangId: user.cabangId }] : []),
             { teacherId: user?.id },
-            ...releasedScopeOr,
+            ...releasedOrApprovedScopeOr,
           ],
         });
       }
@@ -2703,25 +2714,30 @@ export class BankSoalService {
 
   async getFilterOptions(user: any) {
     const where: any = { isTesIq: false };
+    const releasedOrApprovedOr = [
+      { isTryoutReleasedToCabang: true },
+      { isReleasedToCabang: true },
+      { isOfficial: true },
+      { assignment: { status: AssignmentStatus.DISETUJUI } },
+    ];
     if (user?.scope === 'CABANG' && user.cabangId) {
       where.OR = [
         { cabangId: user.cabangId },
         { teacherId: user.id },
-        { isTryoutReleasedToCabang: true },
-        { isExamReleasedToCabang: true },
+        { assignment: { cabangId: user.cabangId } },
+        ...releasedOrApprovedOr,
       ];
     } else if (user?.scope === 'WILAYAH' && user.wilayahId) {
       where.OR = [
         { cabang: { wilayahId: user.wilayahId } },
-        { isTryoutReleasedToCabang: true },
-        { isExamReleasedToCabang: true },
+        { assignment: { wilayahId: user.wilayahId } },
+        ...releasedOrApprovedOr,
       ];
     } else if (['GURU', 'WALI_KELAS'].includes(user?.scope)) {
       where.OR = [
         ...(user.cabangId ? [{ cabangId: user.cabangId }] : []),
         { teacherId: user.id },
-        { isTryoutReleasedToCabang: true },
-        { isExamReleasedToCabang: true },
+        ...releasedOrApprovedOr,
       ];
     }
 

@@ -414,6 +414,32 @@ export class FormalController {
   // ENDPOINTS e-RAPOR MADRASAH INDONESIA
   // ═══════════════════════════════════════════════════════════════════════════
 
+  @Get('erapor/dashboard-summary')
+  @UseGuards(AccessControlGuard)
+  @RequirePermission('RAPOR_MUADALAH', 'read')
+  getERaporDashboardSummary(
+    @Request() req: any,
+    @Query('tahunAjaran') tahunAjaran: string,
+    @Query('semester') semester: string,
+    @Query('wilayahId') wilayahId?: string,
+    @Query('cabangId') cabangId?: string,
+    @Query('tingkat') tingkat?: string,
+  ) {
+    if (!tahunAjaran?.trim() || !semester?.trim()) {
+      throw new BadRequestException('Parameter tahunAjaran dan semester wajib diisi');
+    }
+    return this.formalService.getERaporDashboardSummary(
+      {
+        tahunAjaran: tahunAjaran.trim(),
+        semester: semester.trim(),
+        wilayahId: wilayahId?.trim() || undefined,
+        cabangId: cabangId?.trim() || undefined,
+        tingkat: tingkat?.trim() || undefined,
+      },
+      req.user,
+    );
+  }
+
   @Get('erapor/nilai')
   @UseGuards(AccessControlGuard)
   getERaporNilai(

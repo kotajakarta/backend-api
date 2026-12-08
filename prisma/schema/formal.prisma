@@ -193,6 +193,7 @@ model HafalanAlQuran {
   targetJuz    Int?     @map("target_juz")
   akhirPutaran Int?     @map("akhir_putaran")
   akhirJuz     Int?     @map("akhir_juz")
+  sistemHafizlik String @default("SISTEM_LAMA") @map("sistem_hafizlik")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 

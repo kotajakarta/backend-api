@@ -216,4 +216,62 @@ describe('BankSoalService — Bulk TryOut & Ujian Asli', () => {
     assert.equal(result.questions[0].isTryout, true);
     assert.equal(result.questions[0].isExam, false);
   });
+
+  it('getQuestionBanks (Koleksi Bank Soal) menyertakan bank dirilis, resmi, dan DISETUJUI untuk akun CABANG', async () => {
+    const { service, calls } = createMockService();
+    await service.getQuestionBanks(CABANG, { page: 1, limit: 12 });
+
+    const whereAnd = calls.questionBankFindMany[0]?.where?.AND ?? [];
+    const scopeClause = whereAnd.find((c: any) => Array.isArray(c.OR));
+    assert.ok(scopeClause, 'Harus ada klausa OR untuk isolasi scope CABANG');
+    assert.ok(scopeClause.OR.some((c: any) => c.isReleasedToCabang === true));
+    assert.ok(scopeClause.OR.some((c: any) => c.isTryoutReleasedToCabang === true));
+    assert.ok(scopeClause.OR.some((c: any) => c.isOfficial === true));
+    assert.ok(scopeClause.OR.some((c: any) => c.assignment?.status === AssignmentStatus.DISETUJUI));
+  });
+
+  it('getQuestionBankDetail mengizinkan CABANG membaca bank soal cabang lain yang sudah DISETUJUI admin namun tetap menyembunyikan paket belum dirilis', async () => {
+    const detailBank = {
+      id: 'bank-approved-other',
+      title: 'Bahasa Arab Kelas 7',
+      cabangId: 'cabang-lain',
+      teacherId: 'guru-lain',
+      isOfficial: false,
+      isTryoutReleasedToCabang: false,
+      isReleasedToCabang: false,
+      totalTryoutQuestions: 25,
+      totalExamQuestions: 25,
+      assignment: { status: AssignmentStatus.DISETUJUI, cabangId: 'cabang-lain', targetExamMcqCount: 25 },
+      questions: [
+        { id: 'q1', isTryout: true, isExam: true },
+      ],
+    };
+    const { service } = createMockService({ detailBank });
+    const result = await service.getQuestionBankDetail('bank-approved-other', CABANG);
+
+    assert.equal(result.id, 'bank-approved-other');
+    assert.equal(result.totalTryoutQuestions, 0);
+    assert.equal(result.totalExamQuestions, 0);
+    assert.equal(result.questions[0].isTryout, false);
+    assert.equal(result.questions[0].isExam, false);
+  });
+
+  it('getQuestionBankDetail tetap menolak CABANG membaca draft bank soal cabang lain yang belum DISETUJUI dan belum dirilis', async () => {
+    const detailBank = {
+      id: 'bank-draft-other',
+      title: 'Draft IPA Kelas 8',
+      cabangId: 'cabang-lain',
+      teacherId: 'guru-lain',
+      isOfficial: false,
+      isTryoutReleasedToCabang: false,
+      isReleasedToCabang: false,
+      assignment: { status: AssignmentStatus.DALAM_PROSES, cabangId: 'cabang-lain' },
+      questions: [],
+    };
+    const { service } = createMockService({ detailBank });
+    await assert.rejects(
+      () => service.getQuestionBankDetail('bank-draft-other', CABANG),
+      ForbiddenException,
+    );
+  });
 });

@@ -24,6 +24,7 @@ import {
   type LjkSummaryResult,
   type LjkAnalyticsResult,
 } from './ljk-query.helper.js';
+import { resolveQuestionBankForScan } from './ljk-bank-resolver.helper.js';
 import path from 'path';
 
 @Injectable()
@@ -81,6 +82,15 @@ export class LjkService {
       if (kl) kelasHint = kl.tingkat ? `Kelas ${kl.tingkat}` : kl.name;
     }
 
+    const activeLjkMode = getLjkActiveMode();
+    const isGlobalUser = user?.scope === 'GLOBAL';
+    const effectiveTipeUjian: 'TRY_OUT' | 'UJIAN_ASLI' = !isGlobalUser
+      ? activeLjkMode
+      : hints.tipeUjian === 'TRY_OUT' || hints.tipeUjian === 'UJIAN_ASLI'
+        ? hints.tipeUjian
+        : activeLjkMode;
+
+    let hasExplicitQuestionBank = false;
     if (hints.questionBankId) {
       questionBank = await this.prisma.questionBank.findUnique({
         where: { id: hints.questionBankId },
@@ -91,47 +101,16 @@ export class LjkService {
           },
         },
       });
+      hasExplicitQuestionBank = Boolean(questionBank);
     } else if (mapelHint && kelasHint) {
-      // Cari soal ujian resmi (isOfficial = true)
-      questionBank = await this.prisma.questionBank.findFirst({
-        where: {
-          subject: { contains: mapelHint, mode: 'insensitive' },
-          gradeLevel: { contains: kelasHint, mode: 'insensitive' },
-          ...(hints.semester ? { semester: hints.semester } : {}),
-          ...(hints.tahunAjaran ? { academicYear: hints.tahunAjaran } : {}),
-          isOfficial: true,
-        },
-        include: {
-          questions: {
-            orderBy: { orderIndex: 'asc' },
-            include: { options: true },
-          },
-        },
+      questionBank = await resolveQuestionBankForScan(this.prisma, {
+        subjectName: mapelHint,
+        kelasRaw: kelasHint,
+        tipeUjian: effectiveTipeUjian,
+        semester: hints.semester,
+        tahunAjaran: hints.tahunAjaran,
       });
-      if (!questionBank) {
-        questionBank = await this.prisma.questionBank.findFirst({
-          where: {
-            subject: { contains: mapelHint, mode: 'insensitive' },
-            gradeLevel: { contains: kelasHint, mode: 'insensitive' },
-            isOfficial: true,
-          },
-          include: {
-            questions: {
-              orderBy: { orderIndex: 'asc' },
-              include: { options: true },
-            },
-          },
-        });
-      }
     }
-
-    const activeLjkMode = getLjkActiveMode();
-    const isGlobalUser = user?.scope === 'GLOBAL';
-    const effectiveTipeUjian: 'TRY_OUT' | 'UJIAN_ASLI' = !isGlobalUser
-      ? activeLjkMode
-      : hints.tipeUjian === 'TRY_OUT' || hints.tipeUjian === 'UJIAN_ASLI'
-        ? hints.tipeUjian
-        : activeLjkMode;
     if (questionBank && questionBank.questions) {
       let targetQuestions = questionBank.questions;
       if (effectiveTipeUjian === 'TRY_OUT') {
@@ -219,9 +198,9 @@ export class LjkService {
       omrResult.skor = Math.round((benar / totalSoal) * 100);
     };
 
-    // 3.6. Auto-lookup Mata Pelajaran dari Kode Mapel yang terdeteksi OMR
-    // SELALU override dari kodeMapelNum jika terdeteksi — jangan bergantung hint dari UI!
-    // Ini memastikan PDF massal berisi mapel berbeda tetap terbaca sesuai LJK-nya.
+    // 3.6. Auto-lookup Mata Pelajaran & QuestionBank dari Kode Mapel yang terdeteksi OMR
+    // Jika user sudah memilih questionBankId secara eksplisit (misal dari Bank Soal atau dropdown),
+    // pertahankan bank soal tersebut agar tidak tertimpa oleh kodeMapelNum yang salah baca.
     let detectedMataPelajaran: { id: string; name: string; kodeMapel: string | null } | null = null;
     if (omrResult.kodeMapelNum) {
       detectedMataPelajaran = await this.prisma.mataPelajaran.findFirst({
@@ -229,76 +208,28 @@ export class LjkService {
         select: { id: true, name: true, kodeMapel: true },
       });
 
-      if (detectedMataPelajaran) {
+      if (detectedMataPelajaran && !hasExplicitQuestionBank) {
         // Override mapel dari OMR — ini yang tertera di LJK siswa, bukan filter UI
         omrResult.mapel = detectedMataPelajaran.name;
-        const cleanGradeNum = (omrResult.kelas || '').replace(/\D/g, '');
-        const exactGradeFilter = cleanGradeNum
-          ? {
-              OR: [
-                { gradeLevel: { equals: `Kelas ${cleanGradeNum}`, mode: 'insensitive' as const } },
-                { gradeLevel: { equals: cleanGradeNum, mode: 'insensitive' as const } },
-              ],
-            }
-          : {};
 
-        // Cari questionBank resmi untuk mataPelajaran & tingkat yang terdeteksi OMR
-        let autoBank = await this.prisma.questionBank.findFirst({
-          where: {
-            subject: { contains: detectedMataPelajaran.name, mode: 'insensitive' },
-            ...exactGradeFilter,
-            ...(hints.semester ? { semester: hints.semester } : {}),
-            ...(hints.tahunAjaran ? { academicYear: hints.tahunAjaran } : {}),
-            isOfficial: true,
-          },
-          include: {
-            questions: {
-              orderBy: { orderIndex: 'asc' },
-              include: { options: true },
-            },
-          },
+        const autoBank = await resolveQuestionBankForScan(this.prisma, {
+          subjectName: detectedMataPelajaran.name,
+          kelasRaw: omrResult.kelas || kelasHint,
+          tipeUjian: detectedTipeUjian,
+          semester: hints.semester,
+          tahunAjaran: hints.tahunAjaran,
         });
-        if (!autoBank) {
-          autoBank = await this.prisma.questionBank.findFirst({
-            where: {
-              subject: { contains: detectedMataPelajaran.name, mode: 'insensitive' },
-              ...exactGradeFilter,
-              isOfficial: true,
-            },
-            include: {
-              questions: {
-                orderBy: { orderIndex: 'asc' },
-                include: { options: true },
-              },
-            },
-          });
-        }
-        if (!autoBank && omrResult.kelas) {
-          autoBank = await this.prisma.questionBank.findFirst({
-            where: {
-              subject: { contains: detectedMataPelajaran.name, mode: 'insensitive' },
-              ...exactGradeFilter,
-              ...(detectedTipeUjian === 'TRY_OUT'
-                ? { totalTryoutQuestions: { gt: 0 } }
-                : { totalExamQuestions: { gt: 0 } }),
-            },
-            orderBy: { updatedAt: 'desc' },
-            include: {
-              questions: {
-                orderBy: { orderIndex: 'asc' },
-                include: { options: true },
-              },
-            },
-          });
-        }
+
         if (autoBank) {
           questionBank = autoBank;
           answerKey = buildAnswerKeyFromBank(autoBank, detectedTipeUjian);
           recalcOmrScore(answerKey, (autoBank as any).totalQuestions);
         }
       }
-    } else if (questionBank && detectedTipeUjian !== effectiveTipeUjian) {
-      // Jika tidak ada override mapel tapi tipeUjian dari OMR berbeda dari hint awal
+    }
+
+    if (questionBank && detectedTipeUjian !== effectiveTipeUjian && Object.keys(answerKey).length > 0) {
+      // Jika tipeUjian dari OMR berbeda dari hint awal, bangun ulang kunci jawaban
       answerKey = buildAnswerKeyFromBank(questionBank, detectedTipeUjian);
       recalcOmrScore(answerKey, questionBank.totalQuestions);
     }
@@ -526,7 +457,14 @@ export class LjkService {
       if (resolvedKelas) kelasId = resolvedKelas.id;
     }
 
-    // 3. Hitung Ulang Skor jika ada questionBankId
+    // 3. Guard: jangan izinkan menyimpan hasil VERIFIED dengan semua jawaban salah (skor 0) tanpa questionBankId
+    if (!dto.questionBankId && (dto.jumlahBenar ?? 0) === 0 && (dto.jumlahSalah ?? 0) > 0) {
+      throw new BadRequestException(
+        'Kunci jawaban Bank Soal tidak ditemukan untuk lembar LJK ini. Pilih naskah Bank Soal terlebih dahulu sebelum menyimpan hasil koreksi.',
+      );
+    }
+
+    // 3.5. Hitung Ulang Skor jika ada questionBankId
     let jumlahBenar = dto.jumlahBenar;
     let jumlahSalah = dto.jumlahSalah;
     let jumlahKosong = dto.jumlahKosong;

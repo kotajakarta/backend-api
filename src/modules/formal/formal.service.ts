@@ -2,6 +2,19 @@ import { Injectable, NotFoundException, BadRequestException, Inject, ForbiddenEx
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import { AuditLogService } from '../audit-log/audit-log.service.js';
 import { MasterDataService } from '../core/master/master-data.service.js';
+import {
+  normalizeSistemHafizlik,
+  calculateHafalanTotal,
+  formatNamaPondokPesantren,
+  formatAlamatLembaga,
+  type SistemHafizlik,
+} from './rapor-hafalan.helper.js';
+import {
+  buildERaporDashboardSummary,
+  resolveDashboardKelasWhere,
+  type DashboardScopeUser,
+  type ERaporDashboardSummaryResponse,
+} from './erapor-dashboard.helper.js';
 
 export function normalizeTurkishKey(str?: string | null): string {
   if (!str) return '';
@@ -2948,8 +2961,23 @@ export class FormalService {
     targetJuz?: number | null;
     akhirPutaran?: number | null;
     akhirJuz?: number | null;
+    sistemHafizlik?: string | null;
   }, user?: any) {
-    const { studentId, kelasId, tahunAjaran, semester, ...rest } = data;
+    const { studentId, kelasId, tahunAjaran, semester } = data;
+    const toNullableInt = (val: unknown): number | null => {
+      if (val === null || val === undefined || val === '') return null;
+      const num = Number(val);
+      return Number.isFinite(num) ? Math.trunc(num) : null;
+    };
+    const payload = {
+      awalPutaran: toNullableInt(data.awalPutaran),
+      awalJuz: toNullableInt(data.awalJuz),
+      targetPutaran: toNullableInt(data.targetPutaran),
+      targetJuz: toNullableInt(data.targetJuz),
+      akhirPutaran: toNullableInt(data.akhirPutaran),
+      akhirJuz: toNullableInt(data.akhirJuz),
+      sistemHafizlik: normalizeSistemHafizlik(data.sistemHafizlik),
+    };
 
     const result = await this.prisma.hafalanAlQuran.upsert({
       where: {
@@ -2959,8 +2987,8 @@ export class FormalService {
           semester
         }
       },
-      update: { kelasId, ...rest },
-      create: { studentId, kelasId, tahunAjaran, semester, ...rest }
+      update: { kelasId, ...payload },
+      create: { studentId, kelasId, tahunAjaran, semester, ...payload }
     });
 
     if (user) {
@@ -3358,15 +3386,44 @@ export class FormalService {
       return a.mataPelajaran.kodeMapel.localeCompare(b.mataPelajaran.kodeMapel);
     });
 
-    // Rata-rata kelas per mapel (semua siswa di kelas yang sama, periode yang sama)
+    // Rata-rata kelas per mapel (semua siswa di kelas yang sama pada periode yang sama).
+    // Cocokkan baik berdasarkan nilaiFormal.kelasId maupun daftar siswa anggota kelas tersebut
+    // agar nilai yang kelasId-nya belum tersinkron (mis. setelah pindah kelas / scan LJK) tetap terhitung.
     const rataRataKelasMap = new Map<string, number>();
     if (kelasRef?.id) {
+      const [riwayatKelasStudents, siswaFormalKelasStudents] = await Promise.all([
+        this.prisma.riwayatKelasFormal.findMany({
+          where: { kelasId: kelasRef.id, tahunAjaran, semester },
+          select: { studentId: true },
+        }),
+        this.prisma.siswaFormal.findMany({
+          where: { kelasId: kelasRef.id },
+          select: { studentId: true },
+        }),
+      ]);
+
+      const kelasStudentIds = Array.from(
+        new Set([
+          studentId,
+          ...riwayatKelasStudents.map((r) => r.studentId),
+          ...siswaFormalKelasStudents.map((s) => s.studentId),
+        ]),
+      );
+
       const allNilaiKelas = await this.prisma.nilaiFormal.findMany({
-        where: { kelasId: kelasRef.id, tahunAjaran, semester },
-        select: { mataPelajaranId: true, nilaiAkhir: true }
+        where: {
+          tahunAjaran,
+          semester,
+          OR: [
+            { kelasId: kelasRef.id },
+            { studentId: { in: kelasStudentIds } },
+          ],
+        },
+        select: { mataPelajaranId: true, nilaiAkhir: true },
       });
+
       const sumCount = new Map<string, { sum: number; count: number }>();
-      allNilaiKelas.forEach(n => {
+      allNilaiKelas.forEach((n) => {
         if (n.nilaiAkhir === null || n.nilaiAkhir === undefined) return;
         const entry = sumCount.get(n.mataPelajaranId) || { sum: 0, count: 0 };
         entry.sum += n.nilaiAkhir;
@@ -3387,6 +3444,7 @@ export class FormalService {
       awalPutaran: number | null; awalJuz: number | null;
       targetPutaran: number | null; targetJuz: number | null;
       akhirPutaran: number | null; akhirJuz: number | null;
+      sistemHafizlik: SistemHafizlik;
       jumlahJuz: number | null; jumlahHalaman: number | null;
     } | null = null;
     if (isHafizlik) {
@@ -3395,13 +3453,12 @@ export class FormalService {
           studentId_tahunAjaran_semester: { studentId, tahunAjaran, semester }
         }
       });
-      let jumlahJuz: number | null = null;
-      let jumlahHalaman: number | null = null;
-      if (hafalanData && hafalanData.akhirPutaran !== null && hafalanData.akhirJuz !== null) {
-        const total = (hafalanData.akhirPutaran * 30 + hafalanData.akhirJuz - 30) / 20;
-        jumlahJuz = Math.floor(total);
-        jumlahHalaman = Math.round((total - jumlahJuz) * 20);
-      }
+      const sistemHafizlik = normalizeSistemHafizlik(hafalanData?.sistemHafizlik);
+      const { jumlahJuz, jumlahHalaman } = calculateHafalanTotal(
+        hafalanData?.akhirPutaran,
+        hafalanData?.akhirJuz,
+        sistemHafizlik,
+      );
       hafalan = {
         awalPutaran: hafalanData?.awalPutaran ?? null,
         awalJuz: hafalanData?.awalJuz ?? null,
@@ -3409,6 +3466,7 @@ export class FormalService {
         targetJuz: hafalanData?.targetJuz ?? null,
         akhirPutaran: hafalanData?.akhirPutaran ?? null,
         akhirJuz: hafalanData?.akhirJuz ?? null,
+        sistemHafizlik,
         jumlahJuz,
         jumlahHalaman
       };
@@ -3434,6 +3492,10 @@ export class FormalService {
       },
       sekolah: {
         namaLembaga: kelasRef?.lembagaMuadalah?.name || student.cabang?.nameResmi || student.cabang?.name || 'Madrasah',
+        namaPondokPesantren: formatNamaPondokPesantren(
+          student.cabang?.nameResmi || student.cabang?.name || kelasRef?.lembagaMuadalah?.pesantrenInduk,
+        ),
+        alamatLembaga: formatAlamatLembaga(kelasRef?.lembagaMuadalah, student.cabang),
         npsn: kelasRef?.lembagaMuadalah?.npsn || 'N/A',
         nspp: kelasRef?.lembagaMuadalah?.nspp || 'N/A',
         namaKetua: kelasRef?.lembagaMuadalah?.namaKetua || 'Kepala Madrasah',
@@ -3454,7 +3516,7 @@ export class FormalService {
         grupMapel: n.mataPelajaran.grupMapel,
         nilaiAkhir: n.nilaiAkhir,
         predikat: n.predikat,
-        rataRataKelas: rataRataKelasMap.get(n.mataPelajaranId) ?? null
+        rataRataKelas: rataRataKelasMap.get(n.mataPelajaranId) ?? (n.nilaiAkhir ?? null)
       })),
       presensi: {
         sakit: riwayat?.sakit ?? 0,
@@ -3610,6 +3672,181 @@ export class FormalService {
 
     await this.auditLogService.log('REJECT', 'PERMOHONAN_KELAS', updated.id, permohonan.namaKelasUsulan, user, `Menolak permohonan kelas "${permohonan.namaKelasUsulan}"`);
     return updated;
+  }
+
+  async getERaporDashboardSummary(
+    params: {
+      tahunAjaran: string;
+      semester: string;
+      wilayahId?: string;
+      cabangId?: string;
+      tingkat?: string;
+    },
+    user: DashboardScopeUser,
+  ): Promise<ERaporDashboardSummaryResponse> {
+    const { tahunAjaran, semester, wilayahId, cabangId, tingkat } = params;
+    const kelasWhere = resolveDashboardKelasWhere({ wilayahId, cabangId, tingkat }, user);
+
+    const rawSiswa = await this.prisma.siswaFormal.findMany({
+      where: {
+        kelasId: { not: null },
+        kelas: kelasWhere,
+      },
+      select: {
+        studentId: true,
+        kelasId: true,
+        kelas: {
+          select: {
+            cabangId: true,
+            cabang: {
+              select: {
+                id: true,
+                kode: true,
+                name: true,
+                wilayahId: true,
+                wilayah: {
+                  select: {
+                    id: true,
+                    name: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+        student: {
+          select: {
+            grupDaimi: true,
+            dataDaimi: {
+              select: {
+                grupId: true,
+                grup: {
+                  select: {
+                    jenis: true,
+                    name: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (rawSiswa.length === 0) {
+      return buildERaporDashboardSummary({
+        tahunAjaran,
+        semester,
+        siswaList: [],
+        riwayatList: [],
+        activeMapelList: [],
+        nilaiList: [],
+        ljkList: [],
+      });
+    }
+
+    const studentIds = rawSiswa.map((s) => s.studentId);
+
+    const [riwayatRows, activeMapelRows, nilaiRows, ljkRows] = await Promise.all([
+      this.prisma.riwayatKelasFormal.findMany({
+        where: {
+          studentId: { in: studentIds },
+          tahunAjaran,
+          semester,
+        },
+        select: {
+          studentId: true,
+          sudahCetak: true,
+          grupDaimiId: true,
+          grupDaimi: {
+            select: {
+              jenis: true,
+              name: true,
+            },
+          },
+        },
+      }),
+      this.prisma.mataPelajaran.findMany({
+        where: { isActive: true },
+        select: {
+          id: true,
+          keaktifanGrup: {
+            where: { isActive: true },
+            select: {
+              grupDaimiId: true,
+              isActive: true,
+              grupDaimi: {
+                select: {
+                  jenis: true,
+                  name: true,
+                },
+              },
+            },
+          },
+        },
+      }),
+      this.prisma.nilaiFormal.findMany({
+        where: {
+          studentId: { in: studentIds },
+          tahunAjaran,
+          semester,
+          nilaiAkhir: { not: null },
+        },
+        select: {
+          studentId: true,
+          mataPelajaranId: true,
+          nilaiAkhir: true,
+        },
+      }),
+      this.prisma.ljkResult.findMany({
+        where: {
+          studentId: { in: studentIds },
+          semester: { equals: semester, mode: 'insensitive' },
+          OR: [{ tipeUjian: 'UJIAN_ASLI' }, { tipeUjian: null }],
+        },
+        select: {
+          id: true,
+          studentId: true,
+          mataPelajaranId: true,
+        },
+      }),
+    ]);
+
+    return buildERaporDashboardSummary({
+      tahunAjaran,
+      semester,
+      siswaList: rawSiswa.map((s) => ({
+        studentId: s.studentId,
+        kelasId: s.kelasId || '',
+        cabangId: s.kelas?.cabang?.id || s.kelas?.cabangId || null,
+        cabangKode: s.kelas?.cabang?.kode || null,
+        cabangName: s.kelas?.cabang?.name || null,
+        wilayahId: s.kelas?.cabang?.wilayah?.id || s.kelas?.cabang?.wilayahId || null,
+        wilayahName: s.kelas?.cabang?.wilayah?.name || null,
+        grupDaimiId: s.student?.dataDaimi?.grupId || null,
+        jenisGrupDaimi:
+          s.student?.dataDaimi?.grup?.jenis ||
+          s.student?.dataDaimi?.grup?.name ||
+          s.student?.grupDaimi ||
+          null,
+      })),
+      riwayatList: riwayatRows.map((r) => ({
+        studentId: r.studentId,
+        sudahCetak: r.sudahCetak,
+        grupDaimiId: r.grupDaimiId,
+        jenisGrupDaimi: r.grupDaimi?.jenis || r.grupDaimi?.name || null,
+      })),
+      activeMapelList: activeMapelRows.map((m) => ({
+        id: m.id,
+        keaktifanGrup: m.keaktifanGrup.map((k) => ({
+          grupDaimiId: k.grupDaimiId,
+          jenisGrup: k.grupDaimi?.jenis || k.grupDaimi?.name || null,
+          isActive: k.isActive,
+        })),
+      })),
+      nilaiList: nilaiRows,
+      ljkList: ljkRows,
+    });
   }
 }
 
