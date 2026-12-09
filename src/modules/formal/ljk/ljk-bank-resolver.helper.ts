@@ -22,6 +22,7 @@ export interface QuestionBankCandidate {
 export interface ResolveQuestionBankParams {
   subjectName: string;
   kelasRaw?: string | null;
+  grupDaimi?: string | null;
   tipeUjian: 'TRY_OUT' | 'UJIAN_ASLI';
   semester?: string | null;
   tahunAjaran?: string | null;
@@ -48,6 +49,60 @@ const BANK_ORDER_BY = [
 ];
 
 /**
+ * Menormalisasi nama grup pesantren/daimi (termasuk aksara Turki seperti İ/ı/Ü/Ö/Ş/Ç/Ğ)
+ * agar pencocokan antara `Student.dataDaimi.grup` dan `QuestionBank.gradeLevel` konsisten.
+ */
+export function normalizeGrupToken(value: string | null | undefined): string {
+  if (!value) return '';
+  return value
+    .trim()
+    .replace(/İ/g, 'I')
+    .replace(/ı/g, 'I')
+    .replace(/i/g, 'I')
+    .replace(/Ü/g, 'U')
+    .replace(/ü/g, 'U')
+    .replace(/Ö/g, 'O')
+    .replace(/ö/g, 'O')
+    .replace(/Ş/g, 'S')
+    .replace(/ş/g, 'S')
+    .replace(/Ç/g, 'C')
+    .replace(/ç/g, 'C')
+    .replace(/Ğ/g, 'G')
+    .replace(/ğ/g, 'G')
+    .toUpperCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Mengecek apakah `gradeLevel` bank soal (bisa 1 grup seperti "IBTIDAI" atau daftar
+ * dipisah koma seperti "HAZIRLIK LISE, IBTIDAI, IHZARI") cocok dengan `grupDaimi` siswa.
+ */
+export function matchesGrupDaimi(
+  gradeLevel: string | null | undefined,
+  grupDaimi: string | null | undefined,
+): boolean {
+  const target = normalizeGrupToken(grupDaimi);
+  if (!gradeLevel || !target) return false;
+
+  const tokens = gradeLevel
+    .split(/[,;|]/)
+    .map((part) => normalizeGrupToken(part))
+    .filter(Boolean);
+
+  if (tokens.length === 0) return false;
+
+  return tokens.some(
+    (token) =>
+      token === target ||
+      target.startsWith(`${token} `) ||
+      target.startsWith(`${token}-`),
+  );
+}
+
+/**
  * Mengembalikan true jika `gradeLevel` bank soal menyebut tingkat formal spesifik (7–12)
  * yang berbeda dengan `targetGradeNum` dari LJK, agar mapel formal antar-kelas tidak pernah tertukar.
  */
@@ -67,10 +122,12 @@ export function hasNonMatchingFormalGrade(
  * 1. Exact grade + (isOfficial | isReleasedToCabang) + semester/academicYear + punya soal paket.
  * 2. Exact grade + (isOfficial | isReleasedToCabang) + punya soal paket (lintas periode).
  * 3. Exact grade + punya soal paket (termasuk draft jika belum rilis).
- * 4. Fallback mapel pesantren/muadalah lintas jenjang (misal: gradeLevel = "HAZIRLIK..., IBTIDAI, IHZARI"):
- *    HANYA dipakai jika tepat ada 1 bank soal dirilis untuk subject tersebut yang tidak terikat
- *    ke tingkat formal berbeda. Jika >1 kandidat (misal Nahwu IBTIDAI vs IHZARI), kembalikan null
- *    agar user memilih manual daripada menebak kunci yang salah.
+ * 4. Fallback mapel pesantren/muadalah lintas jenjang (misal: gradeLevel = "IBTIDAI", "IHZARI", atau daftar koma):
+ *    - Jika `grupDaimi` siswa diketahui (dari NISN → DataDaimi/GrupDaimi), filter kandidat yang cocok
+ *      dengan `grupDaimi` tersebut (utamakan yang periodenya cocok).
+ *    - Jika `grupDaimi` tidak diketahui atau tidak ada kandidat yang cocok, hanya kembalikan jika tepat
+ *      ada 1 bank soal dirilis untuk subject tersebut yang tidak terikat ke tingkat formal berbeda.
+ *      Jika >1 kandidat (misal Nahwu IBTIDAI vs IHZARI tanpa grup siswa), kembalikan null agar user memilih manual.
  */
 export async function resolveQuestionBankForScan(
   prisma: QuestionBankPrismaDelegate,
@@ -174,6 +231,28 @@ export async function resolveQuestionBankForScan(
   const eligible = candidates.filter(
     (b) => !hasNonMatchingFormalGrade(b.gradeLevel, cleanGradeNum),
   );
+
+  if (params.grupDaimi) {
+    const grupMatched = eligible.filter((b) =>
+      matchesGrupDaimi(b.gradeLevel, params.grupDaimi),
+    );
+    if (grupMatched.length > 0) {
+      if (params.semester || params.tahunAjaran) {
+        const periodMatched = grupMatched.filter((b) => {
+          const semOk =
+            !params.semester ||
+            (b.semester ?? '').toUpperCase() === params.semester.toUpperCase();
+          const yearOk =
+            !params.tahunAjaran || b.academicYear === params.tahunAjaran;
+          return semOk && yearOk;
+        });
+        if (periodMatched.length > 0) {
+          return periodMatched[0];
+        }
+      }
+      return grupMatched[0];
+    }
+  }
 
   if (eligible.length === 1) {
     return eligible[0];

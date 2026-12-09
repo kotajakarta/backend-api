@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   resolveQuestionBankForScan,
   hasNonMatchingFormalGrade,
+  matchesGrupDaimi,
   type QuestionBankCandidate,
 } from './ljk-bank-resolver.helper.js';
 
@@ -204,7 +205,7 @@ describe('ljk-bank-resolver.helper', () => {
     assert.equal(bank, null);
   });
 
-  it('returns null when multiple pesantren banks exist for the same subject (avoid guessing)', async () => {
+  it('returns null when multiple pesantren banks exist for the same subject without grupDaimi (avoid guessing)', async () => {
     const prisma = createMockPrisma(sampleBanks);
     const bank = await resolveQuestionBankForScan(prisma, {
       subjectName: 'Sastra Arab - Nahwu/Sharf',
@@ -215,6 +216,82 @@ describe('ljk-bank-resolver.helper', () => {
     });
 
     assert.equal(bank, null);
+  });
+
+  it('resolves Nahwu/Sharf to IBTIDAI bank when student grupDaimi is IBTIDAI', async () => {
+    const prisma = createMockPrisma(sampleBanks);
+    const bank = await resolveQuestionBankForScan(prisma, {
+      subjectName: 'Sastra Arab - Nahwu/Sharf',
+      kelasRaw: '8',
+      grupDaimi: 'IBTIDAI',
+      tipeUjian: 'UJIAN_ASLI',
+      semester: 'GANJIL',
+      tahunAjaran: '2026/2027',
+    });
+
+    assert.equal(bank?.id, 'bank-nahwu-ibtidai');
+  });
+
+  it('resolves Nahwu/Sharf to IHZARI bank when student grupDaimi is IHZARI', async () => {
+    const prisma = createMockPrisma(sampleBanks);
+    const bank = await resolveQuestionBankForScan(prisma, {
+      subjectName: 'Sastra Arab - Nahwu/Sharf',
+      kelasRaw: '8',
+      grupDaimi: 'IHZARI',
+      tipeUjian: 'UJIAN_ASLI',
+      semester: 'GANJIL',
+      tahunAjaran: '2026/2027',
+    });
+
+    assert.equal(bank?.id, 'bank-nahwu-ihzari');
+  });
+
+  it('handles Turkish characters and group suffixes when matching grupDaimi', async () => {
+    const prisma = createMockPrisma(sampleBanks);
+    const bankIbtidai = await resolveQuestionBankForScan(prisma, {
+      subjectName: 'Sastra Arab - Nahwu/Sharf',
+      kelasRaw: '7',
+      grupDaimi: 'İbtidai 1',
+      tipeUjian: 'UJIAN_ASLI',
+      semester: 'GANJIL',
+      tahunAjaran: '2026/2027',
+    });
+    const bankIhzari = await resolveQuestionBankForScan(prisma, {
+      subjectName: 'Sastra Arab - Nahwu/Sharf',
+      kelasRaw: '9',
+      grupDaimi: 'İhzari Putra',
+      tipeUjian: 'UJIAN_ASLI',
+      semester: 'GANJIL',
+      tahunAjaran: '2026/2027',
+    });
+
+    assert.equal(bankIbtidai?.id, 'bank-nahwu-ibtidai');
+    assert.equal(bankIhzari?.id, 'bank-nahwu-ihzari');
+  });
+
+  it('returns null when student grupDaimi does not match any of multiple candidates', async () => {
+    const prisma = createMockPrisma(sampleBanks);
+    const bank = await resolveQuestionBankForScan(prisma, {
+      subjectName: 'Sastra Arab - Nahwu/Sharf',
+      kelasRaw: '8',
+      grupDaimi: 'HAFIZLIK',
+      tipeUjian: 'UJIAN_ASLI',
+      semester: 'GANJIL',
+      tahunAjaran: '2026/2027',
+    });
+
+    assert.equal(bank, null);
+  });
+
+  it('matchesGrupDaimi handles single group, comma-separated list, and Turkish characters', () => {
+    assert.equal(matchesGrupDaimi('IBTIDAI', 'ibtidai'), true);
+    assert.equal(matchesGrupDaimi('IBTIDAI', 'İBTİDAİ 2'), true);
+    assert.equal(matchesGrupDaimi('IHZARI', 'IBTIDAI'), false);
+    assert.equal(
+      matchesGrupDaimi('HAZIRLIK LISE, HAZIRLIK ORTAOKUL, HAFIZLIK, PRA TEDRIS, IBTIDAI, IHZARI', 'IHZARI'),
+      true,
+    );
+    assert.equal(matchesGrupDaimi('Kelas 7', 'IBTIDAI'), false);
   });
 
   it('hasNonMatchingFormalGrade correctly distinguishes formal grades from pesantren levels', () => {

@@ -102,44 +102,59 @@ export class EmisService {
     }
 
     const cleanToken = token.trim().replace(/^Bearer\s+/i, '');
-    const url = 'https://api-emis.kemenag.go.id/v1/students/pontrens/institution/student-list?per_page=10000';
+    const collected: any[] = [];
+    let page = 1;
+    const maxPages = 20;
 
     try {
       this.logger.log('Mengambil daftar santri dari API EMIS Kemenag...');
-      const response = await fetch(url, {
-        method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${cleanToken}`,
-          'Accept': 'application/json, text/plain, */*',
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
-          'Origin': 'https://emis.kemenag.go.id',
-          'Referer': 'https://emis.kemenag.go.id/',
-        },
-        signal: AbortSignal.timeout(60000),
-      });
+      while (page <= maxPages) {
+        const url = `https://api-emis.kemenag.go.id/v1/students/pontrens/institution/student-list?per_page=10000&page=${page}`;
+        const response = await fetch(url, {
+          method: 'GET',
+          headers: {
+            'Authorization': `Bearer ${cleanToken}`,
+            'Accept': 'application/json, text/plain, */*',
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
+            'Origin': 'https://emis.kemenag.go.id',
+            'Referer': 'https://emis.kemenag.go.id/',
+          },
+          signal: AbortSignal.timeout(60000),
+        });
 
-      if (!response.ok) {
-        let errBody = '';
-        try {
-          errBody = await response.text();
-        } catch {}
-        this.logger.error(`EMIS API returned status ${response.status}: ${errBody}`);
+        if (!response.ok) {
+          let errBody = '';
+          try {
+            errBody = await response.text();
+          } catch {}
+          this.logger.error(`EMIS API returned status ${response.status}: ${errBody}`);
 
-        if (response.status === 401) {
-          throw new HttpException('Bearer Token EMIS kedaluwarsa atau tidak valid (401). Silakan login ke portal EMIS dan salin Bearer Token baru.', HttpStatus.UNAUTHORIZED);
+          if (response.status === 401) {
+            throw new HttpException('Bearer Token EMIS kedaluwarsa atau tidak valid (401). Silakan login ke portal EMIS dan salin Bearer Token baru.', HttpStatus.UNPROCESSABLE_ENTITY);
+          }
+          if (response.status === 403) {
+            throw new HttpException(`Akses ke API EMIS ditolak (403 Forbidden). Pastikan akun operator memiliki hak akses lembaga santri. (${errBody.slice(0, 100)})`, HttpStatus.FORBIDDEN);
+          }
+          throw new HttpException(`Server EMIS Kemenag merespons HTTP ${response.status}: ${errBody.slice(0, 120) || 'Gagal'}`, HttpStatus.UNPROCESSABLE_ENTITY);
         }
-        if (response.status === 403) {
-          throw new HttpException(`Akses ke API EMIS ditolak (403 Forbidden). Pastikan akun operator memiliki hak akses lembaga santri. (${errBody.slice(0, 100)})`, HttpStatus.FORBIDDEN);
+
+        const data: any = await response.json();
+        const pageResults: any[] = Array.isArray(data?.results) ? data.results : [];
+        collected.push(...pageResults);
+
+        const lastPage = Number(data?.meta?.last_page || data?.last_page || 1);
+        const hasNextUrl = Boolean(data?.links?.next || data?.next_page_url);
+        if (pageResults.length === 0 || (page >= lastPage && !hasNextUrl)) {
+          break;
         }
-        throw new HttpException(`Server EMIS Kemenag merespons HTTP ${response.status}: ${errBody.slice(0, 120) || 'Gagal'}`, HttpStatus.BAD_GATEWAY);
+        page++;
       }
 
-      const data: any = await response.json();
-      return data?.results || [];
+      return collected;
     } catch (err: any) {
       this.logger.error(`Gagal fetch student list EMIS: ${err.message}`);
       if (err instanceof HttpException) throw err;
-      throw new HttpException(`Gagal menghubungi server EMIS Kemenag: ${err.message}`, HttpStatus.BAD_GATEWAY);
+      throw new HttpException(`Gagal menghubungi server EMIS Kemenag: ${err.message}`, HttpStatus.UNPROCESSABLE_ENTITY);
     }
   }
 
@@ -214,7 +229,7 @@ export class EmisService {
   ): Promise<any[]> {
     if (!studentIds || studentIds.length === 0) return [];
 
-    const cleanToken = token.trim();
+    const cleanToken = token.trim().replace(/^Bearer\s+/i, '');
     const encodedMap = this.cryptoService.encryptBatch(studentIds);
     const results: any[] = [];
 
@@ -741,11 +756,19 @@ export class EmisService {
       });
       if (key) {
         const prev = map.get(key);
+        const resolvedIsResidu = item.isResidu !== undefined ? item.isResidu : prev?.isResidu;
+        const resolvedResiduDetail =
+          resolvedIsResidu === false
+            ? undefined
+            : item.residuDetail
+              ? { ...(prev?.residuDetail || {}), ...item.residuDetail }
+              : prev?.residuDetail;
+
         map.set(key, {
           ...prev,
           ...item,
-          isResidu: item.isResidu !== undefined ? item.isResidu : prev?.isResidu,
-          residuDetail: item.residuDetail ? { ...(prev?.residuDetail || {}), ...item.residuDetail } : prev?.residuDetail,
+          isResidu: resolvedIsResidu,
+          residuDetail: resolvedResiduDetail,
           _source_lembaga: (item as any)._source_lembaga || (prev as any)?._source_lembaga,
         });
       }
@@ -865,7 +888,7 @@ export class EmisService {
     const processedEmisKeys = new Set<string>();
 
     for (const em of emisStudents) {
-      const nik = this.normalizeNik(em.nik || em.list_nik || em.identity_number || em.no_identitas || em.no_kk);
+      const nik = this.normalizeNik(em.nik || em.list_nik || em.identity_number || em.no_identitas);
       const nisn = String(em.nisn || em.list_nisn || '').trim();
       const nama = String(em.full_name || em.nama || em.list_full_name || em.list_nama || '').trim();
       const tmptLahir = String(em.birth_place || em.tempat_lahir || em.list_birth_place || '').trim();
@@ -896,7 +919,50 @@ export class EmisService {
       }
     }
 
-    // 3. Buat Lookup Map untuk Verval
+    // 3. Konsolidasi duplikat Verval (misal item Daftar punya tglLahir + item Residu tanpa tglLahir untuk pesertaDidikId/NIK sama)
+    //    lalu bangun Lookup Map untuk Verval
+    const consolidatedVervalMap = new Map<string, VervalStudentItem>();
+    for (const vv of vervalStudents) {
+      const pdId = String(vv.pesertaDidikId || '').trim();
+      const nik = this.normalizeNik(vv.nik);
+      const nisn = String(vv.nisn || '').trim();
+      const nama = String(vv.nama || '').trim();
+      const tgl = String(vv.tanggalLahir || '').trim();
+      const dedupKey =
+        (pdId ? `PD:${pdId}` : '') ||
+        (nik && nik.length >= 10 ? `NIK:${nik}` : '') ||
+        (nisn && nisn !== '-' && nisn.length >= 8 ? `NISN:${nisn}` : '') ||
+        this.createNameBirthDateKey(nama, tgl) ||
+        this.cleanAlphabetOnly(nama);
+
+      if (!dedupKey) continue;
+      const prev = consolidatedVervalMap.get(dedupKey);
+      if (!prev) {
+        consolidatedVervalMap.set(dedupKey, { ...vv });
+      } else {
+        const mergedIsResidu = Boolean(prev.isResidu || vv.isResidu);
+        consolidatedVervalMap.set(dedupKey, {
+          ...prev,
+          ...vv,
+          pesertaDidikId: vv.pesertaDidikId || prev.pesertaDidikId,
+          nik: vv.nik || prev.nik,
+          nisn: (vv.nisn && vv.nisn !== '-') ? vv.nisn : prev.nisn,
+          nama: vv.nama || prev.nama,
+          tempatLahir: vv.tempatLahir || prev.tempatLahir,
+          tanggalLahir: vv.tanggalLahir || prev.tanggalLahir,
+          namaIbuKandung: vv.namaIbuKandung || prev.namaIbuKandung,
+          jenisKelamin: vv.jenisKelamin || prev.jenisKelamin,
+          tingkatPendidikan: vv.tingkatPendidikan || prev.tingkatPendidikan,
+          isResidu: mergedIsResidu,
+          residuDetail: mergedIsResidu
+            ? { ...(prev.residuDetail || {}), ...(vv.residuDetail || {}) }
+            : undefined,
+          _source_lembaga: vv._source_lembaga || prev._source_lembaga,
+        });
+      }
+    }
+    vervalStudents = Array.from(consolidatedVervalMap.values());
+
     const vervalByNameBirthDate = new Map<string, VervalStudentItem>();
     const vervalByCleanNameBirthDate = new Map<string, VervalStudentItem>();
     const vervalByNik = new Map<string, VervalStudentItem>();
@@ -1077,7 +1143,7 @@ export class EmisService {
         if (keyNameBirthPlace) processedEmisKeys.add(keyNameBirthPlace);
         if (keyNameRombel) processedEmisKeys.add(keyNameRombel);
 
-        const emisNik = this.normalizeNik(matchedEmis.nik || matchedEmis.list_nik || matchedEmis.identity_number || matchedEmis.no_identitas || matchedEmis.no_kk);
+        const emisNik = this.normalizeNik(matchedEmis.nik || matchedEmis.list_nik || matchedEmis.identity_number || matchedEmis.no_identitas);
         if (emisNik) processedEmisKeys.add(emisNik);
 
         const emisNisn = String(matchedEmis.nisn || matchedEmis.list_nisn || '').trim();
@@ -1170,8 +1236,10 @@ export class EmisService {
         }
       } else {
         statusVerval = 'BELUM_TERDAFTAR';
-        if (!matchedEmis) {
-          // Jika belum di EMIS dan belum di Verval
+        if (vervalStudents.length > 0) {
+          butuhTindakan = true;
+          rekomendasiList.push('Santri belum terdaftar di VervalPD Kemendikdasmen');
+        } else if (!matchedEmis) {
           rekomendasiList.push('Belum terdaftar di Verval Kemendikbud');
         }
         totalBelumVerval++;
@@ -1263,8 +1331,18 @@ export class EmisService {
     const emisOnly: any[] = [];
     for (const em of emisStudents) {
       const id = String(em._emis_id || em.id || '');
-      const key = this.createMergeKey(em.full_name || em.nama || '', em.birth_place || em.tempat_lahir || '');
-      if ((id && !processedEmisKeys.has(id)) || (!id && !processedEmisKeys.has(key))) {
+      const emNik = this.normalizeNik(em.nik || em.list_nik || em.identity_number || em.no_identitas);
+      const emNama = String(em.full_name || em.nama || em.list_full_name || em.list_nama || '').trim();
+      const emTgl = String(em.birth_date || em.tanggal_lahir || em.list_birth_date || '').trim();
+      const emTmpt = String(em.birth_place || em.tempat_lahir || em.list_birth_place || '').trim();
+      const keyBirthDate = this.createNameBirthDateKey(emNama, emTgl);
+      const keyBirthPlace = this.createMergeKey(emNama, emTmpt);
+      const isMatched =
+        (id && processedEmisKeys.has(id)) ||
+        (emNik && processedEmisKeys.has(emNik)) ||
+        (keyBirthDate && processedEmisKeys.has(keyBirthDate)) ||
+        (keyBirthPlace && processedEmisKeys.has(keyBirthPlace));
+      if (!isMatched) {
         emisOnly.push(em);
       }
     }
@@ -1272,8 +1350,15 @@ export class EmisService {
     const vervalOnly: any[] = [];
     for (const vv of vervalStudents) {
       const id = String(vv.pesertaDidikId || '');
-      const key = this.createMergeKey(vv.nama, vv.tempatLahir);
-      if ((id && !processedVervalKeys.has(id)) || (!id && !processedVervalKeys.has(key))) {
+      const vvNik = this.normalizeNik(vv.nik);
+      const keyBirthDate = this.createNameBirthDateKey(vv.nama, vv.tanggalLahir);
+      const keyBirthPlace = this.createMergeKey(vv.nama, vv.tempatLahir);
+      const isMatched =
+        (id && processedVervalKeys.has(id)) ||
+        (vvNik && processedVervalKeys.has(vvNik)) ||
+        (keyBirthDate && processedVervalKeys.has(keyBirthDate)) ||
+        (keyBirthPlace && processedVervalKeys.has(keyBirthPlace));
+      if (!isMatched) {
         vervalOnly.push(vv);
       }
     }

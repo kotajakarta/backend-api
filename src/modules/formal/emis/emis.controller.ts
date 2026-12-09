@@ -150,7 +150,7 @@ export class EmisController {
   @RequirePermission('EMIS_VERVAL', 'create')
   @HttpCode(HttpStatus.OK)
   async fetchVervalResidu(@Body() dto: FetchVervalDto) {
-    const residu = await this.vervalService.fetchResiduSiswa(dto.cookie, dto.limit || 1000);
+    const residu = await this.vervalService.fetchResiduSiswa(dto.cookie, dto.limit || 100);
     return {
       success: true,
       total: residu.length,

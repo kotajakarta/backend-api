@@ -198,6 +198,40 @@ export class LjkService {
       omrResult.skor = Math.round((benar / totalSoal) * 100);
     };
 
+    // 3.55. Resolusi Data Santri berdasarkan NISN terlebih dahulu agar grupDaimi
+    // (mis. IBTIDAI vs IHZARI) dapat dipakai untuk memilih kunci jawaban mapel agama yang kode mapelnya sama.
+    let matchedStudent: any = null;
+    if (omrResult.nisn) {
+      matchedStudent = await this.prisma.student.findFirst({
+        where: {
+          OR: [
+            { biodata: { nisn: omrResult.nisn } },
+            { siswaFormal: { nisn: omrResult.nisn } },
+          ],
+        },
+        include: {
+          biodata: { select: { fullName: true, nisn: true } },
+          cabang: { select: { id: true, name: true, kode: true } },
+          siswaFormal: {
+            include: {
+              kelas: { select: { id: true, name: true, tingkat: true } },
+            },
+          },
+          dataDaimi: {
+            include: {
+              grup: { select: { id: true, name: true, jenis: true } },
+            },
+          },
+        },
+      });
+    }
+
+    const studentGrupDaimi: string | null =
+      matchedStudent?.dataDaimi?.grup?.jenis ||
+      matchedStudent?.dataDaimi?.grup?.name ||
+      matchedStudent?.grupDaimi ||
+      null;
+
     // 3.6. Auto-lookup Mata Pelajaran & QuestionBank dari Kode Mapel yang terdeteksi OMR
     // Jika user sudah memilih questionBankId secara eksplisit (misal dari Bank Soal atau dropdown),
     // pertahankan bank soal tersebut agar tidak tertimpa oleh kodeMapelNum yang salah baca.
@@ -214,7 +248,8 @@ export class LjkService {
 
         const autoBank = await resolveQuestionBankForScan(this.prisma, {
           subjectName: detectedMataPelajaran.name,
-          kelasRaw: omrResult.kelas || kelasHint,
+          kelasRaw: omrResult.kelas || matchedStudent?.siswaFormal?.kelas?.tingkat || kelasHint,
+          grupDaimi: studentGrupDaimi,
           tipeUjian: detectedTipeUjian,
           semester: hints.semester,
           tahunAjaran: hints.tahunAjaran,
@@ -224,7 +259,35 @@ export class LjkService {
           questionBank = autoBank;
           answerKey = buildAnswerKeyFromBank(autoBank, detectedTipeUjian);
           recalcOmrScore(answerKey, (autoBank as any).totalQuestions);
+        } else if (
+          questionBank &&
+          !(questionBank.subject || '').toLowerCase().includes(detectedMataPelajaran.name.toLowerCase())
+        ) {
+          // Hindari memakai kunci jawaban mapel lain jika mapel OMR ambigu (mis. belum ada grup siswa)
+          questionBank = null;
+          answerKey = {};
+          omrResult.jumlahBenar = undefined;
+          omrResult.jumlahSalah = undefined;
+          omrResult.jumlahKosong = undefined;
+          omrResult.skor = undefined;
         }
+      }
+    } else if (!hasExplicitQuestionBank && !questionBank && mapelHint && studentGrupDaimi) {
+      // Fallback: jika kodeMapelNum tidak terbaca OMR tapi mapel sudah dipilih di UI
+      // dan pada langkah 2 belum ketemu karena belum tahu grupDaimi siswa
+      const grupBank = await resolveQuestionBankForScan(this.prisma, {
+        subjectName: mapelHint,
+        kelasRaw: omrResult.kelas || matchedStudent?.siswaFormal?.kelas?.tingkat || kelasHint,
+        grupDaimi: studentGrupDaimi,
+        tipeUjian: detectedTipeUjian,
+        semester: hints.semester,
+        tahunAjaran: hints.tahunAjaran,
+      });
+
+      if (grupBank) {
+        questionBank = grupBank;
+        answerKey = buildAnswerKeyFromBank(grupBank, detectedTipeUjian);
+        recalcOmrScore(answerKey, (grupBank as any).totalQuestions);
       }
     }
 
@@ -245,23 +308,6 @@ export class LjkService {
           ],
         },
         select: { id: true, name: true, kode: true },
-      });
-    }
-
-    // 5. Resolusi Data Santri berdasarkan NISN
-    let matchedStudent: any = null;
-    if (omrResult.nisn) {
-      matchedStudent = await this.prisma.student.findFirst({
-        where: {
-          OR: [
-            { biodata: { nisn: omrResult.nisn } },
-            { siswaFormal: { nisn: omrResult.nisn } },
-          ],
-        },
-        include: {
-          biodata: { select: { fullName: true, nisn: true } },
-          cabang: { select: { id: true, name: true, kode: true } },
-        },
       });
     }
 
@@ -328,6 +374,7 @@ export class LjkService {
             namaLengkap: matchedStudent.biodata?.fullName || 'Siswa Terdaftar',
             nisn: matchedStudent.biodata?.nisn || omrResult.nisn,
             cabangName: matchedStudent.cabang?.name,
+            grupDaimi: studentGrupDaimi,
           }
         : null,
       questionBank: questionBank

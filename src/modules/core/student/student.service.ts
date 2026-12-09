@@ -953,6 +953,9 @@ export class StudentService {
                   select: {
                     id: true,
                     name: true,
+                    kabupaten: true,
+                    namaKetua: true,
+                    ttdKetua: true,
                   }
                 }
               }

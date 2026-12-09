@@ -3493,7 +3493,7 @@ export class FormalService {
       sekolah: {
         namaLembaga: kelasRef?.lembagaMuadalah?.name || student.cabang?.nameResmi || student.cabang?.name || 'Madrasah',
         namaPondokPesantren: formatNamaPondokPesantren(
-          student.cabang?.nameResmi || student.cabang?.name || kelasRef?.lembagaMuadalah?.pesantrenInduk,
+          kelasRef?.lembagaMuadalah?.pesantrenInduk,
         ),
         alamatLembaga: formatAlamatLembaga(kelasRef?.lembagaMuadalah, student.cabang),
         npsn: kelasRef?.lembagaMuadalah?.npsn || 'N/A',
