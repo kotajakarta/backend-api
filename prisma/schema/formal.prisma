@@ -128,6 +128,9 @@ model NilaiFormal {
   nilaiHarian       Float?              @map("nilai_harian") // Formatif / TP
   nilaiPas          Float?              @map("nilai_pas")    // Sumatif Akhir Semester / PAS
   nilaiAkhir        Float?              @map("nilai_akhir")  // Rapor 0-100
+  nilaiAwal         Float?              @map("nilai_awal")   // Nilai sebelum remedial pertama (jika pernah remedial)
+  nilaiRemedial     Float?              @map("nilai_remedial") // Skor asli remedial terbaik (0-100)
+  jumlahRemedial    Int                 @default(0) @map("jumlah_remedial") // Jumlah percobaan remedial
   predikat          String?             // A, B, C, D
   capaianKompetensi String?             @map("capaian_kompetensi") // Deskripsi capaian Kemenag
   createdAt         DateTime            @default(now()) @map("created_at")

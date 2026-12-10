@@ -206,7 +206,11 @@ export function buildLjkWhereClause(
   if (query.semester) {
     andConditions.push({ semester: { equals: query.semester.trim(), mode: 'insensitive' } });
   }
-  if (query.tipeUjian === 'TRY_OUT' || query.tipeUjian === 'UJIAN_ASLI') {
+  if (
+    query.tipeUjian === 'TRY_OUT' ||
+    query.tipeUjian === 'UJIAN_ASLI' ||
+    query.tipeUjian === 'REMEDIAL'
+  ) {
     andConditions.push({ tipeUjian: query.tipeUjian });
   }
   if (query.questionBankId) {

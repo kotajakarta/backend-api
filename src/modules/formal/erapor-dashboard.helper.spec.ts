@@ -175,6 +175,67 @@ describe('erapor-dashboard.helper', () => {
     assert.equal(result.byWilayah[0].wilayahName, 'Tanpa Wilayah');
   });
 
+  it('tetap menghitung target slot & nilai masuk secara akurat untuk santri tanpa Grup Daimi', () => {
+    const result = buildERaporDashboardSummary({
+      tahunAjaran: '2026/2027',
+      semester: 'Ganjil',
+      siswaList: [
+        {
+          studentId: 's-with-grup',
+          kelasId: 'k1',
+          cabangId: 'c1',
+          cabangKode: 'C1',
+          cabangName: 'Cabang A',
+          wilayahId: 'w1',
+          wilayahName: 'Wilayah 1',
+          grupDaimiId: 'g1',
+          jenisGrupDaimi: 'HAFIZLIK',
+        },
+        {
+          studentId: 's-no-grup',
+          kelasId: 'k1',
+          cabangId: 'c1',
+          cabangKode: 'C1',
+          cabangName: 'Cabang A',
+          wilayahId: 'w1',
+          wilayahName: 'Wilayah 1',
+          grupDaimiId: null,
+          jenisGrupDaimi: null,
+        },
+      ],
+      riwayatList: [],
+      activeMapelList: [
+        { id: 'm1', keaktifanGrup: [{ grupDaimiId: 'g1', jenisGrup: 'HAFIZLIK', isActive: true }] },
+        { id: 'm2', keaktifanGrup: [{ grupDaimiId: 'g1', jenisGrup: 'HAFIZLIK', isActive: true }] },
+        { id: 'm3', keaktifanGrup: [{ grupDaimiId: 'g1', jenisGrup: 'HAFIZLIK', isActive: true }] },
+        { id: 'm4', keaktifanGrup: [{ grupDaimiId: 'g1', jenisGrup: 'HAFIZLIK', isActive: true }] },
+      ],
+      nilaiList: [
+        // s-with-grup: 2 dari 4 mapel
+        { studentId: 's-with-grup', mataPelajaranId: 'm1', nilaiAkhir: 80 },
+        { studentId: 's-with-grup', mataPelajaranId: 'm2', nilaiAkhir: 85 },
+        // s-no-grup: 2 nilai masuk (fallback target = 4 mapel standar)
+        { studentId: 's-no-grup', mataPelajaranId: 'm1', nilaiAkhir: 75 },
+        { studentId: 's-no-grup', mataPelajaranId: 'm2', nilaiAkhir: 70 },
+      ],
+      ljkList: [
+        { studentId: 's-with-grup', mataPelajaranId: 'm1' },
+        { studentId: 's-with-grup', mataPelajaranId: 'm2' },
+        { studentId: 's-no-grup', mataPelajaranId: 'm1' },
+        { studentId: 's-no-grup', mataPelajaranId: 'm2' },
+      ],
+    });
+
+    // Target = 4 + 4 = 8; Filled = 2 + 2 = 4 -> 50%; LJK = 4/8 -> 50% (bukan 100%!)
+    assert.equal(result.summary.targetNilaiSlots, 8);
+    assert.equal(result.summary.filledNilaiSlots, 4);
+    assert.equal(result.summary.nilaiMasukPct, 50);
+    assert.equal(result.summary.ljkScannedLembarCount, 4);
+    assert.equal(result.summary.ljkScanPct, 50);
+    // Santri tanpa grup daimi tidak dihitung sebagai santriNilaiLengkapCount
+    assert.equal(result.summary.santriNilaiLengkapCount, 0);
+  });
+
   it('resolveDashboardKelasWhere memaksa scope WILAYAH dan CABANG untuk mencegah IDOR', () => {
     const wilayahWhere = resolveDashboardKelasWhere(
       { wilayahId: 'wilayah-lain', cabangId: 'cabang-1', tingkat: '8' },

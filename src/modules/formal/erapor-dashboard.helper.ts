@@ -131,7 +131,59 @@ function normalizeGrupKey(str?: string | null): string {
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/İ/g, 'I')
-    .replace(/ı/g, 'I');
+    .replace(/ı/g, 'I')
+    .replace(/i/g, 'I')
+    .replace(/Ü/g, 'U')
+    .replace(/ü/g, 'U')
+    .replace(/Ö/g, 'O')
+    .replace(/ö/g, 'O')
+    .replace(/Ş/g, 'S')
+    .replace(/ş/g, 'S')
+    .replace(/Ç/g, 'C')
+    .replace(/ç/g, 'C')
+    .replace(/Ğ/g, 'G')
+    .replace(/ğ/g, 'G');
+}
+
+/**
+ * Hitung jumlah mapel aktif standar (modus) dari konfigurasi keaktifanGrup.
+ * Dipakai sebagai estimasi target slot bagi santri yang belum memiliki Grup Daimi
+ * agar penyebut Nilai Masuk & Scan LJK tidak menyusut / meleset menjadi 0% atau 100%.
+ */
+function computeFallbackTargetMapelCount(activeMapelList: DashboardActiveMapel[]): number {
+  if (activeMapelList.length === 0) return 0;
+
+  const mapelCountByGrupKey = new Map<string, number>();
+  for (const m of activeMapelList) {
+    const seenKeys = new Set<string>();
+    for (const k of m.keaktifanGrup) {
+      if (!k.isActive) continue;
+      const key = normalizeGrupKey(k.jenisGrup) || k.grupDaimiId;
+      if (key && !seenKeys.has(key)) {
+        seenKeys.add(key);
+        mapelCountByGrupKey.set(key, (mapelCountByGrupKey.get(key) || 0) + 1);
+      }
+    }
+  }
+
+  if (mapelCountByGrupKey.size === 0) {
+    return activeMapelList.length;
+  }
+
+  const freqByCount = new Map<number, number>();
+  for (const count of mapelCountByGrupKey.values()) {
+    freqByCount.set(count, (freqByCount.get(count) || 0) + 1);
+  }
+
+  let bestCount = activeMapelList.length;
+  let bestFreq = -1;
+  for (const [count, freq] of freqByCount.entries()) {
+    if (freq > bestFreq || (freq === bestFreq && count > bestCount)) {
+      bestFreq = freq;
+      bestCount = count;
+    }
+  }
+  return bestCount;
 }
 
 function roundPct(numerator: number, denominator: number, cap100 = false): number {
@@ -216,10 +268,14 @@ export function buildERaporDashboardSummary(
     riwayatByStudent.set(r.studentId, r);
   }
 
-  // studentId -> Set<mataPelajaranId> yang sudah punya nilaiAkhir
+  const activeMapelIdSet = new Set(activeMapelList.map((m) => m.id));
+  const fallbackTargetMapelCount = computeFallbackTargetMapelCount(activeMapelList);
+
+  // studentId -> Set<mataPelajaranId> yang sudah punya nilaiAkhir pada mapel aktif
   const filledMapelByStudent = new Map<string, Set<string>>();
   for (const n of nilaiList) {
     if (n.nilaiAkhir === null || n.nilaiAkhir === undefined) continue;
+    if (activeMapelIdSet.size > 0 && !activeMapelIdSet.has(n.mataPelajaranId)) continue;
     let set = filledMapelByStudent.get(n.studentId);
     if (!set) {
       set = new Set<string>();
@@ -308,21 +364,36 @@ export function buildERaporDashboardSummary(
 
     const effectiveGrupId = riwayat?.grupDaimiId || s.grupDaimiId;
     const effectiveJenisGrup = riwayat?.jenisGrupDaimi || s.jenisGrupDaimi;
-    const targetMapelIds = getTargetMapelIds(effectiveGrupId, effectiveJenisGrup);
+    const trimmedJenis = (effectiveJenisGrup || '').trim();
+    const hasGrupDaimi = Boolean(effectiveGrupId || (trimmedJenis.length > 0 && trimmedJenis !== '-'));
+    const targetMapelIds = hasGrupDaimi
+      ? getTargetMapelIds(effectiveGrupId, effectiveJenisGrup)
+      : [];
     const filledSet = filledMapelByStudent.get(s.studentId);
 
+    let studentTargetSlots = 0;
     let filledForStudent = 0;
-    if (filledSet && targetMapelIds.length > 0) {
-      for (const mapelId of targetMapelIds) {
-        if (filledSet.has(mapelId)) filledForStudent += 1;
+
+    if (targetMapelIds.length > 0) {
+      studentTargetSlots = targetMapelIds.length;
+      if (filledSet) {
+        for (const mapelId of targetMapelIds) {
+          if (filledSet.has(mapelId)) filledForStudent += 1;
+        }
       }
+      if (filledForStudent >= targetMapelIds.length) {
+        bucket.santriNilaiLengkapCount += 1;
+      }
+    } else {
+      // Santri tanpa Grup Daimi (atau grup belum punya mapel aktif):
+      // tetap hitung nilai aktif yang sudah masuk & gunakan estimasi target slot standar
+      // agar penyebut Nilai Masuk & Scan LJK konsisten untuk seluruh santri.
+      filledForStudent = filledSet ? filledSet.size : 0;
+      studentTargetSlots = Math.max(fallbackTargetMapelCount, filledForStudent);
     }
 
-    bucket.targetNilaiSlots += targetMapelIds.length;
+    bucket.targetNilaiSlots += studentTargetSlots;
     bucket.filledNilaiSlots += filledForStudent;
-    if (targetMapelIds.length > 0 && filledForStudent >= targetMapelIds.length) {
-      bucket.santriNilaiLengkapCount += 1;
-    }
 
     const ljkSet = ljkKeysByStudent.get(s.studentId);
     if (ljkSet && ljkSet.size > 0) {
@@ -360,8 +431,8 @@ export function buildERaporDashboardSummary(
   let cabangNilaiTuntasCount = 0;
 
   for (const b of cabangBuckets.values()) {
-    const cetakPct = roundPct(b.sudahCetakCount, b.totalSantri);
-    const nilaiMasukPct = roundPct(b.filledNilaiSlots, b.targetNilaiSlots);
+    const cetakPct = roundPct(b.sudahCetakCount, b.totalSantri, true);
+    const nilaiMasukPct = roundPct(b.filledNilaiSlots, b.targetNilaiSlots, true);
     const ljkScanPct = roundPct(b.ljkScannedLembarCount, b.targetNilaiSlots, true);
 
     if (b.totalSantri > 0 && b.sudahCetakCount >= b.totalSantri) {
@@ -437,10 +508,10 @@ export function buildERaporDashboardSummary(
         totalKelas: w.totalKelas,
         totalSantri: w.totalSantri,
         sudahCetakCount: w.sudahCetakCount,
-        cetakPct: roundPct(w.sudahCetakCount, w.totalSantri),
+        cetakPct: roundPct(w.sudahCetakCount, w.totalSantri, true),
         targetNilaiSlots: w.targetNilaiSlots,
         filledNilaiSlots: w.filledNilaiSlots,
-        nilaiMasukPct: roundPct(w.filledNilaiSlots, w.targetNilaiSlots),
+        nilaiMasukPct: roundPct(w.filledNilaiSlots, w.targetNilaiSlots, true),
         santriNilaiLengkapCount: w.santriNilaiLengkapCount,
         ljkScannedLembarCount: w.ljkScannedLembarCount,
         ljkScannedSantriCount: w.ljkScannedSantriCount,
@@ -459,12 +530,12 @@ export function buildERaporDashboardSummary(
       totalSantri,
       sudahCetakCount,
       belumCetakCount: Math.max(0, totalSantri - sudahCetakCount),
-      cetakPct: roundPct(sudahCetakCount, totalSantri),
+      cetakPct: roundPct(sudahCetakCount, totalSantri, true),
       targetNilaiSlots,
       filledNilaiSlots,
-      nilaiMasukPct: roundPct(filledNilaiSlots, targetNilaiSlots),
+      nilaiMasukPct: roundPct(filledNilaiSlots, targetNilaiSlots, true),
       santriNilaiLengkapCount,
-      santriNilaiLengkapPct: roundPct(santriNilaiLengkapCount, totalSantri),
+      santriNilaiLengkapPct: roundPct(santriNilaiLengkapCount, totalSantri, true),
       ljkScannedLembarCount,
       ljkScannedSantriCount,
       ljkScanPct: roundPct(ljkScannedLembarCount, targetNilaiSlots, true),

@@ -23,7 +23,7 @@ export interface ResolveQuestionBankParams {
   subjectName: string;
   kelasRaw?: string | null;
   grupDaimi?: string | null;
-  tipeUjian: 'TRY_OUT' | 'UJIAN_ASLI';
+  tipeUjian: 'TRY_OUT' | 'UJIAN_ASLI' | 'REMEDIAL';
   semester?: string | null;
   tahunAjaran?: string | null;
 }

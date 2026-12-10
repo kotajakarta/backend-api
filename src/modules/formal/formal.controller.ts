@@ -470,6 +470,13 @@ export class FormalController {
     return this.formalService.saveNilaiForStudentPeriod(data, req.user);
   }
 
+  @Post('erapor/nilai/remedial')
+  @UseGuards(AccessControlGuard)
+  @RequirePermission('RAPOR_MUADALAH', 'update')
+  saveERaporRemedial(@Request() req: any, @Body() data: any) {
+    return this.formalService.saveERaporRemedial(data, req.user);
+  }
+
   // Import massal nilai riwayat (backfill lintas banyak siswa sekaligus) dari file Excel
   @Post('erapor/nilai/riwayat-import')
   @UseGuards(AccessControlGuard)

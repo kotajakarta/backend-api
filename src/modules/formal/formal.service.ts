@@ -15,6 +15,15 @@ import {
   type DashboardScopeUser,
   type ERaporDashboardSummaryResponse,
 } from './erapor-dashboard.helper.js';
+import {
+  evaluateCetakRaporEligibility,
+  resolveHasGrupDaimi,
+  NO_GRUP_DAIMI_CETAK_WARNING,
+} from './erapor-cetak.helper.js';
+import {
+  evaluateRemedialNilaiUpdate,
+  REMEDIAL_KKM,
+} from './remedial.helper.js';
 
 export function normalizeTurkishKey(str?: string | null): string {
   if (!str) return '';
@@ -2169,11 +2178,116 @@ export class FormalService {
         jenisGrupDaimi,
         isHafizlik,
         nilaiAkhir: saved?.nilaiAkhir ?? null,
+        nilaiAwal: saved?.nilaiAwal ?? null,
+        nilaiRemedial: saved?.nilaiRemedial ?? null,
+        jumlahRemedial: saved?.jumlahRemedial ?? 0,
         predikat: saved?.predikat ?? '',
         mapelAktifUntukGrup,
         canInput: mapelAktifUntukGrup,
       };
     });
+  }
+
+  async saveERaporRemedial(payload: {
+    studentId: string;
+    kelasId: string;
+    mataPelajaranId: string;
+    tahunAjaran: string;
+    semester: string;
+    skorRemedial: number;
+  }, user?: any) {
+    const { studentId, kelasId, mataPelajaranId, tahunAjaran, semester, skorRemedial } = payload;
+    if (!studentId || !kelasId || !mataPelajaranId || !tahunAjaran || !semester) {
+      throw new BadRequestException('Parameter siswa, kelas, mata pelajaran, tahun ajaran, dan semester wajib diisi');
+    }
+    const parsedSkor = Number(skorRemedial);
+    if (Number.isNaN(parsedSkor) || parsedSkor < 0 || parsedSkor > 100) {
+      throw new BadRequestException('Skor remedial harus berupa angka antara 0 sampai 100');
+    }
+
+    // Validasi kepemilikan / scope kelas (Anti-IDOR)
+    const kelas = await this.prisma.kelas.findUnique({
+      where: { id: kelasId },
+      include: { cabang: { select: { id: true, wilayahId: true } } },
+    });
+    if (!kelas) {
+      throw new NotFoundException('Kelas tidak ditemukan');
+    }
+    if (user && user.scope !== 'GLOBAL') {
+      if (user.scope === 'WILAYAH' && user.wilayahId && kelas.cabang?.wilayahId !== user.wilayahId) {
+        throw new ForbiddenException('Akses ditolak: Kelas berada di luar wilayah Anda');
+      }
+      if (
+        (user.scope === 'CABANG' || user.scope === 'WALI_KELAS' || user.scope === 'GURU') &&
+        user.cabangId &&
+        kelas.cabangId !== user.cabangId
+      ) {
+        throw new ForbiddenException('Akses ditolak: Kelas berada di luar cabang Anda');
+      }
+    }
+
+    const existingNilai = await this.prisma.nilaiFormal.findUnique({
+      where: {
+        studentId_mataPelajaranId_tahunAjaran_semester: {
+          studentId,
+          mataPelajaranId,
+          tahunAjaran,
+          semester,
+        },
+      },
+    });
+
+    const evalRes = evaluateRemedialNilaiUpdate({
+      currentNilaiAkhir: existingNilai?.nilaiAkhir,
+      currentNilaiAwal: existingNilai?.nilaiAwal,
+      currentNilaiRemedial: existingNilai?.nilaiRemedial,
+      currentJumlahRemedial: existingNilai?.jumlahRemedial,
+      skorRemedial: parsedSkor,
+    });
+
+    if (!evalRes.ok) {
+      throw new BadRequestException(evalRes.message);
+    }
+
+    const updated = await this.prisma.nilaiFormal.update({
+      where: {
+        studentId_mataPelajaranId_tahunAjaran_semester: {
+          studentId,
+          mataPelajaranId,
+          tahunAjaran,
+          semester,
+        },
+      },
+      data: {
+        nilaiAkhir: evalRes.nilaiAkhirBaru,
+        nilaiPas: evalRes.nilaiAkhirBaru,
+        nilaiAwal: evalRes.nilaiAwal,
+        nilaiRemedial: evalRes.nilaiRemedialTerbaik,
+        jumlahRemedial: evalRes.jumlahRemedial,
+        predikat: evalRes.predikat,
+      },
+    });
+
+    if (user) {
+      await this.auditLogService.log(
+        'UPDATE',
+        'E_RAPOR_REMEDIAL',
+        studentId,
+        `Input Remedial ${tahunAjaran} ${semester}`,
+        user,
+        `Skor remedial: ${parsedSkor}, nilai rapor: ${evalRes.nilaiAkhirBaru} (${evalRes.statusRemedial})`,
+      );
+    }
+
+    return {
+      success: true,
+      data: updated,
+      nilaiRaporAkhir: evalRes.nilaiAkhirBaru,
+      statusRemedial: evalRes.statusRemedial,
+      message: evalRes.isTuntas
+        ? `Nilai remedial (${parsedSkor}) berhasil disimpan. Nilai rapor ditetapkan menjadi ${evalRes.nilaiAkhirBaru} (Tuntas KKM ${REMEDIAL_KKM}).`
+        : `Nilai remedial (${parsedSkor}) disimpan. Nilai rapor tetap ${evalRes.nilaiAkhirBaru} — siswa wajib remedial lagi.`,
+    };
   }
 
   async saveERaporNilaiBatch(payload: {
@@ -3082,21 +3196,19 @@ export class FormalService {
       // Utamakan grup daimi yang TERSIMPAN untuk riwayat periode ini (bisa beda dari grup
       // siswa saat ini kalau dulu berbeda) - baru fallback ke grup daimi siswa sekarang untuk
       // riwayat lama yang dibuat sebelum grupDaimiId per-periode ada.
-      const riwayatGrup = riwayatMap.get(s.studentId)?.grupDaimi;
+      const riwayatEntry = riwayatMap.get(s.studentId);
+      const riwayatGrup = riwayatEntry?.grupDaimi;
       const grupRef = riwayatGrup || s.student.dataDaimi?.grup;
-      const jenisGrupDaimi = grupRef?.jenis || grupRef?.name || s.student.grupDaimi || '-';
-      const studentJenisKey = normalizeTurkishKey(jenisGrupDaimi);
-      const grupDaimiId = riwayatMap.get(s.studentId)?.grupDaimiId || s.student.dataDaimi?.grupId || null;
+      const rawJenisGrupDaimi = grupRef?.jenis || grupRef?.name || s.student.grupDaimi || '';
+      const grupDaimiId = riwayatEntry?.grupDaimiId || s.student.dataDaimi?.grupId || null;
 
-      const mapelAktifUntukSiswa = allMapelActive.filter(m => {
-        const hasActiveId = !!grupDaimiId && m.keaktifanGrup.some(k => k.grupDaimiId === grupDaimiId && k.isActive);
-        const hasActiveJenis = !!studentJenisKey && m.keaktifanGrup.some(k =>
-          k.isActive && normalizeTurkishKey(k.grupDaimi?.jenis || k.grupDaimi?.name) === studentJenisKey
-        );
-        return hasActiveId || hasActiveJenis;
-      });
       const filledSet = filledMap.get(s.studentId) || new Set<string>();
-      const mapelBelumDiisi = mapelAktifUntukSiswa.filter(m => !filledSet.has(m.id)).map(m => m.name);
+      const eligibility = evaluateCetakRaporEligibility({
+        grupDaimiId,
+        rawJenisGrupDaimi,
+        allMapelActive,
+        filledMapelIds: filledSet,
+      });
 
       return {
         studentId: s.studentId,
@@ -3106,10 +3218,12 @@ export class FormalService {
         fullName: s.student.biodata?.fullName || 'Siswa',
         kelasName: s.kelas?.name || '-',
         cabangName: s.kelas?.cabang?.name || '-',
-        jenisGrupDaimi,
-        sudahCetak: riwayatMap.get(s.studentId)?.sudahCetak ?? false,
-        isLengkap: mapelBelumDiisi.length === 0,
-        mapelBelumDiisi
+        hasGrupDaimi: eligibility.hasGrupDaimi,
+        jenisGrupDaimi: eligibility.jenisGrupDaimi,
+        totalMapelAktif: eligibility.totalMapelAktif,
+        sudahCetak: riwayatEntry?.sudahCetak ?? false,
+        isLengkap: eligibility.isLengkap,
+        mapelBelumDiisi: eligibility.mapelBelumDiisi
       };
     });
 
@@ -3300,6 +3414,31 @@ export class FormalService {
 
   async toggleSudahCetak(data: { studentId: string; kelasId: string; tahunAjaran: string; semester: string; sudahCetak: boolean }, user?: any) {
     const { studentId, kelasId, tahunAjaran, semester, sudahCetak } = data;
+
+    if (sudahCetak) {
+      const [student, existingRiwayat] = await Promise.all([
+        this.prisma.student.findUnique({
+          where: { id: studentId },
+          select: {
+            grupDaimi: true,
+            dataDaimi: { select: { grupId: true, grup: { select: { jenis: true, name: true } } } },
+          },
+        }),
+        this.prisma.riwayatKelasFormal.findUnique({
+          where: { studentId_tahunAjaran_semester: { studentId, tahunAjaran, semester } },
+          select: { grupDaimiId: true, grupDaimi: { select: { jenis: true, name: true } } },
+        }),
+      ]);
+
+      const grupRef = existingRiwayat?.grupDaimi || student?.dataDaimi?.grup;
+      const rawJenisGrupDaimi = grupRef?.jenis || grupRef?.name || student?.grupDaimi || '';
+      const grupDaimiId = existingRiwayat?.grupDaimiId || student?.dataDaimi?.grupId || null;
+      const { hasGrupDaimi } = resolveHasGrupDaimi(grupDaimiId, rawJenisGrupDaimi);
+
+      if (!hasGrupDaimi) {
+        throw new BadRequestException(NO_GRUP_DAIMI_CETAK_WARNING);
+      }
+    }
 
     const result = await this.prisma.riwayatKelasFormal.upsert({
       where: {
@@ -3802,7 +3941,15 @@ export class FormalService {
         where: {
           studentId: { in: studentIds },
           semester: { equals: semester, mode: 'insensitive' },
-          OR: [{ tipeUjian: 'UJIAN_ASLI' }, { tipeUjian: null }],
+          AND: [
+            { OR: [{ tipeUjian: 'UJIAN_ASLI' }, { tipeUjian: null }] },
+            {
+              OR: [
+                { questionBankId: null },
+                { questionBank: { academicYear: tahunAjaran } },
+              ],
+            },
+          ],
         },
         select: {
           id: true,

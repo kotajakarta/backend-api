@@ -25,6 +25,11 @@ import {
   type LjkAnalyticsResult,
 } from './ljk-query.helper.js';
 import { resolveQuestionBankForScan } from './ljk-bank-resolver.helper.js';
+import {
+  resolveEffectiveLjkTipeUjian,
+  evaluateRemedialNilaiUpdate,
+  type LjkTipeUjian,
+} from '../remedial.helper.js';
 import path from 'path';
 
 @Injectable()
@@ -84,11 +89,11 @@ export class LjkService {
 
     const activeLjkMode = getLjkActiveMode();
     const isGlobalUser = user?.scope === 'GLOBAL';
-    const effectiveTipeUjian: 'TRY_OUT' | 'UJIAN_ASLI' = !isGlobalUser
-      ? activeLjkMode
-      : hints.tipeUjian === 'TRY_OUT' || hints.tipeUjian === 'UJIAN_ASLI'
-        ? hints.tipeUjian
-        : activeLjkMode;
+    const effectiveTipeUjian: LjkTipeUjian = resolveEffectiveLjkTipeUjian({
+      isGlobalUser,
+      activeLjkMode,
+      requestedTipeUjian: hints.tipeUjian,
+    });
 
     let hasExplicitQuestionBank = false;
     if (hints.questionBankId) {
@@ -145,13 +150,17 @@ export class LjkService {
     });
 
     // 3.5. Resolusi Tipe Ujian:
-    // Non-Global (Cabang/Wilayah/Wali Kelas) selalu mengikuti mode aktif dari Pusat (ljkActiveMode).
-    // Global Admin: prioritas OMR jika terdeteksi, fallback ke hint UI atau activeLjkMode.
-    const detectedTipeUjian: 'TRY_OUT' | 'UJIAN_ASLI' = !isGlobalUser
-      ? activeLjkMode
-      : omrResult.tipeUjian || effectiveTipeUjian;
+    // Jika mode efektif adalah REMEDIAL, pertahankan REMEDIAL (karena lembar LJK remedial memakai lembar Ujian Asli).
+    // Non-Global: mengikuti activeLjkMode, kecuali boleh paralel REMEDIAL saat fase UJIAN_ASLI.
+    // Global Admin: prioritas REMEDIAL jika dipilih, lalu OMR jika terdeteksi, fallback ke effectiveTipeUjian.
+    const detectedTipeUjian: LjkTipeUjian =
+      effectiveTipeUjian === 'REMEDIAL'
+        ? 'REMEDIAL'
+        : !isGlobalUser
+          ? effectiveTipeUjian
+          : omrResult.tipeUjian || effectiveTipeUjian;
 
-    const buildAnswerKeyFromBank = (bank: any, tipe: 'TRY_OUT' | 'UJIAN_ASLI'): Record<string, string> => {
+    const buildAnswerKeyFromBank = (bank: any, tipe: LjkTipeUjian): Record<string, string> => {
       const built: Record<string, string> = {};
       const bankQuestions = bank?.questions ?? [];
       let targetQuestions = bankQuestions;
@@ -526,14 +535,15 @@ export class LjkService {
       }
     }
 
-    // Resolusi final tipeUjian: non-Global selalu dikunci mengikuti mode aktif Pusat (ljkActiveMode)
+    // Resolusi final tipeUjian: non-Global dikunci mengikuti mode aktif Pusat,
+    // namun saat fase UJIAN_ASLI boleh memilih REMEDIAL secara paralel antar-cabang.
     const activeLjkMode = getLjkActiveMode();
     const isGlobalUser = user?.scope === 'GLOBAL';
-    const resolvedTipeUjian: 'TRY_OUT' | 'UJIAN_ASLI' = !isGlobalUser
-      ? activeLjkMode
-      : dto.tipeUjian === 'TRY_OUT' || dto.tipeUjian === 'UJIAN_ASLI'
-        ? dto.tipeUjian
-        : activeLjkMode;
+    const resolvedTipeUjian: LjkTipeUjian = resolveEffectiveLjkTipeUjian({
+      isGlobalUser,
+      activeLjkMode,
+      requestedTipeUjian: dto.tipeUjian,
+    });
 
     if (dto.questionBankId && (skor === undefined || skor === null)) {
       const qb = await this.prisma.questionBank.findUnique({
@@ -583,6 +593,46 @@ export class LjkService {
       }
     }
 
+    // Validasi awal khusus mode REMEDIAL sebelum menyimpan ke LjkResult:
+    // Siswa wajib sudah punya nilai awal < 75 agar tidak menimpa siswa yang sudah tuntas atau belum ujian asli.
+    const isTryOut = resolvedTipeUjian === 'TRY_OUT';
+    const isRemedial = resolvedTipeUjian === 'REMEDIAL';
+    let remedialEvaluation: ReturnType<typeof evaluateRemedialNilaiUpdate> | null = null;
+    let resolvedTahunAjaranForSync = dto.tahunAjaran;
+    const semesterNormForSync = dto.semester?.toLowerCase().includes('genap') ? 'Genap' : 'Ganjil';
+
+    if (isRemedial) {
+      if (!studentId || !mataPelajaranId) {
+        throw new BadRequestException(
+          'Mode Remedial membutuhkan data Siswa dan Mata Pelajaran yang valid.',
+        );
+      }
+      if (!resolvedTahunAjaranForSync) {
+        const setting = await this.prisma.pengaturanAkademik.findFirst();
+        resolvedTahunAjaranForSync = setting?.tahunAjaran || '2026/2027';
+      }
+      const existingNilai = await this.prisma.nilaiFormal.findUnique({
+        where: {
+          studentId_mataPelajaranId_tahunAjaran_semester: {
+            studentId,
+            mataPelajaranId,
+            tahunAjaran: resolvedTahunAjaranForSync,
+            semester: semesterNormForSync,
+          },
+        },
+      });
+      remedialEvaluation = evaluateRemedialNilaiUpdate({
+        currentNilaiAkhir: existingNilai?.nilaiAkhir,
+        currentNilaiAwal: existingNilai?.nilaiAwal,
+        currentNilaiRemedial: existingNilai?.nilaiRemedial,
+        currentJumlahRemedial: existingNilai?.jumlahRemedial,
+        skorRemedial: skor ?? 0,
+      });
+      if (!remedialEvaluation.ok) {
+        throw new BadRequestException(remedialEvaluation.message);
+      }
+    }
+
     // 4. Simpan ke database LjkResult
     const created = await this.prisma.ljkResult.create({
       data: {
@@ -619,20 +669,21 @@ export class LjkService {
       },
     });
 
-    // 5. Otomatis Sinkronisasi ke Nilai Formal e-Rapor Siswa (KHUSUS UJIAN ASLI — TRY OUT tidak pernah masuk e-Rapor)
+    // 5. Otomatis Sinkronisasi ke Nilai Formal e-Rapor Siswa (UJIAN_ASLI & REMEDIAL — TRY OUT tidak pernah masuk e-Rapor)
     let syncedToRapor = false;
     let syncedNilaiId: string | null = null;
-    const isTryOut = resolvedTipeUjian === 'TRY_OUT';
+    let nilaiRaporAkhir: number | null = null;
+    let remedialStatus: 'TUNTAS' | 'WAJIB_REMEDIAL_LAGI' | null = null;
     const shouldSync = !isTryOut && dto.syncToNilaiRapor !== false;
 
     if (shouldSync && studentId && mataPelajaranId && (kelasId || studentRegisteredKelasId) && skor !== undefined && skor !== null) {
       try {
-        let tahunAjaran = dto.tahunAjaran;
+        let tahunAjaran = resolvedTahunAjaranForSync || dto.tahunAjaran;
         if (!tahunAjaran) {
           const setting = await this.prisma.pengaturanAkademik.findFirst();
           tahunAjaran = setting?.tahunAjaran || '2026/2027';
         }
-        const semesterNorm = dto.semester?.toLowerCase().includes('genap') ? 'Genap' : 'Ganjil';
+        const semesterNorm = semesterNormForSync;
 
         let predikat = 'C+';
         if (skor >= 90) predikat = 'A';
@@ -664,38 +715,80 @@ export class LjkService {
           });
         }
 
-        // Upsert NilaiFormal
-        const updatedNilai = await this.prisma.nilaiFormal.upsert({
-          where: {
-            studentId_mataPelajaranId_tahunAjaran_semester: {
+        if (isRemedial && remedialEvaluation?.ok) {
+          const updatedNilai = await this.prisma.nilaiFormal.upsert({
+            where: {
+              studentId_mataPelajaranId_tahunAjaran_semester: {
+                studentId,
+                mataPelajaranId,
+                tahunAjaran,
+                semester: semesterNorm,
+              },
+            },
+            update: {
+              kelasId: finalKelasId,
+              riwayatKelasId: riwayat?.id,
+              nilaiAkhir: remedialEvaluation.nilaiAkhirBaru,
+              nilaiPas: remedialEvaluation.nilaiAkhirBaru,
+              nilaiAwal: remedialEvaluation.nilaiAwal,
+              nilaiRemedial: remedialEvaluation.nilaiRemedialTerbaik,
+              jumlahRemedial: remedialEvaluation.jumlahRemedial,
+              predikat: remedialEvaluation.predikat,
+            },
+            create: {
               studentId,
               mataPelajaranId,
+              kelasId: finalKelasId!,
+              riwayatKelasId: riwayat?.id,
               tahunAjaran,
               semester: semesterNorm,
+              nilaiAkhir: remedialEvaluation.nilaiAkhirBaru,
+              nilaiPas: remedialEvaluation.nilaiAkhirBaru,
+              nilaiAwal: remedialEvaluation.nilaiAwal,
+              nilaiRemedial: remedialEvaluation.nilaiRemedialTerbaik,
+              jumlahRemedial: remedialEvaluation.jumlahRemedial,
+              predikat: remedialEvaluation.predikat,
             },
-          },
-          update: {
-            kelasId: finalKelasId,
-            riwayatKelasId: riwayat?.id,
-            nilaiAkhir: skor,
-            nilaiPas: skor,
-            predikat,
-          },
-          create: {
-            studentId,
-            mataPelajaranId,
-            kelasId: finalKelasId!,
-            riwayatKelasId: riwayat?.id,
-            tahunAjaran,
-            semester: semesterNorm,
-            nilaiAkhir: skor,
-            nilaiPas: skor,
-            predikat,
-          },
-        });
+          });
+          syncedToRapor = true;
+          syncedNilaiId = updatedNilai.id;
+          nilaiRaporAkhir = remedialEvaluation.nilaiAkhirBaru;
+          remedialStatus = remedialEvaluation.statusRemedial;
+        } else {
+          // Upsert NilaiFormal (Mode Ujian Asli — perilaku lama 100% utuh)
+          const updatedNilai = await this.prisma.nilaiFormal.upsert({
+            where: {
+              studentId_mataPelajaranId_tahunAjaran_semester: {
+                studentId,
+                mataPelajaranId,
+                tahunAjaran,
+                semester: semesterNorm,
+              },
+            },
+            update: {
+              kelasId: finalKelasId,
+              riwayatKelasId: riwayat?.id,
+              nilaiAkhir: skor,
+              nilaiPas: skor,
+              predikat,
+            },
+            create: {
+              studentId,
+              mataPelajaranId,
+              kelasId: finalKelasId!,
+              riwayatKelasId: riwayat?.id,
+              tahunAjaran,
+              semester: semesterNorm,
+              nilaiAkhir: skor,
+              nilaiPas: skor,
+              predikat,
+            },
+          });
 
-        syncedToRapor = true;
-        syncedNilaiId = updatedNilai.id;
+          syncedToRapor = true;
+          syncedNilaiId = updatedNilai.id;
+          nilaiRaporAkhir = skor;
+        }
       } catch (syncErr) {
         console.error('Gagal otomatis sinkronkan nilai LJK ke e-Rapor:', syncErr);
       }
@@ -705,12 +798,18 @@ export class LjkService {
       success: true,
       message: isTryOut
         ? `Hasil Try Out disimpan ke Riwayat & Analitik LJK (Skor: ${skor}, tidak dimasukkan ke e-Rapor).`
-        : syncedToRapor
-          ? `Hasil pemeriksaan LJK disimpan dan otomatis disinkronkan ke Nilai e-Rapor (Skor: ${skor}).`
-          : 'Hasil pemeriksaan LJK berhasil disimpan.',
+        : isRemedial
+          ? remedialStatus === 'TUNTAS'
+            ? `Hasil Remedial disimpan (Skor LJK: ${skor}). Nilai e-Rapor ditetapkan menjadi ${nilaiRaporAkhir} (Tuntas KKM 75).`
+            : `Hasil Remedial disimpan (Skor LJK: ${skor}). Nilai e-Rapor tetap ${nilaiRaporAkhir} — siswa wajib remedial lagi.`
+          : syncedToRapor
+            ? `Hasil pemeriksaan LJK disimpan dan otomatis disinkronkan ke Nilai e-Rapor (Skor: ${skor}).`
+            : 'Hasil pemeriksaan LJK berhasil disimpan.',
       data: created,
       syncedToRapor,
       syncedNilaiId,
+      nilaiRaporAkhir,
+      remedialStatus,
     };
   }
 
