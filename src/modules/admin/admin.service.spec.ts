@@ -50,6 +50,14 @@ function makePrisma(overrides: any = {}) {
     cabang: {
       findUnique: async () => null,
       ...overrides.cabang
+    },
+    programScope: {
+      findMany: async (args: any) =>
+        args.where.id.in.map((id: string) => ({
+          code: id.replace(/^ps-/, '').toUpperCase(),
+          isGlobal: false
+        })),
+      ...overrides.programScope
     }
   };
 
@@ -142,7 +150,7 @@ describe('AdminService — createUser WALI handling', () => {
     assert.equal(createManyCalled, false);
   });
 
-  it('non-WALI scope is unaffected — no WaliSantri calls at all, divisi/wilayah/cabang passed through as-is', async () => {
+  it('non-WALI scope is unaffected — no WaliSantri calls at all, wilayah/cabang passed through, posted divisi ignored', async () => {
     let createManyCalled = false;
     let deleteManyCalled = false;
     let capturedUserCreateArgs: any = null;
@@ -178,7 +186,7 @@ describe('AdminService — createUser WALI handling', () => {
     assert.equal(result.id, 'new-user-2');
     assert.equal(createManyCalled, false);
     assert.equal(deleteManyCalled, false);
-    assert.equal(capturedUserCreateArgs.data.divisi, 'FORMAL');
+    assert.equal(capturedUserCreateArgs.data.divisi, 'ALL');
     assert.equal(capturedUserCreateArgs.data.wilayahId, 'wilayah-1');
     assert.equal(capturedUserCreateArgs.data.cabangId, 'cabang-1');
   });
@@ -387,7 +395,7 @@ describe('AdminService — updateUser studentIds diffing', () => {
     assert.equal(createCalled, false);
     assert.equal(deleteCalled, false);
     assert.equal(deleteManyCalled, false);
-    assert.equal(capturedUpdateArgs.data.divisi, 'PESANTREN');
+    assert.equal(capturedUpdateArgs.data.divisi, 'FORMAL');
     assert.equal(capturedUpdateArgs.data.wilayahId, 'wilayah-9');
     assert.equal(capturedUpdateArgs.data.cabangId, 'cabang-9');
     assert.equal(result.id, 'user-1');
@@ -612,3 +620,83 @@ describe('AdminService — Enterprise Role & Assignment handling', () => {
   });
 });
 
+
+describe('AdminService — divisi diturunkan dari program scope', () => {
+  function captureUser(existing: any = null) {
+    const captured: { create: any; update: any } = { create: null, update: null };
+    const prisma = makePrisma({
+      user: {
+        findUnique: async () => existing,
+        create: async (args: any) => {
+          captured.create = args;
+          return { id: 'new-user-1', ...args.data };
+        },
+        update: async (args: any) => {
+          captured.update = args;
+          return { id: args.where.id, ...args.data };
+        }
+      },
+      role: { findUnique: async () => ({ id: 'r-cabang', code: 'ADMIN_CABANG', level: 3 }) },
+      userAssignment: {
+        create: async (args: any) => ({ id: 'asgn-new-1', ...args.data }),
+        update: async (args: any) => ({ id: args.where.id, ...args.data }),
+        findMany: async () => [{ id: 'asgn-exist-1', isDefault: true }]
+      }
+    });
+    return { service: new AdminService(prisma), captured };
+  }
+
+  it('createUser mengabaikan divisi payload dan menurunkan PESANTREN dari scope DAIMI', async () => {
+    const { service, captured } = captureUser();
+    await service.createUser({
+      username: 'ustadz1',
+      password: 'password123',
+      divisi: 'FORMAL',
+      roleId: 'r-cabang',
+      cabangId: 'cabang-1',
+      programScopeIds: ['ps-daimi']
+    });
+    assert.equal(captured.create.data.divisi, 'PESANTREN');
+  });
+
+  it('createUser tanpa programScopeIds → ALL meski payload FORMAL', async () => {
+    const { service, captured } = captureUser();
+    await service.createUser({ username: 'op1', password: 'password123', divisi: 'FORMAL', roleId: 'r-cabang' });
+    assert.equal(captured.create.data.divisi, 'ALL');
+  });
+
+  it('createUser WALI tetap ALL walau scope DAIMI', async () => {
+    const { service, captured } = captureUser();
+    await service.createUser({
+      username: 'wali9',
+      password: 'password123',
+      scope: 'WALI',
+      programScopeIds: ['ps-daimi']
+    });
+    assert.equal(captured.create.data.divisi, 'ALL');
+  });
+
+  it('updateUser dengan programScopeIds OKUL → FORMAL', async () => {
+    const { service, captured } = captureUser({ id: 'user-1', scope: 'CABANG', divisi: 'PESANTREN' });
+    await service.updateUser('user-1', { roleId: 'r-cabang', divisi: 'PESANTREN', programScopeIds: ['ps-okul'] });
+    assert.equal(captured.update.data.divisi, 'FORMAL');
+  });
+
+  it('updateUser tanpa programScopeIds mempertahankan divisi lama dan mengabaikan payload', async () => {
+    const { service, captured } = captureUser({ id: 'user-1', scope: 'CABANG', divisi: 'FORMAL' });
+    await service.updateUser('user-1', { divisi: 'PESANTREN' });
+    assert.equal(captured.update.data.divisi, 'FORMAL');
+  });
+
+  it('updateUser dengan scope tak terpetakan mempertahankan divisi lama', async () => {
+    const { service, captured } = captureUser({ id: 'user-1', scope: 'CABANG', divisi: 'FORMAL' });
+    await service.updateUser('user-1', { roleId: 'r-cabang', programScopeIds: ['ps-kiz'] });
+    assert.equal(captured.update.data.divisi, 'FORMAL');
+  });
+
+  it('createUser dengan scope tak terpetakan → ALL', async () => {
+    const { service, captured } = captureUser();
+    await service.createUser({ username: 'op2', password: 'password123', roleId: 'r-cabang', programScopeIds: ['ps-kiz'] });
+    assert.equal(captured.create.data.divisi, 'ALL');
+  });
+});

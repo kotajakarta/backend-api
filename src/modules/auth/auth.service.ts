@@ -6,6 +6,7 @@ import QRCode from 'qrcode';
 import crypto from 'crypto';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import { assertModuleEnabled } from '../../common/utils/module-guard.js';
+import { deriveDivisiFromScopeCodes } from '../../common/utils/divisi.util.js';
 import { resolveEffectiveGenderScope } from './gender-scope.util.js';
 
 /**
@@ -537,13 +538,9 @@ export class AuthService {
       if (activeAssignment.cabang?.name) resolvedCabangName = activeAssignment.cabang.name;
       if (activeAssignment.cabang?.kode) resolvedCabangKode = activeAssignment.cabang.kode;
 
-      if (isGlobalScope || activeScopes.includes('ALL')) {
-        resolvedDivisi = 'ALL';
-      } else if (activeScopes.includes('OKUL') || activeScopes.includes('MUADALAH')) {
-        resolvedDivisi = 'FORMAL';
-      } else if (activeScopes.includes('DAIMI')) {
-        resolvedDivisi = 'PESANTREN';
-      }
+      // Divisi diturunkan dari program scope; scope tanpa informasi divisi
+      // mempertahankan nilai kolom user.
+      resolvedDivisi = deriveDivisiFromScopeCodes(activeScopes, isGlobalScope) ?? resolvedDivisi;
     }
 
     // Fallback when user has no UserAssignment or assigned ProgramScope has 0 configured permission rows

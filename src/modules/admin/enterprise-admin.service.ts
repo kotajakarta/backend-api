@@ -1,5 +1,6 @@
 import { Injectable, Inject, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
+import { resolveDivisiForScopeIds } from '../../common/utils/divisi.util.js';
 import { FormTargetType, FormInputType } from '@prisma/client';
 
 @Injectable()
@@ -584,12 +585,16 @@ export class EnterpriseAdminService {
                     : role.level === 2
                       ? 'WILAYAH'
                       : 'CABANG';
+        const derivedDivisi =
+          legacyScope === 'WALI' ? 'ALL' : await resolveDivisiForScopeIds(tx, data.programScopeIds ?? []);
         await tx.user.update({
           where: { id: userId },
           data: {
             scope: legacyScope,
             wilayahId,
             cabangId,
+            // Divisi diturunkan dari program scope; tanpa informasi divisi nilai lama dipertahankan.
+            ...(derivedDivisi ? { divisi: derivedDivisi } : {}),
           },
         });
       }
@@ -660,12 +665,24 @@ export class EnterpriseAdminService {
                       : role.level === 2
                         ? 'WILAYAH'
                         : 'CABANG';
+          const scopeIds =
+            data.programScopeIds ??
+            (
+              await tx.assignmentProgramScope.findMany({
+                where: { assignmentId },
+                select: { programScopeId: true },
+              })
+            ).map((link) => link.programScopeId);
+          const derivedDivisi =
+            legacyScope === 'WALI' ? 'ALL' : await resolveDivisiForScopeIds(tx, scopeIds);
           await tx.user.update({
             where: { id: assignment.userId },
             data: {
               scope: legacyScope,
               wilayahId: role.level <= 1 ? null : updated.wilayahId,
               cabangId: role.level <= 2 ? null : updated.cabangId,
+              // Divisi diturunkan dari program scope; tanpa informasi divisi nilai lama dipertahankan.
+              ...(derivedDivisi ? { divisi: derivedDivisi } : {}),
             },
           });
         }

@@ -1,5 +1,6 @@
 import { Injectable, Inject, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
+import { resolveDivisiForScopeIds } from '../../common/utils/divisi.util.js';
 import bcrypt from 'bcrypt';
 
 @Injectable()
@@ -123,10 +124,12 @@ export class AdminService {
       }
       if (!resolvedScope) resolvedScope = 'GLOBAL';
 
-      let resolvedDivisi = data.divisi;
-      if (!resolvedDivisi) {
-        resolvedDivisi = 'ALL';
-      }
+      // Divisi tidak diisi manual: diturunkan dari program scope (default ALL).
+      // Scope hanya tersimpan bila roleId dikirim (lihat pembuatan assignment di bawah).
+      const resolvedDivisi =
+        (data.roleId && Array.isArray(data.programScopeIds)
+          ? await resolveDivisiForScopeIds(tx, data.programScopeIds)
+          : null) ?? 'ALL';
 
       const isWali = resolvedScope === 'WALI' || resolvedRole?.code === 'WALI';
 
@@ -234,10 +237,17 @@ export class AdminService {
         }
       }
 
+      // Divisi tidak diisi manual: diturunkan dari program scope bila dikirim,
+      // selain itu nilai lama dipertahankan.
+      const derivedDivisi =
+        (data.roleId && Array.isArray(data.programScopeIds)
+          ? await resolveDivisiForScopeIds(tx, data.programScopeIds)
+          : null) ?? existingUser?.divisi;
+
       const updateData: any = {
         username: data.username,
         scope: resultingScope,
-        divisi: isWali ? 'ALL' : (data.divisi !== undefined ? data.divisi : existingUser?.divisi),
+        divisi: isWali ? 'ALL' : derivedDivisi,
         operatorName: data.operatorName !== undefined ? (data.operatorName || null) : undefined,
         wilayahId: isWali ? null : resultingWilayahId,
         cabangId: isWali ? null : resultingCabangId,
